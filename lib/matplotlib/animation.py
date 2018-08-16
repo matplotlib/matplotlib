@@ -165,6 +165,10 @@ class AbstractMovieWriter(abc.ABC):
         dpi : float, default: ``fig.dpi``
             The DPI (or resolution) for the file.  This controls the size
             in pixels of the resulting movie file.
+
+        Notes
+        -----
+        Subclasses may allow additional parameters.
         """
         # Check that path is valid
         Path(outfile).parent.resolve(strict=True)
@@ -214,7 +218,7 @@ class AbstractMovieWriter(abc.ABC):
         """
         Context manager to facilitate writing the movie file.
 
-        ``*args, **kw`` are any parameters that should be passed to `setup`.
+        ``*args, **kwargs`` are any parameters that should be passed to `setup`.
         """
         if mpl.rcParams['savefig.bbox'] == 'tight':
             _log.info("Disabling savefig.bbox = 'tight', as it may cause "
@@ -950,7 +954,7 @@ class Animation:
 
     def save(self, filename, writer=None, fps=None, dpi=None, codec=None,
              bitrate=None, extra_args=None, metadata=None, extra_anim=None,
-             savefig_kwargs=None, *, progress_callback=None):
+             savefig_kwargs=None, *, progress_callback=None, writer_setup_kwargs=None):
         """
         Save the animation as a movie file by drawing every frame.
 
@@ -1028,6 +1032,11 @@ class Animation:
             Example code to write the progress to stdout::
 
                 progress_callback = lambda i, n: print(f'Saving frame {i}/{n}')
+
+        writer_setup_kwargs :
+            `AbstractMovieWriter` subclasses can specify additional parameters in their
+            `~.AbstractMovieWriter.setup` methods. Additional keyword arguments
+            are passed to these setup functions.
 
         Notes
         -----
@@ -1115,7 +1124,7 @@ class Animation:
         # canvas._is_saving = True makes the draw_event animation-starting
         # callback a no-op; canvas.manager = None prevents resizing the GUI
         # widget (both are likewise done in savefig()).
-        with (writer.saving(self._fig, filename, dpi),
+        with (writer.saving(self._fig, filename, dpi, **(writer_setup_kwargs or {})),
               cbook._setattr_cm(self._fig.canvas, _is_saving=True, manager=None)):
             if not writer._supports_transparency():
                 facecolor = savefig_kwargs.get('facecolor',
