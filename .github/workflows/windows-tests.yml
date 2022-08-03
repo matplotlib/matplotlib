@@ -74,6 +74,9 @@ jobs:
           python -m pip install --upgrade --group build
           python -m pip install --prefer-binary --group test --group test-extra
 
+      - name: Install browsers for testing
+        run: playwright install --with-deps
+
       - name: Build Matplotlib with MSVC coverage support
         run: |
           python -m pip install --no-build-isolation --verbose --editable '.[dev]' `

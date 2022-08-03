@@ -24,6 +24,12 @@ def pytest_configure(config):
         ("filterwarnings",
          r"ignore:DynamicImporter.find_spec\(\) not found; "
          r"falling back to find_module\(\):ImportWarning"),
+        # Ignore deprecation from pytest 10 due to pytest-playwright.
+        # https://github.com/microsoft/playwright-pytest/issues/341
+        # https://github.com/microsoft/playwright-pytest/pull/345
+        ("filterwarnings",
+         r"ignore:Session-scoped fixtures defined as instance methods are "
+         r"deprecated\.:pytest.PytestRemovedIn10Warning"),
     ]:
         config.addinivalue_line(key, value)
 
