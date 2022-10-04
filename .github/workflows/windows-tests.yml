@@ -123,6 +123,7 @@ jobs:
         run: |
           python -m pytest -rfEsXR -n auto `
             --maxfail=50 --timeout=300 --durations=25 --log-level=DEBUG `
+            --browser chromium --browser firefox --browser webkit `
             --cov-report=xml:coverage.xml --cov=lib
 
       - name: Stop native coverage collector
