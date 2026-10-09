@@ -10,17 +10,17 @@ downstream libraries.
     The ``typing`` module and type stub files are considered provisional and may change
     at any time without a deprecation period.
 """
-from collections.abc import Hashable, Sequence
 import pathlib
-from typing import Any, Literal, Protocol
-from collections.abc import Callable, Iterator, Mapping
+from typing import Any, Literal, TYPE_CHECKING
+from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
 
-from . import path
-from ._enums import JoinStyle, CapStyle
-from .artist import Artist, BlendMode
-from .backend_bases import RendererBase
-from .markers import MarkerStyle
-from .transforms import Bbox, Transform
+if TYPE_CHECKING:
+    from . import path
+    from ._enums import JoinStyle, CapStyle
+    from .artist import Artist, BlendMode
+    from .backend_bases import RendererBase
+    from .markers import MarkerStyle
+    from .transforms import Bbox, Transform
 
 
 class _TableLike(Protocol):
