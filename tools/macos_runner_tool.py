@@ -8,9 +8,17 @@ Notes
 -----
 The following commands are available.
 
+preserve-tools
+    MOO
+
 disable-services
     Disables various unneeded macOS system services which waste
     resources better spent installing packages or compiling.
+
+prepare-for-install
+    Performs the following in parallel:
+    MOO
+    MOO
 
 install-cache-only-packages
     Prepares our GitHub Actions cache by installing all dependencies
@@ -24,7 +32,6 @@ install-all-packages
 
     - Uses `brew install` to install all PACKAGES.
     - Manually installs each font specified by FONT_CASKS.
-    - Manually installs Inkscape.
 
     This command is intended to be used by test runners.
 """
@@ -61,6 +68,9 @@ CACHE_EXCLUDE = set([])
 
 # Homebrew cask names of fonts to install
 FONT_CASKS = set(["font-noto-sans-cjk", "font-noto-sans-cjk-sc"])
+
+# Packages to fetch during the prepare phase
+FETCH = PACKAGES - CACHE_INCLUDE
 
 # System services to disable
 SERVICES = (
@@ -580,7 +590,7 @@ def main() -> None:
 
         elif command == "prepare-for-install":
             run_tasks(
-                FetchPackagesTask("fetch packages", PACKAGES),
+                FetchPackagesTask("fetch packages", FETCH),
                 CleanHomebrewTask()
             )
 
