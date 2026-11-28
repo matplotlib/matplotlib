@@ -54,10 +54,10 @@ PACKAGES = set([
 ])
 
 # Additional packages to include in the cache
-CACHE_INCLUDE = set([])
+CACHE_INCLUDE = set(["ccache", "gobject-introspection", "ninja"])
 
 # Packages to explicitly exclude from the cache due to their size.
-CACHE_EXCLUDE = set(["openssl"])
+CACHE_EXCLUDE = set([])
 
 # Homebrew cask names of fonts to install
 FONT_CASKS = set(["font-noto-sans-cjk", "font-noto-sans-cjk-sc"])
