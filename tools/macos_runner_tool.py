@@ -53,8 +53,6 @@ PACKAGES = set([
     "imagemagick", "ninja"
 ])
 
-REINSTALL_PACKAGES = set([])
-
 # Additional packages to include in the cache
 CACHE_INCLUDE = set([])
 
@@ -505,20 +503,14 @@ class DisableServicesTask(Task):
 class InstallPackagesTask(Task):
     """Perform a `brew install` of the specified packages."""
 
-    def __init__(self,
-        name: str,
-        packages_to_install: Sequence[str] = [],
-        packages_to_reinstall: Sequence[str] = []
-    ) -> None:
+    def __init__(self, name: str, packages: Sequence[str]) -> None:
         super().__init__(name)
-        self._to_install = list(packages_to_install)
-        self._to_reinstall = list(packages_to_reinstall)
+        self._packages = list(packages)
 
     def execute(self, tmp_path: Path) -> None:
-        if len(self._to_reinstall) > 0:
-            self.run("brew", "reinstall", "--display-times", *self._to_reinstall)
-        if len(self._to_install) > 0:
-            self.run("brew", "install", "--display-times", *self._to_install)
+        if len(self._packages) > 0:
+            self.run("brew", "upgrade", "--display-times", *self._packages)
+            self.run("brew", "install", "--display-times", *self._packages)
 
 
 class InstallFontTask(Task):
@@ -565,7 +557,7 @@ def main() -> None:
 
         elif command == "install-all-packages":
             run_tasks(
-                InstallPackagesTask("all packages", PACKAGES, REINSTALL_PACKAGES),
+                InstallPackagesTask("all packages", PACKAGES),
                 *(InstallFontTask(cask) for cask in FONT_CASKS),
             )
 
