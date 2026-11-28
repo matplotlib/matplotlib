@@ -508,9 +508,22 @@ class InstallPackagesTask(Task):
         self._packages = list(packages)
 
     def execute(self, tmp_path: Path) -> None:
-        if len(self._packages) > 0:
-            self.run("brew", "upgrade", "--display-times", *self._packages)
-            self.run("brew", "install", "--display-times", *self._packages)
+        if len(self._packages) == 0:
+            return
+
+        info = run_brew_info("--formula", *self._packages)
+        installed = []
+        missing = []
+        for formula in info["formulae"]:
+            if formula["installed"]:
+                installed.append(formula["full_name"])
+            else:
+                missing.append(formula["full_name"])
+
+        if installed:
+            self.run("brew", "upgrade", "--display-times", *installed)
+        if missing:
+            self.run("brew", "install", "--display-times", *missing)
 
 
 class InstallFontTask(Task):
