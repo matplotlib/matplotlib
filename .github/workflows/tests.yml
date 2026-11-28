@@ -197,28 +197,9 @@ jobs:
             ${{ matrix.os }}-brew-cache-
           fail-on-cache-miss: true
 
-      - name: Clean Homebrew
+      - name: Prepare Homebrew for install
         run: |
-          # Periodically, Homebrew updates Python and fails to overwrite the
-          # existing not-managed-by-Homebrew copy without explicitly being told
-          # to do so. GitHub/Azure continues to avoid fixing their runner images:
-          # https://github.com/actions/runner-images/issues/9966
-          # so force an overwrite even if there are no Python updates.
-          # We don't even care about Homebrew's Python because we use the one
-          # from actions/setup-python.
-          for python_package in $(brew list | grep python@); do
-            brew unlink ${python_package}
-            brew link --overwrite ${python_package}
-          done
-
-          # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
-          openssl_link="$(brew --prefix)/bin/openssl"
-          case "$(readlink "$openssl_link" 2>/dev/null)" in
-            */openssl@1.1/*) rm -f "$openssl_link" ;;
-          esac
-
-          # Workaround for https://github.com/actions/runner-images/issues/10984
-          brew uninstall --ignore-dependencies --force pkg-config@0.29.2
+          python tools/macos_runner_tool.py prepare-for-install
 
       - name: Run macos_runner_tool.py install-all-packages
         env:

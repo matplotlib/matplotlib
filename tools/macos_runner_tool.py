@@ -388,36 +388,38 @@ class Task:
         return (code, "".join(self.out), time.perf_counter() - self._start)
 
 
-class CleanRunnerTask(Task):
-    """Clean pre-installed Homebrew packages from GitHub runner."""
+class CleanHomebrewTask(Task):
+    """Perform various workarounds related to pre-installed Homebrew packages."""
 
     def __init__(self) -> None:
-        super().__init__("clean runner")
+        super().__init__("clean homebrew")
 
     def execute(self, tmp_path: Path) -> None:
-        # Delete the contents of various homebrew subdirectories.
-        # `mv ... /opt/homebrew-aside` is used for performance (fs rename)
-        REMOVE_BREW_SUBDIR = r"""
-            set -e
-            sudo mkdir -p "/opt/homebrew-aside/$1"
-
-            if [ -d "/opt/homebrew/$1" ]; then
-                sudo find "/opt/homebrew/$1" -mindepth 1 -maxdepth 1 \
-                    -exec sh -c 'mv "$@" "$0"' "/opt/homebrew-aside/$1/" {} +
-            fi
-        """
-        for subdir in (
-            "Caskroom", "Cellar", "include", "opt", "var/homebrew/linked", "test"
-        ):
-            self.run_string(REMOVE_BREW_SUBDIR, subdir)
-
-        # Clear all symlinks
+        # Periodically, Homebrew updates Python and fails to overwrite the
+        # existing not-managed-by-Homebrew copy without explicitly being told
+        # to do so. GitHub/Azure continues to avoid fixing their runner images:
+        # https://github.com/actions/runner-images/issues/9966
+        # so force an overwrite even if there are no Python updates.
+        # We don't even care about Homebrew's Python because we use the one
+        # from actions/setup-python.
         self.run_string(r"""
-            find /opt/homebrew \( -path /opt/homebrew/completions \
-                -o -path /opt/homebrew/Library \
-                -o -path /opt/homebrew/Frameworks \
-                -o -path /opt/homebrew/share \) -prune \
-                -o -type l -exec rm {} \;
+            for python_package in $(brew list | grep python@); do
+                brew unlink ${python_package}
+                brew link --overwrite ${python_package}
+            done
+        """)
+
+        # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
+        self.run_string(r"""
+            openssl_link="$(brew --prefix)/bin/openssl"
+            case "$(readlink "$openssl_link" 2>/dev/null)" in
+                */openssl@1.1/*) rm -f "$openssl_link" ;;
+            esac
+        """)
+
+        # Workaround for https://github.com/actions/runner-images/issues/10984
+        self.run_string(r"""
+            brew uninstall --ignore-dependencies --force pkg-config@0.29.2
         """)
 
 
@@ -500,8 +502,25 @@ class DisableServicesTask(Task):
             self.run_ignoring_errors("sudo", "killall", "-9", "-m", pattern)
 
 
+class FetchPackagesTask(Task):
+    """Perform a `brew fetch` of the specified packages."""
+
+    def __init__(self, name: str, packages: Sequence[str]) -> None:
+        super().__init__(name)
+        self._packages = list(packages)
+
+    def execute(self, tmp_path: Path) -> None:
+        if len(self._packages) == 0:
+            return
+
+        self.run("brew", "fetch", *self._packages)
+
+
 class InstallPackagesTask(Task):
-    """Perform a `brew install` of the specified packages."""
+    """
+    Separate the specified packages based on their installed state. Run `brew upgrade`
+    on those already-installed and `brew install` on those needing to be installed.
+    """
 
     def __init__(self, name: str, packages: Sequence[str]) -> None:
         super().__init__(name)
@@ -553,14 +572,17 @@ def main() -> None:
         exit("No command(s) provided")
 
     for command in sys.argv[1:]:
-        if command == "clean-runner":
-            run_tasks(CleanRunnerTask())
-
-        elif command == "preserve-tools":
+        if command == "preserve-tools":
             run_tasks(PreserveToolsTask())
 
         elif command == "disable-services":
             run_tasks(DisableServicesTask(SERVICES))
+
+        elif command == "prepare-for-install":
+            run_tasks(
+                FetchPackagesTask("fetch packages", PACKAGES),
+                CleanHomebrewTask()
+            )
 
         elif command == "install-cache-only-packages":
             package_filter = PackageFilter(PACKAGES, CACHE_EXCLUDE)
