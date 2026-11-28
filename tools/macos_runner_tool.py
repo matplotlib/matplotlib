@@ -61,12 +61,8 @@ CACHE_INCLUDE = set([])
 # Packages to explicitly exclude from the cache due to their size.
 CACHE_EXCLUDE = set(["openssl"])
 
-
 # Homebrew cask names of fonts to install
 FONT_CASKS = set(["font-noto-sans-cjk", "font-noto-sans-cjk-sc"])
-
-# Homebrew cask name of Inkscape
-INKSCAPE_CASK = "inkscape"
 
 # System services to disable
 SERVICES = (
@@ -547,29 +543,6 @@ class InstallFontTask(Task):
                 self.out.append(f"Installed {path.name}\n")
 
 
-class InstallInkscapeTask(Task):
-    """Download and install Inkscape."""
-
-    def __init__(self, package_name: str) -> None:
-        super().__init__(package_name)
-        self._package_name = package_name
-
-    def execute(self, tmp_path: Path) -> None:
-        dmg = tmp_path / "Inkscape.dmg"
-        mnt = tmp_path / "mnt"
-        mnt.mkdir()
-
-        download_cask(self._package_name, dmg)
-
-        self.run("hdiutil", "attach", "-readonly",
-                 "-nobrowse", "-noverify", "-noautofsck",
-                 "-mountpoint", str(mnt), str(dmg))
-        self.run("ditto", str(mnt / "Inkscape.app"), "/Applications/Inkscape.app")
-        self.run("ln", "-s",
-                 "/Applications/Inkscape.app/Contents/MacOS/inkscape",
-                 "/usr/local/bin")
-
-
 def main() -> None:
     if len(sys.argv) < 2:
         exit("No command(s) provided")
@@ -594,7 +567,6 @@ def main() -> None:
             run_tasks(
                 InstallPackagesTask("all packages", PACKAGES, REINSTALL_PACKAGES),
                 *(InstallFontTask(cask) for cask in FONT_CASKS),
-                InstallInkscapeTask(INKSCAPE_CASK),
             )
 
         else:
