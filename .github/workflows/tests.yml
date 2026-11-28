@@ -250,10 +250,6 @@ jobs:
           restore-keys: |
             ${{ matrix.os }}-py${{ matrix.python-version }}-fontlist-
 
-      - name: Eject!
-        run: |
-          exit 1
-
       - name: Install Python dependencies
         run: |
           printenv
