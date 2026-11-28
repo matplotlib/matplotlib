@@ -176,7 +176,6 @@ jobs:
             ci/minver-requirements.txt
 
       - name: Disable unneeded macOS services
-        if: false  # startsWith(runner.os, 'macOS')
         run: |
           sudo mdutil -a -i off >/dev/null 2>&1 &
           python tools/macos_runner_tool.py disable-services
