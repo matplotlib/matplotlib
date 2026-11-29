@@ -656,7 +656,7 @@ class TestDatetimePlotting:
                  datetime.timedelta(days=i, hours=8 * i) for i in range(9)],
                 mpl.image.AxesImage,
             ),
-            # non-uniform 1D arrays - expected artist type: PcolorImage 
+            # non-uniform 1D arrays - expected artist type: PcolorImage
             (
                 [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i**2)
                  for i in range(10)],
@@ -708,7 +708,7 @@ class TestDatetimePlotting:
         )
         np.testing.assert_allclose(
             ax.get_ylim(), mpl.dates.date2num([np.min(y), np.max(y)])
-        ) 
+        )
 
     @pytest.mark.xfail(reason="Test for pcolormesh not written yet")
     @mpl.style.context("default")
