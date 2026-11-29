@@ -639,7 +639,7 @@ class TestDatetimePlotting:
     @pytest.mark.parametrize(
         "x, y, cls",
         [
-            # 2-tuple bounds (start_x_date, end_x_date) and (start_y_date, end_y_date) 
+            # 2-tuple bounds (start_x_date, end_x_date) and (start_y_date, end_y_date)
             # - expected artist type: AxesImage
             (
                 (datetime.datetime(2023, 12, 6, 1, 30, 30),
@@ -650,26 +650,26 @@ class TestDatetimePlotting:
             ),
             # uniform 1D arrays - expected artist type: AxesImage
             (
-                [datetime.datetime(2023, 12, 6, 1, 30, 30) + datetime.timedelta(days=i, hours=6 * i) 
-                 for i in range(10)],
-                [datetime.datetime(2024, 5, 5, 12, 15, 45) + datetime.timedelta(days=i, hours=8 * i) 
-                 for i in range(9)],
+                [datetime.datetime(2023, 12, 6, 1, 30, 30) +
+                 datetime.timedelta(days=i, hours=6 * i) for i in range(10)],
+                [datetime.datetime(2024, 5, 5, 12, 15, 45) +
+                 datetime.timedelta(days=i, hours=8 * i) for i in range(9)],
                 mpl.image.AxesImage,
             ),
             # non-uniform 1D arrays - expected artist type: PcolorImage 
             (
-                [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i**2) 
+                [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i**2)
                  for i in range(10)],
-                [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i**2) 
+                [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i**2)
                  for i in range(9)],
                 mpl.image.PcolorImage,
             ),
             # 2D arrays - expected artist type: QuadMesh
             (
                 *np.meshgrid(
-                    [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i) 
+                    [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i)
                      for i in range(10)],
-                    [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i) 
+                    [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i)
                      for i in range(9)],
                 ),
                 mpl.collections.QuadMesh,
@@ -690,18 +690,18 @@ class TestDatetimePlotting:
         artist = ax.pcolorfast(x, y, data)
         # force runs rendering pipeline (e.g. when user calls plt.show())
         # - catches unintended rendering errors
-        fig.canvas.draw()   
+        fig.canvas.draw()
         assert type(artist) is cls
-        # check that self._converter is not None - pcolorfast 
+        # check that self._converter is not None - pcolorfast
         # actually called unit converters for the axes
-        assert ax.xaxis.have_units() 
+        assert ax.xaxis.have_units()
         assert ax.yaxis.have_units()
-        # check that the axes use AutoDateLocator for label (or "tick") placements 
+        # check that the axes use AutoDateLocator for label (or "tick") placements
         # instead of default AutoLocator (from axisinfo() in dates.py)
         # i.e. checks that axis configuration (axisinfo() in dates.py) actually runs
         assert isinstance(ax.xaxis.get_major_locator(), mpl.dates.AutoDateLocator)
         assert isinstance(ax.yaxis.get_major_locator(), mpl.dates.AutoDateLocator)
-        # checks that x-axis and y-axis limits when labeling are closely equal to the 
+        # checks that x-axis and y-axis limits when labeling are closely equal to the
         # (np.min(x), np.max(x)) and (np.min(y), np.max(y)) from the input arrays
         np.testing.assert_allclose(
             ax.get_xlim(), mpl.dates.date2num([np.min(x), np.max(x)])
