@@ -637,7 +637,7 @@ class TestDatetimePlotting:
     '''
     @pytest.mark.parametrize(
         "data",
-        [np.arange(81).reshape((9, 9)), np.linspace(0, 1, 243).reshape((9, 9, 3))],
+        [np.arange(72).reshape((8, 9)), np.linspace(0, 1, 216).reshape((8, 9, 3))],
         ids=["scalar", "rgb"],
     )
     @pytest.mark.parametrize(
@@ -654,27 +654,27 @@ class TestDatetimePlotting:
             # uniform 1D arrays - expected artist type: AxesImage
             (
                 [datetime.datetime(2023, 12, 6, 1, 30, 30) + datetime.timedelta(days=i, hours=6 * i) for i in range(10)],
-                [datetime.datetime(2024, 5, 5, 12, 15, 45) + datetime.timedelta(days=i, hours=8 * i) for i in range(10)],
+                [datetime.datetime(2024, 5, 5, 12, 15, 45) + datetime.timedelta(days=i, hours=8 * i) for i in range(9)],
                 mpl.image.AxesImage,
             ),
             # non-uniform 1D arrays - expected artist type: PcolorImage 
             (
                 [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i**2) for i in range(10)],
-                [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i**2) for i in range(10)],
+                [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i**2) for i in range(9)],
                 mpl.image.PcolorImage,
             ),
             # 2D arrays - expected artist type: QuadMesh
             (
                 *np.meshgrid(
                     [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i) for i in range(10)],
-                    [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i) for i in range(10)],
+                    [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i) for i in range(9)],
                 ),
                 mpl.collections.QuadMesh,
             ),
             # 1D arrays with type np.datetime64 - expected artist type: AxesImage
             (
                 np.arange("2023-12-01", "2023-12-11", dtype="datetime64[D]"),
-                np.arange("2024-05-01", "2024-05-11", dtype="datetime64[D]"),
+                np.arange("2024-05-01", "2024-05-10", dtype="datetime64[D]"),
                 mpl.image.AxesImage,
             )
         ],
