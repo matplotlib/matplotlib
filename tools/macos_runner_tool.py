@@ -516,11 +516,10 @@ class DisableServicesTask(Task):
             self.run_ignoring_errors("sudo", "launchctl", "bootout", specifier)
             self.run_ignoring_errors("sudo", "launchctl", "disable", specifier)
 
-        self.run_script(r"""
+        self.run_string(r"""
             defaults write com.apple.CrashReporter DialogType -string none
             defaults write com.apple.WindowManager StandardHideWidgets -bool true
             defaults write com.apple.WindowManager StageManagerHideWidgets -bool true
-
         """)
 
         for pattern in PROCESSES_TO_KILL:
