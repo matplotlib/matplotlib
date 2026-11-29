@@ -1,6 +1,6 @@
 <!-- Thank you for your contribution! -->
 <!-- 👉 Please check our development guide https://matplotlib.org/devdocs/devel/index.html -->
-<!-- 👉 Tips for pull requests: https://matplotlib.org/devdocs/devel/pr_guide.html#pull-request-guidelines -->
+<!-- 👉 Tips for pull requests: https://matplotlib.org/devdocs/devel/pr_guide_authors.html -->
 
 ## PR summary
 <!-- ✍️ Describe what issue is resolved and why you chose this solution in your own words (no AI please). -->
