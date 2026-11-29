@@ -631,10 +631,6 @@ class TestDatetimePlotting:
         fig, ax = plt.subplots()
         ax.pcolor(...)
 
-    # @pytest.mark.xfail(reason="Test for pcolorfast not written yet")
-    '''
-    types of input arrays: 
-    '''
     @pytest.mark.parametrize(
         "data",
         [np.arange(72).reshape((8, 9)), np.linspace(0, 1, 216).reshape((8, 9, 3))],
@@ -685,18 +681,16 @@ class TestDatetimePlotting:
         mpl.rcParams["date.converter"] = "concise"
         fig, ax = plt.subplots()
         artist = ax.pcolorfast(x, y, data)
-        fig.canvas.draw() # forces running the rendering pipeline (e.g. when the users calls plt.show()) to catch any unintended rendering errors 
+        fig.canvas.draw()  # forces running the rendering pipeline (e.g. when the users calls plt.show()) to catch any unintended rendering errors 
         assert type(artist) is cls
         # check that self._converter is not None - pcolorfast actually called unit converters for the axes
         assert ax.xaxis.have_units() 
         assert ax.yaxis.have_units()
-        
         # check that the axes use AutoDateLocator for label (or "tick") placements instead of default AutoLocator (from axisinfo() in dates.py)
         # i.e. checks that axis configuration (axisinfo()) actually runs so matplotlib uses actual dates as labels instead of converted floats 
         # (e.g. 19697.0, 19698.0, 19699.0)
         assert isinstance(ax.xaxis.get_major_locator(), mpl.dates.AutoDateLocator)
         assert isinstance(ax.yaxis.get_major_locator(), mpl.dates.AutoDateLocator)
-        
         # checks that x-axis and y-axis limits when labeling are closely equal to the 
         # (np.min(x), np.max(x)) and (np.min(y), np.max(y)) from the input arrays
         np.testing.assert_allclose(
@@ -704,8 +698,8 @@ class TestDatetimePlotting:
         )
         np.testing.assert_allclose(
             ax.get_ylim(), mpl.dates.date2num([np.min(y), np.max(y)])
-        )
-        
+        ) 
+
     @pytest.mark.xfail(reason="Test for pcolormesh not written yet")
     @mpl.style.context("default")
     def test_pcolormesh(self):
