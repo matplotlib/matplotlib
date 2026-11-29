@@ -33,6 +33,10 @@ jobs:
             python-version: '3.14'
             # https://github.com/matplotlib/matplotlib/issues/29732
             pygobject-ver: '<3.52.0'
+          - os: macos-26  # This runner is on M1 (arm64) chips.
+            python-version: '3.15'
+            # https://github.com/matplotlib/matplotlib/issues/29732
+            pygobject-ver: '<3.52.0'
     runs-on: ${{ matrix.os }}
     name: "Build Homebrew cache (${{ matrix.os }})"
     env:

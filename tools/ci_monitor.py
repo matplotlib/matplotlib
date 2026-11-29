@@ -7,7 +7,7 @@ import psutil
 
 LOG = os.environ.get("CI_MONITOR_LOG", "/tmp/ci_monitor.tsv")
 TOP_N = 50
-INTERVAL = 0.25
+INTERVAL = 0.5
 
 _stop = False
 

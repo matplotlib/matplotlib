@@ -88,6 +88,12 @@ SERVICES = (
     ("gui", "com.apple.triald"),  # A/B testing, telemetry
     ("system", "com.apple.triald.system"),
 
+    # Diagnostics sent to Apple
+    ("system", "com.apple.SubmitDiagInfo"),
+
+    # Marketing / Analytics
+    ("gui", "com.apple.amsengagementd"),  # Apple Media Services "Engagement"
+
     # Image file analysis / VisualIntelligence
     ("gui", "com.apple.mediaanalysisd"),
     ("gui", "com.apple.visualintelligenced"),
@@ -123,6 +129,8 @@ PROCESSES_TO_KILL = (
     r"^[Ss]iri.*",
     r"Safari",
     r"Intelligence",
+    r"CrashReporter",
+    r"Widget.*\.appex",  # Desktop widgets are chewing CPU for some reason
 )
 
 
@@ -507,6 +515,13 @@ class DisableServicesTask(Task):
 
             self.run_ignoring_errors("sudo", "launchctl", "bootout", specifier)
             self.run_ignoring_errors("sudo", "launchctl", "disable", specifier)
+
+        self.run_script(r"""
+            defaults write com.apple.CrashReporter DialogType -string none
+            defaults write com.apple.WindowManager StandardHideWidgets -bool true
+            defaults write com.apple.WindowManager StageManagerHideWidgets -bool true
+
+        """)
 
         for pattern in PROCESSES_TO_KILL:
             self.run_ignoring_errors("sudo", "killall", "-9", "-m", pattern)
