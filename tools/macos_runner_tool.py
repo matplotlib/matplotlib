@@ -9,7 +9,9 @@ Notes
 The following commands are available.
 
 preserve-tools
-    MOO
+    Copies gnu-tar, Zstandard, and associated libraries to /usr/local
+    and modifies linker entries so the binaries can be ran from this location.
+    These binaries must be present in PATH for GitHub's 'actions/cache/restore' to work.
 
 disable-services
     Disables various unneeded macOS system services which waste
@@ -17,8 +19,8 @@ disable-services
 
 prepare-for-install
     Performs the following in parallel:
-    MOO
-    MOO
+    - Applies workarounds related to pre-installed Homebrew packages.
+    - Downloads some packages to the Homebrew bottle cache.
 
 install-cache-only-packages
     Prepares our GitHub Actions cache by installing all dependencies
@@ -29,7 +31,6 @@ install-cache-only-packages
 
 install-all-packages
     Performs the following in parallel:
-
     - Uses `brew install` to install all PACKAGES.
     - Manually installs each font specified by FONT_CASKS.
 
@@ -121,6 +122,17 @@ SERVICES = (
     ("user", "com.apple.siri.context.service"),
     ("user", "com.apple.siri-distributed-evaluation"),
     ("user", "com.apple.routined"),
+)
+
+# Debug services will be disabled unless we are running with
+# "Re-run jobs -> Enable debug logging" turned on. In the event of a crash or spin,
+# these can further exacerbate the situation.
+DEBUG_SERVICES = (
+    ("system", "com.apple.spindump"),
+    ("system", "system/com.apple.ReportCrash.Root"),
+    ("system", "system/com.apple.CrashReporterSupportHelper"),
+    ("gui", "com.apple.spindump_agent"),
+    ("gui", "com.apple.ReportCrash")
 )
 
 # Lingering processes to kill after disabling system services.
@@ -600,7 +612,18 @@ def main() -> None:
             run_tasks(PreserveToolsTask())
 
         elif command == "disable-services":
-            run_tasks(DisableServicesTask(SERVICES))
+            # By default, we will disable crash/spin services unless running in debug
+            disable_debug_services = True
+            if os.environ.get("ACTIONS_STEP_DEBUG", "") == "true":
+                disable_debug_services = False
+            if os.environ.get("ACTIONS_RUNNER_DEBUG", "") == "true":
+                disable_debug_services = False
+
+            services = list(SERVICES)
+            if not disable_debug_services:
+                services += list(DEBUG_SERVICES)
+
+            run_tasks(DisableServicesTask(services))
 
         elif command == "prepare-for-install":
             run_tasks(
