@@ -637,20 +637,48 @@ class TestDatetimePlotting:
     '''
     @pytest.mark.parametrize(
         "data",
-        [np.arange(81).reshape((9, 9))],
-        ids=["scalar"],
+        [np.random.rand(9, 9), np.random.rand(9, 9, 3)],
+        ids=["scalar", "rgb"],
     )
     @pytest.mark.parametrize(
         "x, y, cls",
         [
+            # 2-tuple bounds (start_x_date, end_x_date) and (start_y_date, end_y_date) - expected artist type: AxesImage
+            (
+                (datetime.datetime(2023, 12, 6, 1, 30, 30),
+                 datetime.datetime(2023, 12, 10, 1, 30, 30)),
+                (datetime.datetime(2024, 5, 5, 12, 15, 45),
+                 datetime.datetime(2024, 5, 8, 12, 15, 45)),
+                mpl.image.AxesImage,
+            ),
             # uniform 1D arrays - expected artist type: AxesImage
             (
                 [datetime.datetime(2023, 12, 6, 1, 30, 30) + datetime.timedelta(days=i, hours=6 * i) for i in range(10)],
                 [datetime.datetime(2024, 5, 5, 12, 15, 45) + datetime.timedelta(days=i, hours=8 * i) for i in range(10)],
                 mpl.image.AxesImage,
+            ),
+            # non-uniform 1D arrays - expected artist type: PcolorImage 
+            (
+                [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i**2) for i in range(10)],
+                [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i**2) for i in range(10)],
+                mpl.image.PcolorImage,
+            ),
+            # 2D arrays - expected artist type: QuadMesh
+            (
+                *np.meshgrid(
+                    [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i) for i in range(10)],
+                    [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i) for i in range(10)],
+                ),
+                mpl.collections.QuadMesh,
+            ),
+            # 1D arrays with type np.datetime64 - expected artist type: AxesImage
+            (
+                np.arange("2023-12-01", "2023-12-11", dtype="datetime64[D]"),
+                np.arange("2024-05-01", "2024-05-11", dtype="datetime64[D]"),
+                mpl.image.AxesImage,
             )
         ],
-        ids=["regular_1d"],
+        ids=["bounds", "regular_1d", "irregular_1d", "2d", "datetime64_1d"],
     )
     @mpl.style.context("default")
     def test_pcolorfast(self, x, y, cls, data):
