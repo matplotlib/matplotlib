@@ -768,10 +768,10 @@ def test_wrap_at_top_of_figure():
     assert text._get_wrapped_text() == (
         'Helo World! thisisalongassstring aneventextralongassstring '
         'andanotherlongassstring\n'
-        'withmorelongwords toevenmorewords') 
+        'withmorelongwords toevenmorewords')
 
-    
-    @check_figures_equal()
+
+@check_figures_equal()
 def test_buffer_size(fig_test, fig_ref):
     # On old versions of the Agg renderer, large non-ascii single-character
     # strings (here, "€") would be rendered clipped because the rendering
