@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Optimize the performance of GitHub macOS runners.
+Optimize the performance of GitHub macOS runners by disabling unneeded services,
+building GitHub Actions caches, and parallelizing tasks.
 
 Run as ``python tools/macos_runner_tool.py <command>``.
 
@@ -10,7 +11,7 @@ The following commands are available.
 
 preserve-tools
     Copies gnu-tar, Zstandard, and associated libraries to /usr/local
-    and modifies linker entries so the binaries can be ran from this location.
+    and modifies linker entries so the binaries can be run from this location.
     These binaries must be present in PATH for GitHub's 'actions/cache/restore' to work.
 
 disable-services
@@ -24,14 +25,15 @@ prepare-for-install
 
 install-cache-only-packages
     Prepares our GitHub Actions cache by installing all dependencies
-    of PACKAGES except for those which would trigger the installation
-    of those in CACHE_EXCLUDE. Packages in CACHE_INCLUDE are also installed.
+    of CACHE_INCLUDE_DEPENDENCIES except for those which would trigger the installation
+    of those in CACHE_EXCLUDE_PACKAGES. Packages in CACHE_INCLUDE_PACKAGES
+    are always included.
 
     This command is intended to be used by the macos-cache.yml Action.
 
 install-all-packages
     Performs the following in parallel:
-    - Uses `brew install` to install all PACKAGES.
+    - Uses `brew upgrade` or `brew install` to upgrade/install INSTALL_PACKAGES.
     - Manually installs each font specified by FONT_CASKS.
 
     This command is intended to be used by test runners.
@@ -42,58 +44,58 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import traceback
+import urllib.error
 import urllib.request
 
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-# Homebrew packages that will be installed on every run. By default, the dependencies
-# of these packages will be included in the GitHub Actions cache.
-PACKAGES = set([
+
+# === Configuration =======================================
+
+# Homebrew packages that will be installed on every run.
+INSTALL_PACKAGES = set([
     "ccache", "ffmpeg", "ghostscript",
     "gobject-introspection", "gtk4",
     "imagemagick", "ninja"
 ])
 
-# Additional packages to include in the cache
-CACHE_INCLUDE = set(["ccache", "gobject-introspection", "ninja"])
+# The *dependencies* of the above packages will be included in the GitHub Actions cache.
+CACHE_INCLUDE_DEPENDENCIES = INSTALL_PACKAGES
+
+# Include select packages from INSTALL_PACKAGES in the cache
+# as well as any additional packages.
+CACHE_INCLUDE_PACKAGES = set([
+    "ccache", "gobject-introspection", "ninja"
+])
 
 # Packages to explicitly exclude from the cache due to their size.
-CACHE_EXCLUDE = set([])
+# An excluded package will also cause its dependent to be excluded.
+CACHE_EXCLUDE_PACKAGES = set([])
 
 # Homebrew cask names of fonts to install
 FONT_CASKS = set(["font-noto-sans-cjk", "font-noto-sans-cjk-sc"])
 
-# Packages to fetch during the prepare phase
-FETCH = PACKAGES - CACHE_INCLUDE
+# Packages to fetch during the prepare phase as an optimization
+FETCH_PACKAGES = INSTALL_PACKAGES - CACHE_INCLUDE_PACKAGES
 
 # System services to disable
 SERVICES = (
-    # Safari Bookmark Sync is chewing CPU while we are building matplotlib.
-    ("gui", "com.apple.Safari.History"),
-    ("gui", "com.apple.Safari.PasswordBreachAgent"),
-    ("gui", "com.apple.Safari.SafeBrowsing.Service"),
-    ("gui", "com.apple.SafariBookmarksSyncAgent"),
-    ("gui", "com.apple.SafariLaunchAgent"),
-
-    # These were also chewing CPU
-    ("gui", "com.apple.helpd"),  # Help Daemon / help documentation
-    ("gui", "com.apple.homed"),  # HomeKit / smart home
-    ("gui", "com.apple.weatherd"),  # Weather widget
-    ("gui", "com.apple.triald"),  # A/B testing, telemetry
-    ("system", "com.apple.triald.system"),
-
     # Diagnostics sent to Apple
     ("system", "com.apple.SubmitDiagInfo"),
 
-    # Marketing / Analytics
+    # Marketing / Analytics / Telemetry
     ("gui", "com.apple.amsengagementd"),  # Apple Media Services "Engagement"
+    ("gui", "com.apple.triald"),  # A/B testing, telemetry
+    ("system", "com.apple.triald.system"),  # A/B testing, telemetry
 
     # Image file analysis / VisualIntelligence
     ("gui", "com.apple.mediaanalysisd"),
@@ -129,8 +131,8 @@ SERVICES = (
 # these can further exacerbate the situation.
 DEBUG_SERVICES = (
     ("system", "com.apple.spindump"),
-    ("system", "system/com.apple.ReportCrash.Root"),
-    ("system", "system/com.apple.CrashReporterSupportHelper"),
+    ("system", "com.apple.ReportCrash.Root"),
+    ("system", "com.apple.CrashReporterSupportHelper"),
     ("gui", "com.apple.spindump_agent"),
     ("gui", "com.apple.ReportCrash")
 )
@@ -139,12 +141,12 @@ DEBUG_SERVICES = (
 # Exercise caution as `killall -9 -m` uses partial matching.
 PROCESSES_TO_KILL = (
     r"^[Ss]iri.*",
-    r"Safari",
     r"Intelligence",
     r"CrashReporter",
-    r"Widget.*\.appex",  # Desktop widgets are chewing CPU for some reason
 )
 
+
+# === Implementation ======================================
 
 def run_brew_info(*args: str) -> dict:
     """Return Homebrew package metadata for the requested formulae or casks."""
@@ -306,8 +308,7 @@ def download_cask(name: str, destination: Path) -> None:
 
     for attempt in range(ATTEMPTS):
         try:
-            timeout = TIMEOUT
-            with urllib.request.urlopen(url, timeout=timeout) as response:
+            with urllib.request.urlopen(url, timeout=TIMEOUT) as response:
                 with destination.open("wb") as f:
                     shutil.copyfileobj(response, f)
             break
@@ -337,7 +338,7 @@ def run_tasks(*tasks: Task) -> None:
             code, out, elapsed = future.result()
             print(f"::group::{name} (exit {code}, {elapsed:.2f}s)")
             if out:
-                print(out, end="")
+                print(out)
             print("::endgroup::")
             sys.stdout.flush()
             exit_code = exit_code or code
@@ -348,11 +349,11 @@ def run_tasks(*tasks: Task) -> None:
 class Task:
     """Represent an abstract task. Used with `run_tasks`."""
     name: str
-    out: list[str]
+    _output: list[str]
 
     def __init__(self, name: str) -> None:
         self.name = name
-        self.out = []
+        self._output = []
         self._start = time.perf_counter()
 
     def execute(self, tmp_path: Path) -> None:
@@ -371,38 +372,49 @@ class Task:
         """
         raise NotImplementedError
 
-    def run(self, *args: str) -> None:
+    def log(self, line: str) -> None:
+        """Add a timestamp and string to the output log."""
+        self._output.append(f"[{time.perf_counter() - self._start:8.2f}s] {line}")
+
+    def run(self, cmd: str | Path, *args: str | Path) -> None:
         """
         Run a subprocess and collect its output with timestamps.
 
         Parameters
         ----------
-        *args : str
-            The command and its arguments.
+        cmd : str or pathlib.Path
+            The command.
+        *args : str or pathlib.Path
+            The command's arguments.
 
         Raises
         ------
         subprocess.CalledProcessError
             If the subprocess exits with a non-zero status.
         """
+        argv = (cmd, *args)
         with subprocess.Popen(
-            args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+            argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
         ) as proc:
             for line in proc.stdout:
-                self.out.append(f"[{time.perf_counter() - self._start:8.2f}s] {line}")
+                self.log(line.rstrip("\n"))
         if proc.returncode != 0:
-            raise subprocess.CalledProcessError(proc.returncode, args)
+            raise subprocess.CalledProcessError(proc.returncode, argv)
 
-    def run_string(self, cmd: str, *args: str) -> None:
+    def run_ignoring_errors(self, cmd: str | Path, *args: str | Path) -> None:
+        """Run a subprocess, ignoring a non-zero exit status."""
+        try:
+            self.run(cmd, *args)
+        except subprocess.CalledProcessError:
+            pass
+
+    def run_string(self, cmd: str, *args: str | Path) -> None:
         """Pass the specified string into `bash -c`"""
         self.run("bash", "-c", cmd, "bash", *args)
 
-    def run_ignoring_errors(self, *args: str) -> None:
-        """Run a subprocess, ignoring a non-zero exit status."""
-        try:
-            self.run(*args)
-        except subprocess.CalledProcessError:
-            pass
+    def run_string_ignoring_errors(self, cmd: str, *args: str | Path) -> None:
+        """Pass the specified string into `bash -c`, ignoring a non-zero exit status."""
+        self.run_ignoring_errors("bash", "-c", cmd, "bash", *args)
 
     def __call__(self) -> tuple[int, str, float]:
         try:
@@ -411,11 +423,17 @@ class Task:
                 self.execute(tmp_path)
             code = 0
         except subprocess.CalledProcessError as e:
+            if e.stderr:
+                for line in e.stderr.splitlines():
+                    self.log(line)
+            cmd = shlex.join(str(arg) for arg in e.cmd)
+            self.log(f"Command failed (exit {e.returncode}): {cmd}")
             code = e.returncode
-        except Exception as e:
-            self.out.append(f"{e}\n")
+        except Exception:
+            for line in traceback.format_exc().splitlines():
+                self.log(line)
             code = 1
-        return (code, "".join(self.out), time.perf_counter() - self._start)
+        return (code, "\n".join(self._output), time.perf_counter() - self._start)
 
 
 class CleanHomebrewTask(Task):
@@ -432,7 +450,7 @@ class CleanHomebrewTask(Task):
         # so force an overwrite even if there are no Python updates.
         # We don't even care about Homebrew's Python because we use the one
         # from actions/setup-python.
-        self.run_string(r"""
+        self.run_string_ignoring_errors(r"""
             for python_package in $(brew list | grep python@); do
                 brew unlink ${python_package}
                 brew link --overwrite ${python_package}
@@ -440,7 +458,7 @@ class CleanHomebrewTask(Task):
         """)
 
         # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
-        self.run_string(r"""
+        self.run_string_ignoring_errors(r"""
             openssl_link="$(brew --prefix)/bin/openssl"
             case "$(readlink "$openssl_link" 2>/dev/null)" in
                 */openssl@1.1/*) rm -f "$openssl_link" ;;
@@ -448,7 +466,7 @@ class CleanHomebrewTask(Task):
         """)
 
         # Workaround for https://github.com/actions/runner-images/issues/10984
-        self.run_string(r"""
+        self.run_string_ignoring_errors(r"""
             brew uninstall --ignore-dependencies --force pkg-config@0.29.2
         """)
 
@@ -476,7 +494,7 @@ class PreserveToolsTask(Task):
                 line.split(" (compatibility", 1)[0].strip()
                 for line in result.stdout.splitlines()[1:]
             ]
-            return [e for e in entries if e.strip().startswith(str(HOMEBREW_PATH))]
+            return [e for e in entries if e.startswith(str(HOMEBREW_PATH))]
 
         def rewrite_linker_entries(path: Path):
             to_rewrite = get_linker_entries_to_rewrite(path)
@@ -527,12 +545,6 @@ class DisableServicesTask(Task):
 
             self.run_ignoring_errors("sudo", "launchctl", "bootout", specifier)
             self.run_ignoring_errors("sudo", "launchctl", "disable", specifier)
-
-        self.run_string(r"""
-            defaults write com.apple.CrashReporter DialogType -string none
-            defaults write com.apple.WindowManager StandardHideWidgets -bool true
-            defaults write com.apple.WindowManager StageManagerHideWidgets -bool true
-        """)
 
         for pattern in PROCESSES_TO_KILL:
             self.run_ignoring_errors("sudo", "killall", "-9", "-m", pattern)
@@ -593,19 +605,19 @@ class InstallFontTask(Task):
         download_cask(self._package_name, archive)
 
         extracted = tmp_path / "extracted"
-        self.run("unzip", "-o", str(archive), "-d", str(extracted))
+        self.run("unzip", "-o", archive, "-d", extracted)
 
         font_dir = Path.home() / "Library" / "Fonts"
         font_dir.mkdir(parents=True, exist_ok=True)
         for path in extracted.rglob("*"):
             if path.suffix.lower() in {".ttc", ".ttf", ".otf"}:
                 shutil.copy2(path, font_dir / path.name)
-                self.out.append(f"Installed {path.name}\n")
+                self.log(f"Installed {path.name}")
 
 
 def main() -> None:
     if len(sys.argv) < 2:
-        exit("No command(s) provided")
+        sys.exit("No command(s) provided")
 
     for command in sys.argv[1:]:
         if command == "preserve-tools":
@@ -620,26 +632,30 @@ def main() -> None:
                 disable_debug_services = False
 
             services = list(SERVICES)
-            if not disable_debug_services:
+            if disable_debug_services:
                 services += list(DEBUG_SERVICES)
 
             run_tasks(DisableServicesTask(services))
 
         elif command == "prepare-for-install":
             run_tasks(
-                FetchPackagesTask("fetch packages", FETCH),
+                FetchPackagesTask("fetch packages", FETCH_PACKAGES),
                 CleanHomebrewTask()
             )
 
         elif command == "install-cache-only-packages":
-            package_filter = PackageFilter(PACKAGES, CACHE_EXCLUDE)
+            package_filter = PackageFilter(CACHE_INCLUDE_DEPENDENCIES,
+                                           CACHE_EXCLUDE_PACKAGES)
+
             filtered_packages = package_filter.get_filtered_packages()
-            filtered_packages = sorted(set(filtered_packages) | set(CACHE_INCLUDE))
-            run_tasks(InstallPackagesTask("cache-only packages", filtered_packages))
+
+            run_tasks(InstallPackagesTask("cache-only packages", (
+                set(filtered_packages) | set(CACHE_INCLUDE_PACKAGES)
+            )))
 
         elif command == "install-all-packages":
             run_tasks(
-                InstallPackagesTask("all packages", PACKAGES),
+                InstallPackagesTask("all packages", INSTALL_PACKAGES),
                 *(InstallFontTask(cask) for cask in FONT_CASKS),
             )
 
