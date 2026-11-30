@@ -133,6 +133,13 @@ def test_pdflatex():
     create_figure()
 
 
+try:
+    _new_pdftex_version = \
+        mpl._get_executable_info('pdflatex').version > parse_version('1.40.26')
+except mpl.ExecutableNotFoundError:
+    _new_pdftex_version = True
+
+
 # test updating the rc parameters for each figure
 @needs_pgf_xelatex
 @needs_pgf_pdflatex
@@ -156,12 +163,13 @@ def test_rcupdate():
                 'pgf.preamble': ('\\usepackage[utf8x]{inputenc}'
                                  '\\usepackage[T1]{fontenc}'
                                  '\\usepackage{sfmath}')}]
-    tol = [0, 13.2] if _old_gs_version else [0, 0]
+    # Account for both Ghostscript and pdfTeX rendering differences.
+    tol = [
+          0,
+          (13.2 if _old_gs_version else 0) +
+          (4.3 if _new_pdftex_version else 0)
+          ]
     for i, rc_set in enumerate(rc_sets):
-        if (rc_set['pgf.texsystem'] == 'pdflatex' and
-            mpl._get_executable_info('pdflatex').version > parse_version('1.40.26')):
-            pytest.xfail(reason="This test currently requires a pdfTeX "
-                                "version of 1.40.26 or earlier")
         with mpl.rc_context(rc_set):
             for substring, pkg in [('sfmath', 'sfmath'), ('utf8x', 'ucs')]:
                 if (substring in mpl.rcParams['pgf.preamble']
