@@ -1144,8 +1144,12 @@ class ToolbarQt(ToolContainerBase, QtWidgets.QToolBar):
         if description:
             button.setToolTip(description)
 
+        _toolbar = weakref.ref(self)
+
         def handler():
-            self.trigger_tool(name)
+            toolbar = _toolbar()
+            if toolbar is not None:
+                toolbar.trigger_tool(name)
         if toggle:
             button.setCheckable(True)
             button.toggled.connect(handler)
