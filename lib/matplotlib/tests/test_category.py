@@ -1,5 +1,6 @@
 """Catch all for categorical functions"""
 import warnings
+import pickle
 
 import pytest
 import numpy as np
@@ -55,6 +56,17 @@ class TestUnitData:
         unitdata = cat.UnitData()
         with pytest.raises(TypeError):
             unitdata.update(fdata)
+
+    def test_pickle_roundtrip(self):
+        # The itertools.count used to hand out category ids must not be
+        # pickled itself (pickle/deepcopy support for itertools objects is
+        # removed in Python 3.14); its state is restored from the mapping.
+        unit = cat.UnitData(["a", "b"])
+        unit2 = pickle.loads(pickle.dumps(unit))
+        assert unit2._mapping == unit._mapping
+        # New values after a round-trip must get fresh, unused ids.
+        unit2.update(["c"])
+        assert unit2._mapping["c"] == 2
 
 
 class FakeAxis:
