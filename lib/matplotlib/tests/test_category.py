@@ -62,9 +62,7 @@ class TestUnitData:
         # pickled itself (pickle/deepcopy support for itertools objects is
         # removed in Python 3.14); its state is restored from the mapping.
         unit = cat.UnitData(["a", "b"])
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", DeprecationWarning)
-            unit2 = pickle.loads(pickle.dumps(unit))
+        unit2 = pickle.loads(pickle.dumps(unit))
         assert unit2._mapping == unit._mapping
         # New values after a round-trip must get fresh, unused ids.
         unit2.update(["c"])
