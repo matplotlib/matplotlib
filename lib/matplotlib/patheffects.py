@@ -443,8 +443,11 @@ class TickedStroke(AbstractPathEffect):
         transpath = affine.transform_path(tpath)
 
         # Evaluate path to straight line segments that can be used to
-        # construct line ticks.
-        polys = transpath.to_polygons(closed_only=False)
+        # construct line ticks.  Non-finite vertices are removed first so
+        # that they split the line into separate pieces, as they do without
+        # the path effect, instead of making the tick length NaN or infinite.
+        polys = transpath.cleaned(remove_nans=True).to_polygons(
+            closed_only=False)
 
         for p in polys:
             x = p[:, 0]

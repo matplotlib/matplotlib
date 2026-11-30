@@ -1,4 +1,5 @@
 import platform
+from unittest import mock
 
 import numpy as np
 
@@ -185,6 +186,33 @@ def test_tickedstroke(text_placeholders):
 
     ax3.set_xlim(0, 4)
     ax3.set_ylim(0, 4)
+
+
+def test_tickedstroke_nonfinite():
+    # Non-finite values split a line into pieces; ticks must be drawn only on
+    # the finite pieces, without raising or crossing the gap.
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2, 3], [0, 1, np.nan, 3],
+            path_effects=[path_effects.withTickedStroke(spacing=1)])
+
+    renderer = fig.canvas.get_renderer()
+    draw_path = renderer.draw_path
+    tick_paths = []
+
+    def record(gc, path, *args):
+        codes = path.codes
+        if (codes is not None and len(codes) % 2 == 0 and codes[0] == Path.MOVETO
+                and np.all((codes == Path.MOVETO) | (codes == Path.LINETO))):
+            tick_paths.append(path.vertices)
+        return draw_path(gc, path, *args)
+
+    with mock.patch.object(renderer, 'draw_path', record):
+        fig.canvas.draw()
+
+    assert tick_paths
+    assert all(np.isfinite(path).all() for path in tick_paths)
+    assert all(path[:, 0].max() <= 1 or path[:, 0].min() >= 3
+               for path in tick_paths)
 
 
 @image_comparison(['spaces_and_newlines.png'], remove_text=True, style='mpl20')
