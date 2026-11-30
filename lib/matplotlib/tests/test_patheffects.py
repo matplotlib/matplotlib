@@ -217,6 +217,18 @@ def test_patheffects_overridden_methods_open_close_group():
     assert renderer.close_group('s') == "close_group overridden"
 
 
+def test_tickedstroke_with_nans():
+    # withTickedStroke should not raise when the line contains non-finite
+    # values; the ticked line is simply not drawn on the missing segments
+    # (matching how the underlying line is rendered in pieces).  GH#32689
+    fig, ax = plt.subplots()
+    for y in ([0, 1, np.nan, 3], [0, 1, np.inf, 3]):
+        ax.plot([0, 1, 2, 3], y,
+                path_effects=[path_effects.withTickedStroke()])
+    fig.canvas.draw()
+    plt.close(fig)
+
+
 @check_figures_equal()
 def test_simple_line_shadow(fig_test, fig_ref):
     ax_ref = fig_ref.add_subplot()
