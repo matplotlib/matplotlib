@@ -94,6 +94,8 @@ jobs:
             --manifest /tmp/homebrew-manifest.json \
             --input /opt/homebrew \
             --output /opt/homebrew-diff
+          python tools/macos_runner_tool.py prune-homebrew \
+            --input /opt/homebrew-diff
 
       - name: Report /opt/homebrew-diff size
         if: steps.check.outputs.exists != 'true'
