@@ -361,9 +361,15 @@ class CreateDiffTask(Task):
     def execute(self, tmp_path: Path) -> None:
         before = json.loads(self._manifest.read_text())
         after = make_manifest_dict(self._input)
+
         changed = sorted(p for p in after if before.get(p) != after[p])
-        shutil.rmtree(self._output, ignore_errors=True)
-        self._output.mkdir(parents=True)
+
+        self._output.mkdir(parents=True, exist_ok=True)
+        for entry in self._output.iterdir():
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
 
         dirs = []
         prefix = self._input
