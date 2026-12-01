@@ -19,24 +19,12 @@ disable-services
     resources better spent installing packages or compiling.
 
 prepare-for-install
+    Applies workarounds related to pre-installed Homebrew packages.
+
+install-packages
     Performs the following in parallel:
-    - Applies workarounds related to pre-installed Homebrew packages.
-    - Downloads some packages to the Homebrew bottle cache.
-
-install-cache-only-packages
-    Prepares our GitHub Actions cache by installing all dependencies
-    of CACHE_INCLUDE_DEPENDENCIES except for those which would trigger the installation
-    of those in CACHE_EXCLUDE_PACKAGES. Packages in CACHE_INCLUDE_PACKAGES
-    are always included.
-
-    This command is intended to be used by the macos-cache.yml Action.
-
-install-all-packages
-    Performs the following in parallel:
-    - Uses `brew upgrade` or `brew install` to upgrade/install INSTALL_PACKAGES.
+    - Uses `brew upgrade` or `brew install` to upgrade/install PACKAGES.
     - Manually installs each font specified by FONT_CASKS.
-
-    This command is intended to be used by test runners.
 """
 
 from __future__ import annotations
@@ -54,7 +42,7 @@ import traceback
 import urllib.error
 import urllib.request
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -62,30 +50,14 @@ from pathlib import Path
 # === Configuration =======================================
 
 # Homebrew packages that will be installed on every run.
-INSTALL_PACKAGES = set([
+PACKAGES = set([
     "ccache", "ffmpeg", "ghostscript",
     "gobject-introspection", "gtk4",
     "imagemagick", "ninja"
 ])
 
-# The *dependencies* of the above packages will be included in the GitHub Actions cache.
-CACHE_INCLUDE_DEPENDENCIES = INSTALL_PACKAGES
-
-# Include select packages from INSTALL_PACKAGES in the cache
-# as well as any additional packages.
-CACHE_INCLUDE_PACKAGES = set([
-    "ccache", "gobject-introspection", "ninja"
-])
-
-# Packages to explicitly exclude from the cache due to their size.
-# An excluded package will also cause its dependent to be excluded.
-CACHE_EXCLUDE_PACKAGES = set([])
-
 # Homebrew cask names of fonts to install
 FONT_CASKS = set(["font-noto-sans-cjk", "font-noto-sans-cjk-sc"])
-
-# Packages to fetch during the prepare phase as an optimization
-FETCH_PACKAGES = INSTALL_PACKAGES - CACHE_INCLUDE_PACKAGES
 
 # System services to disable
 SERVICES = (
@@ -160,138 +132,6 @@ def run_brew_info(*args: str) -> dict:
     return json.loads(result.stdout)
 
 
-class PackageFilter:
-    """
-    Generate a filtered list of Homebrew dependencies.
-
-    The list contains all dependencies of the specified base `packages`,
-    minus the `excludes` and everything that depends on them.
-
-    Consider the following dependency graph:
-
-    A       B   C
-    |           |
-    +---+       +---+
-    |   |       |   |
-    D   E       F   G
-                    |
-                    +---+
-                    |   |
-                    H   I
-                    |
-                    J
-
-    (A, B, C) will never be included in the result as they are base packages.
-
-    If we exclude H: both H (the excluded package) and G (its dependent)
-    will be excluded. The end result will be: (D, E, F, I, J)
-
-    The goal of this class is to install as many Homebrew packages as possible
-    in our cache without triggering the inclusion of large packages.
-
-    Parameters
-    ----------
-    packages : sequence of str
-        The base packages whose dependencies are considered.
-    excludes : sequence of str
-        The packages to exclude, along with any package that depends on them.
-    """
-
-    _packages: list[str]
-    _excludes: set[str]
-    _dependencies: dict[str, list[str]]
-    _name_map: dict[str, str]
-
-    def __init__(self, packages: Sequence[str], excludes: Sequence[str]) -> None:
-        self._packages = list(packages)
-        self._dependencies = {}
-        self._name_map = {}
-
-        self._fill_graph()
-
-        self._excludes = {self._resolve_name(e) for e in excludes}
-
-    def _fill_graph(self) -> None:
-        """Populate ``_name_map`` and ``_dependencies`` using `brew info`."""
-        requested_packages = set(self._packages)
-        pending_packages = list(self._packages)
-
-        # As an optimization, run `brew info` on one "layer" at a time
-        # rather than per-formula.
-        while pending_packages:
-            info = run_brew_info("--formula", *pending_packages)
-
-            for formula in info["formulae"]:
-                dependencies = formula.get("dependencies", [])
-                full_name = formula["full_name"]
-                self._name_map[full_name] = full_name
-                self._name_map[formula["name"]] = full_name
-                for alias in formula["aliases"]:
-                    self._name_map[alias] = full_name
-                self._dependencies[full_name] = dependencies
-
-            pending_packages = sorted({
-                dep for deps in self._dependencies.values() for dep in deps
-                if dep not in requested_packages
-            })
-
-            requested_packages.update(pending_packages)
-
-    def _resolve_name(self, name: str) -> str:
-        """Return the canonical full_name of the named package."""
-        name = name.split("@")[0]
-        return self._name_map.get(name, name)
-
-    def is_excluded(self, name: str) -> bool:
-        """Return whether the named package is in the exclude list."""
-        return self._resolve_name(name) in self._excludes
-
-    def has_excluded_dependency(self, name: str) -> bool:
-        """Return whether the named package has a dependency in the exclude list."""
-        name = self._resolve_name(name)
-        seen = {name}
-        stack = [name]
-
-        while stack:
-            for dep in self._dependencies.get(stack.pop(), []):
-                if self.is_excluded(dep):
-                    return True
-                dep = self._resolve_name(dep)
-                if dep not in seen:
-                    seen.add(dep)
-                    stack.append(dep)
-
-        return False
-
-    def get_filtered_packages(self) -> list[str]:
-        """
-        Return all packages installable without installing an excluded one.
-
-        Returns
-        -------
-        list of str
-            The sorted names of the packages that can be installed without
-            triggering the installation of an excluded package.
-        """
-        result = set()
-        seen = set()
-        stack = list(self._packages)
-
-        while stack:
-            name = self._resolve_name(stack.pop())
-            if name in seen:
-                continue
-            seen.add(name)
-            for dep in self._dependencies.get(name, []):
-                if dep in result:
-                    continue
-                if not self.is_excluded(dep) and not self.has_excluded_dependency(dep):
-                    result.add(dep)
-                stack.append(dep)
-
-        return sorted(result)
-
-
 def download_cask(name: str, destination: Path) -> None:
     """
     Download the named Homebrew cask to the specified destination.
@@ -349,10 +189,12 @@ def run_tasks(*tasks: Task) -> None:
 class Task:
     """Represent an abstract task. Used with `run_tasks`."""
     name: str
+    extra_env: Mapping[str, str] | None
     _output: list[str]
 
     def __init__(self, name: str) -> None:
         self.name = name
+        self.extra_env = None
         self._output = []
         self._start = time.perf_counter()
 
@@ -376,7 +218,7 @@ class Task:
         """Add a timestamp and string to the output log."""
         self._output.append(f"[{time.perf_counter() - self._start:8.2f}s] {line}")
 
-    def run(self, cmd: str | Path, *args: str | Path) -> None:
+    def run(self, cmd: str | Path, *args: str | Path, check: bool = True) -> int:
         """
         Run a subprocess and collect its output with timestamps.
 
@@ -386,35 +228,34 @@ class Task:
             The command.
         *args : str or pathlib.Path
             The command's arguments.
+        check : bool, default True
+            If True, raise on a non-zero exit status.
+
+        Returns
+        -------
+        int
+            The subprocess's exit status.
 
         Raises
         ------
         subprocess.CalledProcessError
-            If the subprocess exits with a non-zero status.
+            If `check` is True and the subprocess exits with a non-zero status.
         """
+
         argv = (cmd, *args)
+        env = {**os.environ, **self.extra_env} if self.extra_env else None
         with subprocess.Popen(
-            argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+            argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True
         ) as proc:
             for line in proc.stdout:
                 self.log(line.rstrip("\n"))
-        if proc.returncode != 0:
+        if check and proc.returncode != 0:
             raise subprocess.CalledProcessError(proc.returncode, argv)
+        return proc.returncode
 
-    def run_ignoring_errors(self, cmd: str | Path, *args: str | Path) -> None:
-        """Run a subprocess, ignoring a non-zero exit status."""
-        try:
-            self.run(cmd, *args)
-        except subprocess.CalledProcessError:
-            pass
-
-    def run_string(self, cmd: str, *args: str | Path) -> None:
+    def run_bash(self, cmd: str, *args: str | Path, check: bool = True) -> int:
         """Pass the specified string into `bash -c`"""
-        self.run("bash", "-c", cmd, "bash", *args)
-
-    def run_string_ignoring_errors(self, cmd: str, *args: str | Path) -> None:
-        """Pass the specified string into `bash -c`, ignoring a non-zero exit status."""
-        self.run_ignoring_errors("bash", "-c", cmd, "bash", *args)
+        return self.run("bash", "-c", cmd, "bash", *args, check=check)
 
     def __call__(self) -> tuple[int, str, float]:
         try:
@@ -440,7 +281,7 @@ class CleanHomebrewTask(Task):
     """Perform various workarounds related to pre-installed Homebrew packages."""
 
     def __init__(self) -> None:
-        super().__init__("clean homebrew")
+        super().__init__("CleanHomebrewTask")
 
     def execute(self, tmp_path: Path) -> None:
         # Periodically, Homebrew updates Python and fails to overwrite the
@@ -450,25 +291,25 @@ class CleanHomebrewTask(Task):
         # so force an overwrite even if there are no Python updates.
         # We don't even care about Homebrew's Python because we use the one
         # from actions/setup-python.
-        self.run_string_ignoring_errors(r"""
+        self.run_bash(r"""
             for python_package in $(brew list | grep python@); do
                 brew unlink ${python_package}
                 brew link --overwrite ${python_package}
             done
-        """)
+        """, check=False)
 
         # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
-        self.run_string_ignoring_errors(r"""
+        self.run_bash(r"""
             openssl_link="$(brew --prefix)/bin/openssl"
             case "$(readlink "$openssl_link" 2>/dev/null)" in
                 */openssl@1.1/*) rm -f "$openssl_link" ;;
             esac
-        """)
+        """, check=False)
 
         # Workaround for https://github.com/actions/runner-images/issues/10984
-        self.run_string_ignoring_errors(r"""
+        self.run_bash(r"""
             brew uninstall --ignore-dependencies --force pkg-config@0.29.2
-        """)
+        """, check=False)
 
 
 class PreserveToolsTask(Task):
@@ -478,7 +319,7 @@ class PreserveToolsTask(Task):
     """
 
     def __init__(self) -> None:
-        super().__init__("preserve tools")
+        super().__init__("PreserveToolsTask")
 
     def execute(self, tmp_path: Path) -> None:
         HOMEBREW_PATH = Path("/opt/homebrew")
@@ -532,7 +373,7 @@ class DisableServicesTask(Task):
     """Disable various unneeded macOS system services."""
 
     def __init__(self, services: Sequence[tuple[str, str]]) -> None:
-        super().__init__("disable services")
+        super().__init__("DisableServicesTask")
         self._services = list(services)
 
     def execute(self, tmp_path: Path) -> None:
@@ -543,25 +384,11 @@ class DisableServicesTask(Task):
             uid = "" if domain == "system" else f"{os.getuid()}/"
             specifier = f"{domain}/{uid}{name}"
 
-            self.run_ignoring_errors("sudo", "launchctl", "bootout", specifier)
-            self.run_ignoring_errors("sudo", "launchctl", "disable", specifier)
+            self.run("sudo", "launchctl", "bootout", specifier, check=False)
+            self.run("sudo", "launchctl", "disable", specifier, check=False)
 
         for pattern in PROCESSES_TO_KILL:
-            self.run_ignoring_errors("sudo", "killall", "-9", "-m", pattern)
-
-
-class FetchPackagesTask(Task):
-    """Perform a `brew fetch` of the specified packages."""
-
-    def __init__(self, name: str, packages: Sequence[str]) -> None:
-        super().__init__(name)
-        self._packages = list(packages)
-
-    def execute(self, tmp_path: Path) -> None:
-        if len(self._packages) == 0:
-            return
-
-        self.run("brew", "fetch", *self._packages)
+            self.run("sudo", "killall", "-9", "-m", pattern, check=False)
 
 
 class InstallPackagesTask(Task):
@@ -570,8 +397,12 @@ class InstallPackagesTask(Task):
     on those already-installed and `brew install` on those needing to be installed.
     """
 
-    def __init__(self, name: str, packages: Sequence[str]) -> None:
-        super().__init__(name)
+    def __init__(self, packages: Sequence[str]) -> None:
+        super().__init__("InstallPackagesTask")
+        self.extra_env = {
+            "HOMEBREW_NO_AUTO_UPDATE": "1",
+            "HOMEBREW_NO_INSTALL_CLEANUP": "1",
+        }
         self._packages = list(packages)
 
     def execute(self, tmp_path: Path) -> None:
@@ -597,7 +428,7 @@ class InstallFontTask(Task):
     """Download and install a font."""
 
     def __init__(self, package_name: str) -> None:
-        super().__init__(package_name)
+        super().__init__(f"InstallFontTask('{package_name}')")
         self._package_name = package_name
 
     def execute(self, tmp_path: Path) -> None:
@@ -638,24 +469,11 @@ def main() -> None:
             run_tasks(DisableServicesTask(services))
 
         elif command == "prepare-for-install":
+            run_tasks(CleanHomebrewTask())
+
+        elif command == "install-packages":
             run_tasks(
-                FetchPackagesTask("fetch packages", FETCH_PACKAGES),
-                CleanHomebrewTask()
-            )
-
-        elif command == "install-cache-only-packages":
-            package_filter = PackageFilter(CACHE_INCLUDE_DEPENDENCIES,
-                                           CACHE_EXCLUDE_PACKAGES)
-
-            filtered_packages = package_filter.get_filtered_packages()
-
-            run_tasks(InstallPackagesTask("cache-only packages", (
-                set(filtered_packages) | set(CACHE_INCLUDE_PACKAGES)
-            )))
-
-        elif command == "install-all-packages":
-            run_tasks(
-                InstallPackagesTask("all packages", INSTALL_PACKAGES),
+                InstallPackagesTask(PACKAGES),
                 *(InstallFontTask(cask) for cask in FONT_CASKS),
             )
 
