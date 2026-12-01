@@ -73,21 +73,27 @@ jobs:
         run: |
           python tools/macos_runner_tool.py preserve-tools
 
-      - name: Snapshot /opt/homebrew
+      - name: Manifest /opt/homebrew
         if: steps.check.outputs.exists != 'true'
-        run: python3 tools/macos_snapshot.py snapshot
+        run: |
+          python tools/macos_runner_tool.py prepare-diff \
+            --manifest /tmp/homebrew-manifest.json \
+            --input /opt/homebrew
 
-      - name: Install cache-only packages
+      - name: Install packages
         if: steps.check.outputs.exists != 'true'
         run: |
           python tools/macos_runner_tool.py install-packages
 
-      - name: Build delta and report
+      - name: Build diff
         if: steps.check.outputs.exists != 'true'
         run: |
           sudo mkdir /opt/homebrew-diff
           sudo chown "$(id -un):$(id -gn)" /opt/homebrew-diff
-          python3 tools/macos_snapshot.py diff "/opt/homebrew-diff"
+          python tools/macos_runner_tool.py create-diff \
+            --manifest /tmp/homebrew-manifest.json \
+            --input /opt/homebrew
+            --output /opt/homebrew-diff
 
       - name: Report /opt/homebrew-diff size
         if: steps.check.outputs.exists != 'true'

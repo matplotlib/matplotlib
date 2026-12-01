@@ -7,7 +7,26 @@ Run as ``python tools/macos_runner_tool.py <command>``.
 
 Notes
 -----
-The following commands are available.
+The following commands are available:
+
+prepare-diff --manifest MANIFEST --input INPUT
+    Records the state of every entry under INPUT to MANIFEST.
+
+    MANIFEST
+        Path of the manifest file to write.
+    INPUT
+        Directory whose entries are recorded.
+
+create-diff --manifest MANIFEST --input INPUT --output OUTPUT
+    Copies every entry under INPUT that was added or changed since MANIFEST
+    was written into OUTPUT, along with any missing parent directories.
+
+    MANIFEST
+        Path of the manifest file written by prepare-diff.
+    INPUT
+        Directory to compare against MANIFEST.
+    OUTPUT
+        Directory that receives the changed entries. Replaced if it exists.
 
 preserve-tools
     Copies gnu-tar, Zstandard, and associated libraries to /usr/local
@@ -29,11 +48,13 @@ install-packages
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -50,14 +71,14 @@ from pathlib import Path
 # === Configuration =======================================
 
 # Homebrew packages that will be installed on every run.
-PACKAGES = set([
+PACKAGES = {
     "ccache", "ffmpeg", "ghostscript",
     "gobject-introspection", "gtk4",
     "imagemagick", "ninja"
-])
+}
 
 # Homebrew cask names of fonts to install
-FONT_CASKS = set(["font-noto-sans-cjk", "font-noto-sans-cjk-sc"])
+FONT_CASKS = {"font-noto-sans-cjk", "font-noto-sans-cjk-sc"}
 
 # System services to disable
 SERVICES = (
@@ -158,11 +179,33 @@ def download_cask(name: str, destination: Path) -> None:
                 raise
             time.sleep(2 ** attempt)
 
-    actual_hash = hashlib.sha256(destination.read_bytes()).hexdigest()
+    with destination.open("rb") as f:
+        actual_hash = hashlib.file_digest(f, "sha256").hexdigest()
     if (expected_hash != "no_check") and (actual_hash != expected_hash):
         raise RuntimeError(
             f"SHA-256 mismatch for {url}: expected {expected_hash}, got {actual_hash}"
         )
+
+
+def make_manifest_dict(root: Path) -> dict[str, list]:
+    """Return the type, mode, size, mtime, or link target of every entry under root."""
+    entries = {}
+    for dirpath, dirnames, filenames in os.walk(root):
+        for name in dirnames + filenames:
+            path = os.path.join(dirpath, name)
+            try:
+                st = os.lstat(path)
+                if stat.S_ISLNK(st.st_mode):
+                    entry = ["l", os.readlink(path)]
+                elif stat.S_ISDIR(st.st_mode):
+                    entry = ["d", st.st_mode]
+                else:
+                    entry = ["f", st.st_mode, st.st_size, st.st_mtime_ns]
+            except FileNotFoundError:
+                # File removed while scanning
+                continue
+            entries[os.path.relpath(path, root)] = entry
+    return entries
 
 
 def run_tasks(*tasks: Task) -> None:
@@ -190,12 +233,12 @@ class Task:
     """Represent an abstract task. Used with `run_tasks`."""
     name: str
     extra_env: Mapping[str, str] | None
-    _output: list[str]
+    _log_lines: list[str]
 
     def __init__(self, name: str) -> None:
         self.name = name
         self.extra_env = None
-        self._output = []
+        self._log_lines = []
         self._start = time.perf_counter()
 
     def execute(self, tmp_path: Path) -> None:
@@ -216,7 +259,7 @@ class Task:
 
     def log(self, line: str) -> None:
         """Add a timestamp and string to the output log."""
-        self._output.append(f"[{time.perf_counter() - self._start:8.2f}s] {line}")
+        self._log_lines.append(f"[{time.perf_counter() - self._start:8.2f}s] {line}")
 
     def run(self, cmd: str | Path, *args: str | Path, check: bool = True) -> int:
         """
@@ -274,42 +317,69 @@ class Task:
             for line in traceback.format_exc().splitlines():
                 self.log(line)
             code = 1
-        return (code, "\n".join(self._output), time.perf_counter() - self._start)
+        return (code, "\n".join(self._log_lines), time.perf_counter() - self._start)
 
 
-class CleanHomebrewTask(Task):
-    """Perform various workarounds related to pre-installed Homebrew packages."""
+class PrepareDiffTask(Task):
+    """Record the contents of an input directory to a manifest file."""
 
-    def __init__(self) -> None:
-        super().__init__("CleanHomebrewTask")
+    def __init__(self, manifest: Path, input: Path) -> None:
+        super().__init__("PrepareDiffTask")
+        self._manifest = manifest
+        self._input = input
 
     def execute(self, tmp_path: Path) -> None:
-        # Periodically, Homebrew updates Python and fails to overwrite the
-        # existing not-managed-by-Homebrew copy without explicitly being told
-        # to do so. GitHub/Azure continues to avoid fixing their runner images:
-        # https://github.com/actions/runner-images/issues/9966
-        # so force an overwrite even if there are no Python updates.
-        # We don't even care about Homebrew's Python because we use the one
-        # from actions/setup-python.
-        self.run_bash(r"""
-            for python_package in $(brew list | grep python@); do
-                brew unlink ${python_package}
-                brew link --overwrite ${python_package}
-            done
-        """, check=False)
+        with open(self._manifest, "w") as f:
+            json.dump(make_manifest_dict(self._input), f)
 
-        # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
-        self.run_bash(r"""
-            openssl_link="$(brew --prefix)/bin/openssl"
-            case "$(readlink "$openssl_link" 2>/dev/null)" in
-                */openssl@1.1/*) rm -f "$openssl_link" ;;
-            esac
-        """, check=False)
 
-        # Workaround for https://github.com/actions/runner-images/issues/10984
-        self.run_bash(r"""
-            brew uninstall --ignore-dependencies --force pkg-config@0.29.2
-        """, check=False)
+class CreateDiffTask(Task):
+    """
+    Compare the entries in a manifest file to an input directory and
+    copy all changed files to an output directory.
+    """
+
+    def __init__(self, manifest: Path, input: Path, output: Path) -> None:
+        super().__init__("CreateDiffTask")
+        self._manifest = manifest
+        self._input = input
+        self._output = output
+
+    @staticmethod
+    def _copy(src: Path, dst: Path) -> None:
+        """Copy a single file, symlink, or directory (without contents) to dst."""
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.is_symlink() or dst.is_file():
+            dst.unlink()
+        if src.is_symlink():
+            dst.symlink_to(src.readlink())
+        elif src.is_dir():
+            dst.mkdir(exist_ok=True)
+        else:
+            shutil.copy2(src, dst, follow_symlinks=False)
+
+    def execute(self, tmp_path: Path) -> None:
+        before = json.loads(self._manifest.read_text())
+        after = make_manifest_dict(self._input)
+        changed = sorted(p for p in after if before.get(p) != after[p])
+        shutil.rmtree(self._output, ignore_errors=True)
+        self._output.mkdir(parents=True)
+
+        dirs = []
+        prefix = self._input
+        for rel in map(Path, changed):
+            for parent in reversed(rel.parents):
+                if parent.parts and not os.path.lexists(self._output / parent):
+                    self._copy(prefix / parent, self._output / parent)
+                    dirs.append(parent)
+            src = prefix / rel
+            self._copy(src, self._output / rel)
+            if src.is_dir() and not src.is_symlink():
+                dirs.append(rel)
+
+        for rel in reversed(dirs):
+            shutil.copystat(prefix / rel, self._output / rel, follow_symlinks=False)
+        shutil.copystat(self._input, self._output)
 
 
 class PreserveToolsTask(Task):
@@ -391,6 +461,41 @@ class DisableServicesTask(Task):
             self.run("sudo", "killall", "-9", "-m", pattern, check=False)
 
 
+class PrepareForInstallTask(Task):
+    """Perform various workarounds related to pre-installed Homebrew packages."""
+
+    def __init__(self) -> None:
+        super().__init__("PrepareForInstallTask")
+
+    def execute(self, tmp_path: Path) -> None:
+        # Periodically, Homebrew updates Python and fails to overwrite the
+        # existing not-managed-by-Homebrew copy without explicitly being told
+        # to do so. GitHub/Azure continues to avoid fixing their runner images:
+        # https://github.com/actions/runner-images/issues/9966
+        # so force an overwrite even if there are no Python updates.
+        # We don't even care about Homebrew's Python because we use the one
+        # from actions/setup-python.
+        self.run_bash(r"""
+            for python_package in $(brew list | grep python@); do
+                brew unlink ${python_package}
+                brew link --overwrite ${python_package}
+            done
+        """, check=False)
+
+        # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
+        self.run_bash(r"""
+            openssl_link="$(brew --prefix)/bin/openssl"
+            case "$(readlink "$openssl_link" 2>/dev/null)" in
+                */openssl@1.1/*) rm -f "$openssl_link" ;;
+            esac
+        """, check=False)
+
+        # Workaround for https://github.com/actions/runner-images/issues/10984
+        self.run_bash(r"""
+            brew uninstall --ignore-dependencies --force pkg-config@0.29.2
+        """, check=False)
+
+
 class InstallPackagesTask(Task):
     """
     Separate the specified packages based on their installed state. Run `brew upgrade`
@@ -447,38 +552,56 @@ class InstallFontTask(Task):
 
 
 def main() -> None:
-    if len(sys.argv) < 2:
-        sys.exit("No command(s) provided")
+    parser = argparse.ArgumentParser()
+    subparsers = parser.add_subparsers(dest="command", required=True)
 
-    for command in sys.argv[1:]:
-        if command == "preserve-tools":
-            run_tasks(PreserveToolsTask())
+    parser_prepare_diff = subparsers.add_parser("prepare-diff")
+    parser_prepare_diff.add_argument("--manifest", type=Path, required=True)
+    parser_prepare_diff.add_argument("--input", type=Path, required=True)
 
-        elif command == "disable-services":
-            # By default, we will disable crash/spin services unless running in debug
-            disable_debug_services = True
-            if os.environ.get("ACTIONS_STEP_DEBUG", "") == "true":
-                disable_debug_services = False
-            if os.environ.get("ACTIONS_RUNNER_DEBUG", "") == "true":
-                disable_debug_services = False
+    parser_create_diff = subparsers.add_parser("create-diff")
+    parser_create_diff.add_argument("--manifest", type=Path, required=True)
+    parser_create_diff.add_argument("--input", type=Path, required=True)
+    parser_create_diff.add_argument("--output", type=Path, required=True)
 
-            services = list(SERVICES)
-            if disable_debug_services:
-                services += list(DEBUG_SERVICES)
+    subparsers.add_parser("preserve-tools")
+    subparsers.add_parser("disable-services")
+    subparsers.add_parser("prepare-for-install")
+    subparsers.add_parser("install-packages")
 
-            run_tasks(DisableServicesTask(services))
+    args = parser.parse_args()
 
-        elif command == "prepare-for-install":
-            run_tasks(CleanHomebrewTask())
+    if args.command == "prepare-diff":
+        run_tasks(PrepareDiffTask(args.manifest, args.input))
 
-        elif command == "install-packages":
-            run_tasks(
-                InstallPackagesTask(PACKAGES),
-                *(InstallFontTask(cask) for cask in FONT_CASKS),
-            )
+    elif args.command == "create-diff":
+        run_tasks(CreateDiffTask(args.manifest, args.input, args.output))
 
-        else:
-            sys.exit(f"Unknown command: {command}")
+    elif args.command == "preserve-tools":
+        run_tasks(PreserveToolsTask())
+
+    elif args.command == "disable-services":
+        # By default, we will disable crash/spin services unless running in debug
+        disable_debug_services = True
+        if os.environ.get("ACTIONS_STEP_DEBUG", "") == "true":
+            disable_debug_services = False
+        if os.environ.get("ACTIONS_RUNNER_DEBUG", "") == "true":
+            disable_debug_services = False
+
+        services = list(SERVICES)
+        if disable_debug_services:
+            services += list(DEBUG_SERVICES)
+
+        run_tasks(DisableServicesTask(services))
+
+    elif args.command == "prepare-for-install":
+        run_tasks(PrepareForInstallTask())
+
+    elif args.command == "install-packages":
+        run_tasks(
+            InstallPackagesTask(PACKAGES),
+            *(InstallFontTask(cask) for cask in FONT_CASKS),
+        )
 
 
 if __name__ == "__main__":
