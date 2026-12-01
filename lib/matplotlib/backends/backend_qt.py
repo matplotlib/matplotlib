@@ -849,13 +849,8 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
             if text is None:
                 self.addSeparator()
             else:
-                slot = getattr(self, callback)
-                # https://bugreports.qt.io/browse/PYSIDE-2512
-                slot = functools.wraps(slot)(functools.partial(slot))
-                slot = QtCore.Slot()(slot)
-
                 a = self.addAction(self._icon(image_file + '.png'),
-                                   text, slot)
+                                   text, getattr(self, callback))
                 self._actions[callback] = a
                 if callback in ['zoom', 'pan']:
                     a.setCheckable(True)
@@ -894,6 +889,19 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         engine = _IconEngine(path_regular, self)
         return QtGui.QIcon(engine)
 
+    @QtCore.Slot()
+    def home(self, *args):
+        super().home(*args)
+
+    @QtCore.Slot()
+    def back(self, *args):
+        super().back(*args)
+
+    @QtCore.Slot()
+    def forward(self, *args):
+        super().forward(*args)
+
+    @QtCore.Slot()
     def edit_parameters(self):
         axes = self.canvas.figure.get_axes()
         if not axes:
@@ -931,10 +939,12 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         if 'zoom' in self._actions:
             self._actions['zoom'].setChecked(self.mode.name == 'ZOOM')
 
+    @QtCore.Slot()
     def pan(self, *args):
         super().pan(*args)
         self._update_buttons_checked()
 
+    @QtCore.Slot()
     def zoom(self, *args):
         super().zoom(*args)
         self._update_buttons_checked()
@@ -953,6 +963,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
     def remove_rubberband(self):
         self.canvas.drawRectangle(None)
 
+    @QtCore.Slot()
     def configure_subplots(self):
         if self._subplot_dialog is None:
             self._subplot_dialog = SubplotToolQt(
@@ -964,6 +975,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         self._subplot_dialog.show()
         return self._subplot_dialog
 
+    @QtCore.Slot()
     def save_figure(self, *args):
         filetypes = self.canvas.get_supported_filetypes_grouped()
         sorted_filetypes = sorted(filetypes.items())
