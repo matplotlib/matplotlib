@@ -92,7 +92,7 @@ jobs:
           sudo chown "$(id -un):$(id -gn)" /opt/homebrew-diff
           python tools/macos_runner_tool.py create-diff \
             --manifest /tmp/homebrew-manifest.json \
-            --input /opt/homebrew
+            --input /opt/homebrew \
             --output /opt/homebrew-diff
 
       - name: Report /opt/homebrew-diff size
