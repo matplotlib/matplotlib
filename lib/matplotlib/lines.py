@@ -879,7 +879,7 @@ class Line2D(Artist):
             # recaching if drawstyle is already "default").
             if self.get_drawstyle() != "default":
                 with cbook._setattr_cm(
-                        self, _drawstyle="default", _transformed_path=None):
+                        self, _drawstyle="default", _path=self._path, _transformed_path=None):
                     self.recache()
                     self._transform_path(subslice)
                     tpath, affine = (self._get_transformed_path()
