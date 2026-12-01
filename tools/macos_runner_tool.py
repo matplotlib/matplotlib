@@ -28,6 +28,14 @@ create-diff --manifest MANIFEST --input INPUT --output OUTPUT
     OUTPUT
         Directory that receives the changed entries. Replaced if it exists.
 
+prune-homebrew --input INPUT
+    Removes unneeded files such as documentation from every package directory under
+    INPUT/Cellar, keeping the directories themselves.
+    Intended to run on the output of create-diff.
+
+    INPUT
+        Homebrew directory to prune.
+
 preserve-tools
     Copies gnu-tar, Zstandard, and associated libraries to /usr/local
     and modifies linker entries so the binaries can be run from this location.
@@ -388,6 +396,31 @@ class CreateDiffTask(Task):
         shutil.copystat(self._input, self._output)
 
 
+class PruneHomebrewTask(Task):
+    """
+    Removes unneeded files such as documentation from the specified Homebrew directory.
+    Intended to be used prior to saving a directory to the GitHub Actions cache.
+    """
+
+    def __init__(self, input: Path) -> None:
+        super().__init__("PruneHomebrewTask")
+        self._input = input
+
+    def execute(self, tmp_path: Path) -> None:
+        roots = [self._input, *self._input.glob("Cellar/*/*")]
+        for root in roots:
+            for sub in (Path("share/doc"), Path("share/man")):
+                target = root / sub
+                if target.is_symlink() or not target.is_dir():
+                    continue
+                for entry in target.iterdir():
+                    if entry.is_dir() and not entry.is_symlink():
+                        shutil.rmtree(entry)
+                    else:
+                        entry.unlink()
+                    self.log(f"Removed {entry}")
+
+
 class PreserveToolsTask(Task):
     """
     Preserve select tools by copying to /usr/local and rewriting linker entries.
@@ -570,6 +603,9 @@ def main() -> None:
     parser_create_diff.add_argument("--input", type=Path, required=True)
     parser_create_diff.add_argument("--output", type=Path, required=True)
 
+    parser_prune_homebrew = subparsers.add_parser("prune-homebrew")
+    parser_prune_homebrew.add_argument("--input", type=Path, required=True)
+
     subparsers.add_parser("preserve-tools")
     subparsers.add_parser("disable-services")
     subparsers.add_parser("prepare-for-install")
@@ -582,6 +618,9 @@ def main() -> None:
 
     elif args.command == "create-diff":
         run_tasks(CreateDiffTask(args.manifest, args.input, args.output))
+
+    elif args.command == "prune-homebrew":
+        run_tasks(PruneHomebrewTask(args.input))
 
     elif args.command == "preserve-tools":
         run_tasks(PreserveToolsTask())
