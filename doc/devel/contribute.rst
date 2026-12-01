@@ -316,7 +316,7 @@ guide you through each step:
    * If there is no pull request, :ref:`create a new pull request <how-to-pull-request>`.
 5. Please familiarize yourself with the pull request template (see below),
    and ensure you understand/are able to complete the template when you open your pull request.
-   Additional information can be found in the `pull request guidelines <https://matplotlib.org/devdocs/devel/pr_guide.html>`_.
+   Additional information can be found in the `pull request guidelines <https://matplotlib.org/devdocs/devel/pr_guide_authors.html>`_.
 
 .. important::
 
