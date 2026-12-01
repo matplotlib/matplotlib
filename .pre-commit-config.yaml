@@ -29,7 +29,7 @@ repos:
       - id: trailing-whitespace
         exclude_types: [diff, svg]
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: 2834ec6639549dd6796205c8f011dedcd587288b  # frozen: v2.4.0
+    rev: ad26ebfa797fcb9b8f83275937c1c1d6e126719c  # frozen: v2.4.1
     hooks:
       - id: mypy
         additional_dependencies:
@@ -44,7 +44,7 @@ repos:
         pass_filenames: false
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
-    rev: f368fb366ff7f2f808dd324b83a6d32267799e19  # frozen: v0.17.2
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
     hooks:
       # Run the linter.
       - id: ruff-check
@@ -65,7 +65,7 @@ repos:
           - "--skip"
           - "doc/project/credits.rst"
   - repo: https://github.com/rstcheck/rstcheck
-    rev: d8774e96810795967ed9603f445b4e751e7b313f  # frozen: v6.3.0
+    rev: ee160e7d8f0f9f25a9b37492312c23757b1ab38a  # frozen: v6.3.1
     hooks:
       - id: rstcheck
         additional_dependencies:
@@ -81,7 +81,7 @@ repos:
     hooks:
       - id: shellcheck
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: c92afdf2c6ca336aaa8f39e2bd8d48f62dbd8e1f  # frozen: v1.31.1
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
     hooks:
       - id: zizmor
   - repo: https://github.com/simple-icons/svglint
@@ -93,7 +93,7 @@ repos:
         # SVG examples are handled in .svglintrc.mjs.
         exclude: '^$'
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0494aa7fa1314e98913a41227d8f0a515b2c1049  # frozen: 0.38.2
+    rev: a76b92851fc9eede9f9bc4073eb55202f34eb0df  # frozen: 0.39.0
     hooks:
       - id: check-dependabot
       - id: check-github-workflows
