@@ -56,7 +56,6 @@ jobs:
       - name: Export runner info
         run: |
           echo "DELTA_DIR=$RUNNER_TEMP/brew-delta" >> "$GITHUB_ENV"
-          echo "DELTA_LOG=$RUNNER_TEMP/brew-delta.log" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         if: steps.check.outputs.exists != 'true'
@@ -80,26 +79,15 @@ jobs:
 
       - name: Install cache-only packages
         if: steps.check.outputs.exists != 'true'
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
         run: |
-          python tools/macos_runner_tool.py install-all-packages
+          python tools/macos_runner_tool.py install-packages
 
       - name: Build delta and report
         if: steps.check.outputs.exists != 'true'
         run: |
           sudo mkdir /opt/homebrew-diff
           sudo chown "$(id -un):$(id -gn)" /opt/homebrew-diff
-          python3 tools/macos_snapshot.py diff "/opt/homebrew-diff" --log "$DELTA_LOG"
-
-      - name: Upload report
-        if: always() && steps.check.outputs.exists != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: brew-delta-report
-          path: ${{ env.DELTA_LOG }}
-          if-no-files-found: ignore
+          python3 tools/macos_snapshot.py diff "/opt/homebrew-diff"
 
       - name: Report /opt/homebrew-diff size
         if: steps.check.outputs.exists != 'true'
@@ -209,13 +197,10 @@ jobs:
         run: |
           python tools/macos_runner_tool.py prepare-for-install
 
-      - name: Run macos_runner_tool.py install-all-packages
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
+      - name: Run macos_runner_tool.py install-packages
         run: |
-          python tools/ci_monitor.py mark "macos_runner_tool.py install-all-packages"
-          python tools/macos_runner_tool.py install-all-packages
+          python tools/ci_monitor.py mark "macos_runner_tool.py install-packages"
+          python tools/macos_runner_tool.py install-packages
 
       - name: Update monitor mark
         run:
