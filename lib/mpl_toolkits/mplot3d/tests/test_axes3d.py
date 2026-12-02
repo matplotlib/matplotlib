@@ -1700,6 +1700,35 @@ def test_ax3d_tickcolour():
         assert tick.tick1line._color == 'red'
 
 
+@pytest.mark.parametrize("axis", ["x", "y", "z"])
+def test_tick_direction(axis):
+    # GH#21729
+    def tick_ends(direction=None):
+        fig = plt.figure()
+        ax = fig.add_subplot(projection='3d')
+        if direction is not None:
+            ax.tick_params(axis=axis, direction=direction)
+        fig.canvas.draw()
+        tick = getattr(ax, f"{axis}axis").get_major_ticks()[1]
+        return np.column_stack(tick.tick1line.get_data())  # outer end, inner end
+
+    outer, inner = tick_ends()
+    with mpl.rc_context({'xtick.direction': 'in', 'ytick.direction': 'in'}):
+        np.testing.assert_allclose(tick_ends(), [outer, inner])
+    np.testing.assert_allclose(tick_ends('inout'), [outer, inner])
+
+    edge, in_end = tick_ends('in')
+    out_end, edge2 = tick_ends('out')
+    np.testing.assert_allclose(in_end, inner)
+    np.testing.assert_allclose(out_end, outer)
+    np.testing.assert_allclose(edge, edge2)
+    # the axis edge lies on the default tick, between its two ends
+    assert np.hypot(*(outer - edge)) > 0 and np.hypot(*(edge - inner)) > 0
+    np.testing.assert_allclose(
+        np.hypot(*(outer - edge)) + np.hypot(*(edge - inner)),
+        np.hypot(*(outer - inner)))
+
+
 @check_figures_equal()
 def test_ticklabel_format(fig_test, fig_ref):
     axs = fig_test.subplots(4, 5, subplot_kw={"projection": "3d"})
