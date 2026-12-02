@@ -88,6 +88,12 @@ PACKAGES = {
 # Homebrew cask names of fonts to install
 FONT_CASKS = {"font-noto-sans-cjk", "font-noto-sans-cjk-sc"}
 
+PRUNE_HOMEBREW_GLOBS = (
+    "Cellar/*/*/share/doc",
+    "Cellar/*/*/share/man",
+    "Cellar/*/*/lib/lib*.a",
+)
+
 # System services to disable
 SERVICES = (
     # Diagnostics sent to Apple
@@ -402,16 +408,20 @@ class PruneHomebrewTask(Task):
     Intended to be used prior to saving a directory to the GitHub Actions cache.
     """
 
-    def __init__(self, input: Path) -> None:
+    def __init__(self, input: Path, globs: list[str]) -> None:
         super().__init__("PruneHomebrewTask")
         self._input = input
+        self._globs = globs
 
     def execute(self, tmp_path: Path) -> None:
-        roots = [self._input, *self._input.glob("Cellar/*/*")]
-        for root in roots:
-            for sub in (Path("share/doc"), Path("share/man")):
-                target = root / sub
-                if target.is_symlink() or not target.is_dir():
+        for glob in self._globs:
+            for target in self._input.glob(glob):
+                if target.is_symlink() or target.is_file():
+                    if target.is_file():
+                        target.unlink()
+                        self.log(f"Removed {target}")
+                    continue
+                if not target.is_dir():
                     continue
                 for entry in target.iterdir():
                     if entry.is_dir() and not entry.is_symlink():
@@ -620,7 +630,7 @@ def main() -> None:
         run_tasks(CreateDiffTask(args.manifest, args.input, args.output))
 
     elif args.command == "prune-homebrew":
-        run_tasks(PruneHomebrewTask(args.input))
+        run_tasks(PruneHomebrewTask(args.input, PRUNE_HOMEBREW_GLOBS))
 
     elif args.command == "preserve-tools":
         run_tasks(PreserveToolsTask())
