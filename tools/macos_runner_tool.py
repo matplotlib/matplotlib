@@ -88,10 +88,12 @@ PACKAGES = {
 # Homebrew cask names of fonts to install
 FONT_CASKS = {"font-noto-sans-cjk", "font-noto-sans-cjk-sc"}
 
+# Globs of files/directories to prune in the "prune-homebrew" task.
 PRUNE_HOMEBREW_GLOBS = (
-    "Cellar/*/*/share/doc",
+    "Cellar/*/*/share/doc",  # Remove documentation/man entries/info
     "Cellar/*/*/share/man",
-    "Cellar/*/*/lib/lib*.a",
+    "Cellar/*/*/share/info",
+    "Cellar/*/*/lib/lib*.a",  # We only use dylibs, not static libraries
 )
 
 # System services to disable
