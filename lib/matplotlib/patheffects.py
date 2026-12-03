@@ -450,6 +450,13 @@ class TickedStroke(AbstractPathEffect):
             x = p[:, 0]
             y = p[:, 1]
 
+            # Skip non-finite vertices so that a single NaN/inf does not
+            # propagate through the cumulative arclength (making every tick
+            # position NaN and silently dropping the whole stroke).
+            finite = np.isfinite(x) & np.isfinite(y)
+            x = x[finite]
+            y = y[finite]
+
             # Can not interpolate points or draw line if only one point in
             # polyline.
             if x.size < 2:
