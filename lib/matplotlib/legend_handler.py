@@ -398,7 +398,6 @@ class HandlerStepPatch(HandlerBase):
 class HandlerFancyArrowPatch(HandlerPatch):
     """Handler for FancyArrowPatch instances."""
 
-
     def _create_patch(
         self, legend, orig_handle, xdescent, ydescent, width, height, fontsize
     ):
