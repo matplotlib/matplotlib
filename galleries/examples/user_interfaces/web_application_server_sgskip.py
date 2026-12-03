@@ -19,6 +19,8 @@ The following example uses Flask_, but other frameworks work similarly:
 
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/flask_3.1.3.png'
+
 import base64
 from io import BytesIO
 

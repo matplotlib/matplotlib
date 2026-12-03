@@ -6,6 +6,8 @@ Embed in GTK4 with a navigation toolbar
 Demonstrate NavigationToolbar with GTK4 accessed via pygobject.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/gtk4_panzoom_4.18.6.png'
+
 import gi
 
 gi.require_version('Gtk', '4.0')

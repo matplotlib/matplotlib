@@ -7,6 +7,8 @@ An example of how to use wxagg in an application with the new
 toolbar - comment out the add_toolbar line for no toolbar.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/embedding_wx2_4.2.3.png'
+
 import wx
 import wx.lib.mixins.inspection as WIT
 
