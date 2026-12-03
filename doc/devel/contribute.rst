@@ -252,8 +252,8 @@ you can browse previous meeting notes on `GitHub
 <https://github.com/matplotlib/ProjectManagement/tree/master/new_contributors_meeting>`_.
 We recommend joining the meeting to clarify any doubts, or lingering
 questions you might have, and to get to know a few of the people behind the
-GitHub handles 😉. You can reach out to us on `incubator chat`_ for any
-clarifications or suggestions. We ❤ feedback!
+GitHub handles 😉. You can reach out to us on for any clarifications or suggestions.
+We ❤ feedback!
 
 .. _contributor_incubator:
 
@@ -268,8 +268,8 @@ review process works, technical questions about the code, what makes for good
 documentation or a blog post, how to get involved in community work, or get a
 "pre-review" on your PR.
 
-To join, go to Discourse_ and click on the chat bubble icon next to the search
-icon at the top right of the page. Then, find the "Incubator" channel.
+To join, go to Discourse_ and click on the chat bubble icon :octicon:`chat;1em;sd-text-info`
+next to the search icon at the top right of the page. Then, find the "Incubator" channel.
 
 .. _Discourse: https://discourse.matplotlib.org/
 .. _development chat: https://discourse.matplotlib.org/chat/c/matplotlib/2
@@ -316,7 +316,7 @@ guide you through each step:
    * If there is no pull request, :ref:`create a new pull request <how-to-pull-request>`.
 5. Please familiarize yourself with the pull request template (see below),
    and ensure you understand/are able to complete the template when you open your pull request.
-   Additional information can be found in the `pull request guidelines <https://matplotlib.org/devdocs/devel/pr_guide.html>`_.
+   Additional information can be found in the `pull request guidelines <https://matplotlib.org/devdocs/devel/pr_guide_authors.html>`_.
 
 .. important::
 
@@ -341,9 +341,9 @@ When in doubt, we recommend going together! Get connected with our community of
 active contributors, many of whom felt just like you when they started out and
 are happy to welcome you and support you as you get to know how we work, and
 where things are. You can reach out on any of our :ref:`communication-channels`,
-including the chat space on Discourse_. For development questions we recommend
-reaching out on our `development chat`_ and for community questions reach out at
-the `community chat`_.
+including the chat space on Discourse_ :octicon:`chat;1em;sd-text-info`. For development
+questions we recommend reaching out on our `development chat`_ and for community
+questions reach out at the `community chat`_.
 
 .. _managing_issues_prs:
 

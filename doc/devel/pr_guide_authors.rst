@@ -1,5 +1,5 @@
 .. _pr-guidelines:
-.. redirect-from:: /devel/pr_guide.rst
+.. redirect-from:: /devel/pr_guide
 
 ****************************
 Pull request authoring guide
