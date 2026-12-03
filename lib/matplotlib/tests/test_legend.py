@@ -1783,3 +1783,33 @@ def test_patchcollection_legend_empty():
 
     # The legend handle should exist
     assert len(leg.legend_handles) == 1
+
+
+def test_fancyarrowpatch_legend():
+    fig, ax = plt.subplots()
+    arrow = mpatches.FancyArrowPatch(
+        (0.1, 0.2), (0.8, 0.9),
+        arrowstyle="-|>",
+        mutation_scale=25,
+        color="C3",
+        linewidth=2.5,
+        label="directed edge",
+    )
+    ax.add_patch(arrow)
+
+    leg = ax.legend(fontsize=12)
+    fig.canvas.draw()
+
+    assert len(leg.get_texts()) == 1
+    assert leg.get_texts()[0].get_text() == "directed edge"
+    assert len(leg.legend_handles) == 1
+
+    legend_arrow = leg.legend_handles[0]
+    assert isinstance(legend_arrow, mpatches.FancyArrowPatch)
+    assert type(legend_arrow.get_arrowstyle()) is type(arrow.get_arrowstyle())
+    assert legend_arrow.get_mutation_scale() == 12
+    assert mpl.colors.same_color(legend_arrow.get_facecolor(),
+                                  arrow.get_facecolor())
+    assert mpl.colors.same_color(legend_arrow.get_edgecolor(),
+                                  arrow.get_edgecolor())
+    assert legend_arrow.get_linewidth() == arrow.get_linewidth()

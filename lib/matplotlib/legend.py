@@ -34,8 +34,8 @@ from matplotlib.artist import Artist, allow_rasterization
 from matplotlib.cbook import silent_list
 from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
-from matplotlib.patches import (Patch, Rectangle, Shadow, FancyBboxPatch,
-                                StepPatch)
+from matplotlib.patches import (
+    FancyArrowPatch, FancyBboxPatch, Patch, Rectangle, Shadow, StepPatch)
 from matplotlib.collections import (
     Collection, CircleCollection, LineCollection, PatchCollection, PathCollection,
     PolyCollection, RegularPolyCollection)
@@ -806,6 +806,7 @@ class Legend(Artist):
         Line2D: legend_handler.HandlerLine2D(),
         Patch: legend_handler.HandlerPatch(),
         StepPatch: legend_handler.HandlerStepPatch(),
+        FancyArrowPatch: legend_handler.HandlerFancyArrowPatch(),
         LineCollection: legend_handler.HandlerLineCollection(),
         RegularPolyCollection: legend_handler.HandlerRegularPolyCollection(),
         CircleCollection: legend_handler.HandlerCircleCollection(),

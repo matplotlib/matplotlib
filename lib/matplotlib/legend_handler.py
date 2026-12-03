@@ -33,7 +33,7 @@ import numpy as np
 
 from matplotlib import cbook
 from matplotlib.lines import Line2D
-from matplotlib.patches import Rectangle
+from matplotlib.patches import FancyArrowPatch, Rectangle
 import matplotlib.collections as mcoll
 
 
@@ -356,6 +356,26 @@ class HandlerPatch(HandlerBase):
         self.update_prop(p, orig_handle, legend)
         p.set_transform(trans)
         return [p]
+
+
+class HandlerFancyArrowPatch(HandlerPatch):
+    """
+    Handler for `.FancyArrowPatch` instances.
+    """
+
+    def _create_patch(self, legend, orig_handle,
+                      xdescent, ydescent, width, height, fontsize):
+        if self._patch_func is None:
+            return FancyArrowPatch(
+                (-xdescent, -ydescent + height / 2),
+                (-xdescent + width, -ydescent + height / 2),
+                arrowstyle=orig_handle.get_arrowstyle(),
+                mutation_scale=fontsize,
+            )
+        return self._patch_func(
+            legend=legend, orig_handle=orig_handle,
+            xdescent=xdescent, ydescent=ydescent,
+            width=width, height=height, fontsize=fontsize)
 
 
 class HandlerStepPatch(HandlerBase):
