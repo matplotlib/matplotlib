@@ -5,6 +5,7 @@ Author: Jouni K Seppänen <jks@iki.fi> and others.
 """
 
 import codecs
+from datetime import timedelta
 from datetime import timezone
 from datetime import datetime
 from enum import Enum
@@ -208,20 +209,19 @@ def _datetime_to_pdf(d):
     Used for PDF and PGF.
     """
     r = d.strftime('D:%Y%m%d%H%M%S')
-    z = d.utcoffset()
-    if z is not None:
-        z = z.seconds
-    else:
-        if time.daylight:
-            z = time.altzone
+    offset = d.utcoffset()
+    if offset is None:  # naive datetime: use the local UTC offset
+        if time.daylight and time.localtime().tm_isdst:
+            offset = timedelta(seconds=-time.altzone)
         else:
-            z = time.timezone
-    if z == 0:
+            offset = timedelta(seconds=-time.timezone)
+    total_minutes = offset.days * 24 * 60 + offset.seconds // 60
+    if total_minutes == 0:
         r += 'Z'
-    elif z < 0:
-        r += "+%02d'%02d'" % ((-z) // 3600, (-z) % 3600)
     else:
-        r += "-%02d'%02d'" % (z // 3600, z % 3600)
+        sign = '+' if total_minutes > 0 else '-'
+        total_minutes = abs(total_minutes)
+        r += "%s%02d'%02d'" % (sign, total_minutes // 60, total_minutes % 60)
     return r
 
 
