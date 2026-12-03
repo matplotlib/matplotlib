@@ -35,7 +35,7 @@ from matplotlib.cbook import silent_list
 from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
 from matplotlib.patches import (Patch, Rectangle, Shadow, FancyBboxPatch,
-                                StepPatch)
+                                StepPatch, FancyArrowPatch)
 from matplotlib.collections import (
     Collection, CircleCollection, LineCollection, PatchCollection, PathCollection,
     PolyCollection, RegularPolyCollection)
@@ -814,7 +814,8 @@ class Legend(Artist):
         tuple: legend_handler.HandlerTuple(),
         PatchCollection: legend_handler.HandlerPolyCollection(),
         PathCollection: legend_handler.HandlerPathCollection(),
-        PolyCollection: legend_handler.HandlerPolyCollection()
+        PolyCollection: legend_handler.HandlerPolyCollection(),
+        FancyArrowPatch: legend_handler.HandlerFancyArrowPatch(),
         }
 
     # (get|set|update)_default_handler_maps are public interfaces to
