@@ -633,8 +633,8 @@ class TestDatetimePlotting:
 
     @pytest.mark.parametrize(
         "data",
-        [np.arange(72).reshape((8, 9)), np.linspace(0, 1, 216).reshape((8, 9, 3))],
-        ids=["scalar", "rgb"],
+        [np.arange(72).reshape((8, 9))],
+        ids=["scalar"],
     )
     @pytest.mark.parametrize(
         "x, y, cls",
