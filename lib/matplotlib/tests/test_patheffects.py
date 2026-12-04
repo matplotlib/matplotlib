@@ -231,3 +231,15 @@ def test_simple_line_shadow(fig_test, fig_ref):
             path_effects.SimpleLineShadow(offset=(0, 0), shadow_color='blue')])
 
     ax_ref.plot(x, y, linewidth=5, color='blue', alpha=0.3)
+
+def test_tickedstroke_nan_inf():
+    # Non-finite vertices used to raise ValueError (NaN) / OverflowError (inf)
+    # inside TickedStroke.draw_path. They should break the line instead.
+    fig, ax = plt.subplots()
+    x = np.array([0.0, 1.0, np.nan, 3.0, 4.0])
+    y = np.array([0.0, 1.0, 2.0, np.nan, 1.0])
+    ax.plot(x, y, path_effects=[path_effects.withTickedStroke(spacing=10)])
+    ax.plot([0, 1], [np.inf, 0],
+            path_effects=[path_effects.withTickedStroke(spacing=10)])
+    fig.canvas.draw()
+    plt.close(fig)

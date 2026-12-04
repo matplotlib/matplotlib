@@ -442,6 +442,14 @@ class TickedStroke(AbstractPathEffect):
         # of one -- assuming it is working in pixel space.
         transpath = affine.transform_path(tpath)
 
+        # Non-finite points (NaN/inf) break the line into separate pieces,
+        # matching how Line2D renders missing data. Clean them out first so
+        # that the arc-length used for the tick positions stays finite;
+        # otherwise measuring the path yields NaN/inf and fails when the
+        # number of ticks is computed from it.
+        if not np.isfinite(transpath.vertices).all():
+            transpath = transpath.cleaned(remove_nans=True)
+
         # Evaluate path to straight line segments that can be used to
         # construct line ticks.
         polys = transpath.to_polygons(closed_only=False)
