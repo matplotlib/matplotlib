@@ -232,6 +232,7 @@ def test_simple_line_shadow(fig_test, fig_ref):
 
     ax_ref.plot(x, y, linewidth=5, color='blue', alpha=0.3)
 
+
 def test_tickedstroke_nan_inf():
     # Non-finite vertices used to raise ValueError (NaN) / OverflowError (inf)
     # inside TickedStroke.draw_path. They should break the line instead.
