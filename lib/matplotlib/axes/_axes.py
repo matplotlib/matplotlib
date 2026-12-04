@@ -7205,9 +7205,8 @@ or pandas.DataFrame
         elif len(args) == 3:
             x, y = args[:2]
 
-            # calls self._process_unit_info() in _base.py which calls converter
-            # methods in axis.py, which convert inputs from whatever object
-            # datatype to supported types (e.g. floats)
+            # self._process_unit_info() in _base.py calls converter
+            # methods in axis.py, which convert inputs to native types (e.g. floats)
             x, y = self._process_unit_info([("x", x), ("y", y)], kwargs)
 
             x = np.asarray(x)

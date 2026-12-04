@@ -688,21 +688,12 @@ class TestDatetimePlotting:
         mpl.rcParams["date.converter"] = "concise"
         fig, ax = plt.subplots()
         artist = ax.pcolorfast(x, y, data)
-        # force runs rendering pipeline (e.g. when user calls plt.show())
-        # - catches unintended rendering errors
         fig.canvas.draw()
         assert type(artist) is cls
-        # check that self._converter is not None - pcolorfast
-        # actually called unit converters for the axes
         assert ax.xaxis.have_units()
         assert ax.yaxis.have_units()
-        # check that the axes use AutoDateLocator for label (or "tick") placements
-        # instead of default AutoLocator (from axisinfo() in dates.py)
-        # i.e. checks that axis configuration (axisinfo() in dates.py) actually runs
         assert isinstance(ax.xaxis.get_major_locator(), mpl.dates.AutoDateLocator)
         assert isinstance(ax.yaxis.get_major_locator(), mpl.dates.AutoDateLocator)
-        # checks that x-axis and y-axis limits when labeling are closely equal to the
-        # (np.min(x), np.max(x)) and (np.min(y), np.max(y)) from the input arrays
         np.testing.assert_allclose(
             ax.get_xlim(), mpl.dates.date2num([np.min(x), np.max(x)])
         )
