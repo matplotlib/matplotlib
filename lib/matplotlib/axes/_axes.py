@@ -6674,15 +6674,10 @@ or pandas.DataFrame
             the row index corresponds to y. For details, see the
             :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.
 
-            If ``shading='flat'`` the dimensions of *X* and *Y* should be one
-            greater than those of *C*, to specify the quadrilateral corners.
-            Otherwise a TypeError is raised. The quadrilateral is colored based
-            on the value at ``C[i, j]``.
-
-            If ``shading='nearest'`` the dimensions of *X* and *Y* should be
-            the same as those of *C*, to specify the quadrilateral centers.
-            Otherwise a TypeError is raised. The color ``C[i, j]`` is centered
-            on ``(X[i, j], Y[i, j])``.
+            The dimensions of *X* and *Y* should either be one greater than those
+            of *C*, to specify the quadrilateral corners, or equal to those of
+            *C*, to specify the quadrilateral centers.  See the *shading* parameter
+            for more details.
 
         shading : {'flat', 'nearest', 'auto'}, default: :rc:`pcolor.shading`
             The fill style for the quadrilateral. Possible values:
@@ -6902,23 +6897,10 @@ or pandas.DataFrame
             the row index corresponds to y. For details, see the
             :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.
 
-            If ``shading='flat'`` the dimensions of *X* and *Y* should be one
-            greater than those of *C*, to specify the quadrilateral corners.
-            Otherwise a TypeError is raised. The quadrilateral is colored based
-            on the value at ``C[i, j]``.
-
-            If ``shading='nearest'`` the dimensions of *X* and *Y* should be
-            the same as those of *C*, to specify the quadrilateral centers.
-            Otherwise a TypeError is raised. The color ``C[i, j]`` is centered
-            on ``(X[i, j], Y[i, j])``.
-
-            If ``shading='gouraud'`` the dimensions of *X* and *Y* should be
-            the same as those of *C* or be one greater than those of *C*,
-            otherwise a TypeError is raised. If the dimensions of *X* and *Y*
-            are one greater, they are internally converted to match the shape
-            of *C* by replacing each quadrilateral with a point at its center,
-            computed as the average of their four corners. In both cases a
-            smooth interpolation is carried out between the quadrilateral corners.
+            The dimensions of *X* and *Y* should either be one greater than those
+            of *C*, to specify the quadrilateral corners, or equal to those of
+            *C*, to specify the quadrilateral centers.  See the *shading* parameter
+            for more details.
 
         %(multi_cmap_doc)s
 
