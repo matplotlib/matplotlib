@@ -567,6 +567,56 @@ def test_callbackregistry_blocking():
         cb.process("test2")
 
 
+@pytest.mark.parametrize("signal", [None, "test"])
+def test_callbackregistry_cleanup_while_blocked(signal, monkeypatch):
+    unraisable = []
+    monkeypatch.setattr(sys, "unraisablehook", unraisable.append)
+    cb = cbook.CallbackRegistry()
+    listener = Hashable()
+    cb._connect_picklable("test", listener.dummy)
+
+    with cb.blocked(signal=signal):
+        del listener
+        np.testing.break_cycles()
+
+    assert not unraisable
+    assert "test" not in cb.callbacks
+    assert not list(cb._func_cid_map)
+    assert not cb._pickled_cids
+
+
+def test_callbackregistry_nested_blocking():
+    cb = cbook.CallbackRegistry()
+    calls = []
+    cid = cb.connect("first", lambda _: calls.append("disconnected"))
+
+    with cb.blocked(signal="first"):
+        cb.disconnect(cid)
+        cb.connect("first", calls.append)
+        cb.connect("second", calls.append)
+        cb.process("first", "blocked")
+        for signal in ["second", None]:
+            with cb.blocked(signal=signal):
+                cb.process("first", "blocked")
+                cb.process("second", "blocked")
+        cb.process("first", "still blocked")
+        cb.process("second", "unblocked")
+
+    cb.process("first", "unblocked too")
+    assert calls == ["unblocked", "unblocked too"]
+
+
+def test_callbackregistry_pickle_while_blocked(capsys):
+    cb = cbook.CallbackRegistry()
+    cb._connect_picklable("test", print)
+
+    with cb.blocked():
+        restored = pickle.loads(pickle.dumps(cb))
+
+    restored.process("test", "restored")
+    assert capsys.readouterr().out == "restored\n"
+
+
 @pytest.mark.parametrize('line, result', [
     ('a : no_comment', 'a : no_comment'),
     ('a : "quoted str"', 'a : "quoted str"'),

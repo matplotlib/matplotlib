@@ -262,6 +262,8 @@ class CallbackRegistry:
     #   callbacks: signal -> {cid -> weakref-to-callback}
     #   _func_cid_map: {(signal, weakref-to-callback) -> cid}
 
+    _blocked_signals = frozenset()
+
     def __init__(self, exception_handler=_exception_printer, *, signals=None):
         self._signals = None if signals is None else list(signals)  # Copy it.
         self.exception_handler = exception_handler
@@ -272,8 +274,10 @@ class CallbackRegistry:
         self._pickled_cids = set()
 
     def __getstate__(self):
+        state = vars(self).copy()
+        state.pop("_blocked_signals", None)
         return {
-            **vars(self),
+            **state,
             # In general, callbacks may not be pickled, so we just drop them,
             # unless directed otherwise by self._pickled_cids.
             "callbacks": {s: {cid: proxy() for cid, proxy in d.items()
@@ -382,6 +386,8 @@ class CallbackRegistry:
         """
         if self._signals is not None:
             _api.check_in_list(self._signals, signal=s)
+        if None in self._blocked_signals or s in self._blocked_signals:
+            return
         for ref in list(self.callbacks.get(s, {}).values()):
             func = ref()
             if func is not None:
@@ -408,17 +414,12 @@ class CallbackRegistry:
         signal : str, optional
             The callback signal to block. The default is to block all signals.
         """
-        orig = self.callbacks
+        orig = self._blocked_signals
         try:
-            if signal is None:
-                # Empty out the callbacks
-                self.callbacks = {}
-            else:
-                # Only remove the specific signal
-                self.callbacks = {k: orig[k] for k in orig if k != signal}
+            self._blocked_signals = orig | {signal}
             yield
         finally:
-            self.callbacks = orig
+            self._blocked_signals = orig
 
 
 class silent_list(list):
