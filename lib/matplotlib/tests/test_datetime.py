@@ -632,11 +632,6 @@ class TestDatetimePlotting:
         ax.pcolor(...)
 
     @pytest.mark.parametrize(
-        "data",
-        [np.arange(72).reshape((8, 9))],
-        ids=["scalar"],
-    )
-    @pytest.mark.parametrize(
         "x, y, cls",
         [
             # 2-tuple bounds (start_x_date, end_x_date) and (start_y_date, end_y_date)
@@ -684,10 +679,10 @@ class TestDatetimePlotting:
         ids=["bounds", "regular_1d", "irregular_1d", "2d", "datetime64_1d"],
     )
     @mpl.style.context("default")
-    def test_pcolorfast(self, x, y, cls, data):
-        mpl.rcParams["date.converter"] = "concise"
+    def test_pcolorfast(self, x, y, cls):
+        mpl.rcParams["date.converter"], C = "concise", np.arange(72).reshape((8, 9))
         fig, ax = plt.subplots()
-        artist = ax.pcolorfast(x, y, data)
+        artist = ax.pcolorfast(x, y, C)
         fig.canvas.draw()
         assert type(artist) is cls
         assert ax.xaxis.have_units()
