@@ -494,6 +494,8 @@ def _get_executable_info(name):
         return info
     elif name == "python":  # Used to test timeout
         return impl([sys.executable, "--version"], "(?m)^Python(?: .*)? (.+)", "3")
+    elif name == "pdflatex":
+        return impl(["pdflatex", "-version"], r"pdfTeX .*-(\d+\.\d+\.\d+)")
     else:
         raise ValueError(f"Unknown executable: {name!r}")
 
