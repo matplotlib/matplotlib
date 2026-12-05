@@ -147,6 +147,7 @@ public:
 
         if (size() == 0 && other.size() == 0) { return true; }
 
+        if (Dim != other.ndim()) { return false; }
         for (size_t i = 0; i < Dim; ++i) {
             if (shape(i) != other.shape(i)) { return false; }
         }
@@ -163,12 +164,12 @@ public:
     template <typename... Args>
     Scalar *data(Args... indices) const
     {
-        static_assert(sizeof...(Args) == (size_t) Dim,
+        static_assert(sizeof...(Args) == Dim,
             "mpl::array::data(): invalid number of arguments");
 
         size_t counter = 0;
         int64_t index = 0;
-        ((index += int64_t(indices) * m_strides[counter++]), ...);
+        ((index += static_cast<int64_t>(indices) * m_strides[counter++]), ...);
 
         return m_data + index;
     }
@@ -176,8 +177,8 @@ public:
     template <typename... Args>
     Scalar &operator()(Args... indices) const
     {
-        static_assert(sizeof...(Args) == (size_t) Dim,
-                      "mpl::array::operator(): invalid number of arguments");
+        static_assert(sizeof...(Args) == Dim,
+            "mpl::array::operator(): invalid number of arguments");
 
         return *data(indices...);
     }
@@ -209,7 +210,7 @@ private:
     template <size_t... Is>
     static array unmanaged_empty_impl(std::index_sequence<Is...>)
     {
-        return unmanaged(nullptr, ((void) Is, 0)...);
+        return unmanaged(nullptr, (static_cast<void>(Is), 0)...);
     }
 
     template <typename... Args, internal::enable_if_dims<ShapeTraits, Args...> = 0>
