@@ -6672,12 +6672,17 @@ or pandas.DataFrame
 
             Note that the column index corresponds to the x-coordinate, and
             the row index corresponds to y. For details, see the
-            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.
+            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.  The
+            supported shapes are therefore:
 
-            The dimensions of *X* and *Y* should either be one greater than those
-            of *C*, to specify the quadrilateral corners, or equal to those of
-            *C*, to specify the quadrilateral centers.  See the *shading* parameter
-            for more details.
+            - For corners: *X* has shape (N+1,) or (M+1, N+1) and *Y* has shape
+              (M+1,) or (M+1, N+1).  ``C[i, j]`` colors the quadrilateral between
+              corners ``[i, j]`` and ``[i+1, j+1]``.
+            - For centers: *X* has shape (N,) or (M, N) and *Y* has shape (M,) or
+              (M, N).  ``C[i, j]`` is centered on ``(X[i, j], Y[i, j])``.
+
+            The shapes of *X*, *Y* and *C* determine which case applies; see
+            *shading* to control this explicitly.
 
         shading : {'flat', 'nearest', 'auto'}, default: :rc:`pcolor.shading`
             The fill style for the quadrilateral. Possible values:
@@ -6895,12 +6900,18 @@ or pandas.DataFrame
 
             Note that the column index corresponds to the x-coordinate, and
             the row index corresponds to y. For details, see the
-            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.
+            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.  The
+            supported shapes are therefore:
 
-            The dimensions of *X* and *Y* should either be one greater than those
-            of *C*, to specify the quadrilateral corners, or equal to those of
-            *C*, to specify the quadrilateral centers.  See the *shading* parameter
-            for more details.
+            - For corners: *X* has shape (N+1,) or (M+1, N+1) and *Y* has shape
+              (M+1,) or (M+1, N+1).  ``C[i, j]`` colors the quadrilateral between
+              corners ``[i, j]`` and ``[i+1, j+1]``.
+            - For centers: *X* has shape (N,) or (M, N) and *Y* has shape (M,) or
+              (M, N).  ``C[i, j]`` is centered on ``(X[i, j], Y[i, j])``.
+
+            The shapes of *X*, *Y* and *C* determine which case applies; see
+            *shading* to control this explicitly.
+
 
         %(multi_cmap_doc)s
 
