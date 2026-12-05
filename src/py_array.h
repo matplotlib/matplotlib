@@ -128,8 +128,14 @@ inline void fill_shape(
     size_t a = 0;
 
     for (size_t i = 0; i < ndim; ++i) {
-        out_shape[i] = static_cast<ShapeType>(
-            base_shape[i] == -1 ? args[a++] : base_shape[i]);
+        if (base_shape[i] == -1) {
+            if (a >= sizeof...(Args)) {
+                throw std::out_of_range("in_args cannot fill all -1 values in base_shape");
+            }
+            out_shape[i] = args[a++];
+        } else {
+            out_shape[i] = static_cast<ShapeType>(base_shape[i]);
+        }
     }
 }
 
@@ -237,6 +243,7 @@ public:
 
         if (size() == 0 && other.size() == 0) { return true; }
 
+        if (Dim != other.ndim()) { return false; }
         for (size_t i = 0; i < Dim; ++i) {
             if (shape(i) != other.shape(i)) { return false; }
         }
