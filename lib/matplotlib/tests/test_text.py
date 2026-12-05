@@ -753,6 +753,24 @@ def test_wrap_no_wrap():
     assert text._get_wrapped_text() == 'non wrapped text'
 
 
+def test_wrap_at_top_of_figure():
+    # gh-31537: text anchored at the very top of the figure (y=1.0) used to
+    # wrap as if the available width were zero, because _get_dist_to_box
+    # returned the (zero) distance to the top edge even at rotation 0, where
+    # the vertical distance is irrelevant.
+    fig = plt.figure()
+    s = ('Helo World! thisisalongassstring aneventextralongassstring '
+         'andanotherlongassstring withmorelongwords toevenmorewords')
+    text = fig.text(0.0, 1.0, s, verticalalignment='top',
+                    horizontalalignment='left', multialignment='left',
+                    wrap=True)
+    fig.canvas.draw()
+    assert text._get_wrapped_text() == (
+        'Helo World! thisisalongassstring aneventextralongassstring '
+        'andanotherlongassstring\n'
+        'withmorelongwords toevenmorewords')
+
+
 @check_figures_equal()
 def test_buffer_size(fig_test, fig_ref):
     # On old versions of the Agg renderer, large non-ascii single-character
