@@ -116,6 +116,21 @@ jobs:
             pyproject.toml
             ci/minver-requirements.txt
 
+      - name: Disable unneeded services (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sudo mdutil -a -i off >/dev/null 2>&1 &
+          python tools/macos_runner_tool.py disable-services
+
+      - name: Restore Homebrew cache (macOS)
+        if: runner.os == 'macOS'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: /opt/homebrew
+          key: ${{ matrix.os }}-brew-cache
+          restore-keys: |
+            ${{ matrix.os }}-brew-cache-
+
       - name: Install OS dependencies
         run: |
           case "${{ runner.os }}" in
@@ -174,7 +189,6 @@ jobs:
             fi
             ;;
           macOS)
-            brew update
             # Periodically, Homebrew updates Python and fails to overwrite the
             # existing not-managed-by-Homebrew copy without explicitly being told
             # to do so. GitHub/Azure continues to avoid fixing their runner images:
@@ -193,8 +207,7 @@ jobs:
             esac
             # Workaround for https://github.com/actions/runner-images/issues/10984
             brew uninstall --ignore-dependencies --force pkg-config@0.29.2
-            brew install ccache ffmpeg ghostscript gobject-introspection gtk4 imagemagick ninja
-            brew install --cask font-noto-sans-cjk font-noto-sans-cjk-sc
+            python tools/macos_runner_tool.py install-packages
             ;;
           esac
 
@@ -382,7 +395,7 @@ jobs:
               -instr-profile default.profdata > info.lcov
           fi
 
-      - name: Upload macOS crash logs
+      - name: Upload crash logs (macOS)
         if: failure() && runner.os == 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
