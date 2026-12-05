@@ -67,7 +67,14 @@ _log = logging.getLogger(__name__)
 # --------------------------------------------------------------------
 
 
+# XML 1.0 does not allow most C0 controls, lone surrogates or U+FFFE/U+FFFF.
+# Writing them verbatim produces an SVG that other XML tools cannot parse.
+_invalid_xml_char = re.compile(
+    r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]')
+
+
 def _escape_cdata(s):
+    s = _invalid_xml_char.sub('\ufffd', s)
     s = s.replace("&", "&amp;")
     s = s.replace("<", "&lt;")
     s = s.replace(">", "&gt;")
@@ -83,6 +90,7 @@ def _escape_comment(s):
 
 
 def _escape_attrib(s):
+    s = _invalid_xml_char.sub('\ufffd', s)
     s = s.replace("&", "&amp;")
     s = s.replace("'", "&apos;")
     s = s.replace('"', "&quot;")

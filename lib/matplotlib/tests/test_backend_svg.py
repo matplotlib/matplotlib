@@ -616,6 +616,17 @@ def test_svg_escape():
         assert '&lt;&apos;&quot;&amp;&gt;"' in buf
 
 
+@pytest.mark.parametrize("char", ["\x01", "\x0b", "\ufffe"])
+def test_svg_escape_invalid_xml_char(char):
+    fig = plt.figure()
+    fig.text(0.5, 0.5, f"a{char}b", gid=f"a{char}b")
+    with BytesIO() as fd:
+        fig.savefig(fd, format='svg')
+        buf = fd.getvalue().decode()
+    assert '\ufffd' in buf
+    xml.etree.ElementTree.fromstring(buf)
+
+
 @pytest.mark.parametrize("font_str", [
     "'DejaVu Sans', 'WenQuanYi Zen Hei', 'Arial', sans-serif",
     "'DejaVu Serif', 'WenQuanYi Zen Hei', 'Times New Roman', serif",
