@@ -37,7 +37,7 @@ template <ssize_t... Is> struct shape {
 
 template <typename> struct ndim_shape;
 template <size_t... S> struct ndim_shape<std::index_sequence<S...>> {
-    using type = shape<((void) S, -1)...>;
+    using type = shape<(static_cast<void>(S), -1)...>;
 };
 
 template <size_t N>
@@ -124,7 +124,7 @@ inline void fill_shape(
         throw std::out_of_range("in_args value must be >= 0 and <= ssize_t max");
     }
 
-    const ShapeType args[] = { (ShapeType) in_args..., 0 };
+    const ShapeType args[] = { static_cast<ShapeType>(in_args)..., 0 };
     size_t a = 0;
 
     for (size_t i = 0; i < ndim; ++i) {
@@ -277,7 +277,7 @@ private:
     template <size_t... Is>
     static array unmanaged_empty_impl(std::index_sequence<Is...>)
     {
-        return unmanaged(nullptr, ((void) Is, 0)...);
+        return unmanaged(nullptr, (static_cast<void>(Is), 0)...);
     }
 
     template <typename... Args, internal::enable_if_args_match<Traits, Args...> = 0>
