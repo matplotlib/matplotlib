@@ -508,6 +508,7 @@ class TestDatetimePlotting:
 
         dates = np.arange(np.datetime64('2022-01-01'), np.datetime64('2023-12-31'),
                           np.timedelta64(1, 'D'))
+<<<<<<< HEAD
         n = dates.shape[0]
         x = np.random.standard_normal(n)
         y = np.random.standard_normal(n)
