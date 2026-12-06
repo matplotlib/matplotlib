@@ -1192,6 +1192,26 @@ inline void RendererAgg::draw_quad_mesh(GCAgg &gc,
                                         bool antialiased,
                                         ColorArray &edgecolors)
 {
+    if (coordinates.shape(2) != 2) {
+        throw py::value_error(
+            "coordinates must have shape (M, N, 2), got (" +
+            std::to_string(coordinates.shape(0)) + ", " +
+            std::to_string(coordinates.shape(1)) + ", " +
+            std::to_string(coordinates.shape(2)) + ")");
+    }
+    if (mesh_width == 0 || mesh_height == 0) {
+        return;
+    }
+    if (static_cast<size_t>(coordinates.shape(0)) <= static_cast<size_t>(mesh_height) ||
+        static_cast<size_t>(coordinates.shape(1)) <= static_cast<size_t>(mesh_width)) {
+        throw py::value_error(
+            "coordinates must have shape (>= mesh_height + 1, >= mesh_width + 1, 2), "
+            "got (" + std::to_string(coordinates.shape(0)) + ", " +
+            std::to_string(coordinates.shape(1)) + ", " +
+            std::to_string(coordinates.shape(2)) + ") for mesh_width=" +
+            std::to_string(mesh_width) + ", mesh_height=" +
+            std::to_string(mesh_height));
+    }
     QuadMeshGenerator<CoordinateArray> path_generator(mesh_width, mesh_height, coordinates);
 
     array::empty<double> transforms;

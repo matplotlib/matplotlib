@@ -492,3 +492,64 @@ def test_stroke_centered_outside_canvas(collection):
     rgb = np.asarray(canvas.buffer_rgba())[..., :3]
     for edge in [rgb[:, -5:], rgb[:, :5], rgb[-5:, :], rgb[:5, :]]:
         assert (edge == 0).all()
+
+
+@pytest.mark.parametrize(
+    "mesh_width, mesh_height, shape",
+    [
+        (2, 1, (2, 2, 2)),
+        (1, 2, (2, 2, 2)),
+        (10_000_000, 1, (2, 2, 2)),
+        (1, 10_000_000, (2, 2, 2)),
+        (2**31 + 5, 1, (2, 2, 2)),
+        (2**32 - 1, 1, (2, 2, 2)),
+        (1, 1, (2, 2, 0)),
+        (1, 1, (2, 2, 1)),
+        (1, 1, (2, 2, 3)),
+        (0, 0, (0, 0, 3)),
+        (1, 1, (2, 2)),
+        (1, 1, (1, 2, 2, 2)),
+    ],
+)
+def test_draw_quad_mesh_invalid_coordinates_raises(
+    mesh_width, mesh_height, shape
+):
+    r = RendererAgg(10, 10, 72)
+    gc = r.new_gc()
+    coords = np.zeros(shape, dtype=np.float64)
+    fc = np.zeros((1, 4), dtype=np.float64)
+    ec = np.zeros((0, 4), dtype=np.float64)
+    with pytest.raises(ValueError):
+        r.draw_quad_mesh(
+            gc, mtransforms.Affine2D(), mesh_width, mesh_height,
+            coords, np.zeros((1, 2)), mtransforms.Affine2D(), fc, False, ec
+        )
+
+
+def test_draw_quad_mesh_edge_cases_valid():
+    r = RendererAgg(10, 10, 72)
+    gc = r.new_gc()
+    fc = np.array([[1.0, 0.0, 0.0, 1.0]], dtype=np.float64)
+    ec = np.zeros((0, 4), dtype=np.float64)
+    offs = np.zeros((1, 2), dtype=np.float64)
+
+    for mw, mh, shape in [(0, 0, (0, 0, 2)), (0, 1, (2, 0, 2)), (1, 0, (0, 2, 2))]:
+        r.draw_quad_mesh(
+            gc, mtransforms.Affine2D(), mw, mh,
+            np.zeros(shape, dtype=np.float64), offs,
+            mtransforms.Affine2D(), fc, False, ec
+        )
+
+    coords = np.array([[[0.0, 0.0], [5.0, 0.0]], [[0.0, 5.0], [5.0, 5.0]]])
+    coords.flags.writeable = False
+    r.draw_quad_mesh(
+        gc, mtransforms.Affine2D(), 1, 1,
+        coords, offs, mtransforms.Affine2D(), fc, False, ec
+    )
+
+    with pytest.raises(ValueError):
+        r.draw_quad_mesh(
+            gc, mtransforms.Affine2D(), 0, 0,
+            np.zeros((0, 0, 2)), offs, mtransforms.Affine2D(),
+            np.zeros((1, 9)), False, ec
+        )

@@ -188,7 +188,7 @@ PyRendererAgg_draw_quad_mesh(RendererAgg *self,
                              bool antialiased,
                              py::array_t<double> edgecolors_obj)
 {
-    auto coordinates = coordinates_obj.mutable_unchecked<3>();
+    auto coordinates = coordinates_obj.unchecked<3>();
     auto offsets = convert_points(offsets_obj);
     auto facecolors = convert_colors(facecolors_obj);
     auto edgecolors = convert_colors(edgecolors_obj);
