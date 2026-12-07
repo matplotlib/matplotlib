@@ -89,6 +89,7 @@ _colors_full_map = _ColorMapping(_colors_full_map)
 
 _REPR_PNG_SIZE = (512, 64)
 _BIVAR_REPR_PNG_SIZE = 256
+_LUT_CHUNK_SIZE = 2**20
 
 
 def get_named_colors_mapping():
@@ -816,24 +817,34 @@ class Colormap:
         """
         self._ensure_inited()
 
-        # If input was masked, get the bad mask from it; else mask out nans.
-        xa, mask_bad = self._lut_indices(
-            np.array(X, copy=True), X.mask if np.ma.is_masked(X) else None)
-
         lut = self._lut
         if bytes:
             lut = (lut * 255).astype(np.uint8)
 
-        rgba = lut.take(xa, axis=0, mode='clip')
+        data = np.asarray(X)
+        rgba = None
+        if data.size > _LUT_CHUNK_SIZE and data.dtype.kind in "biuf":
+            # So that errors only raise once, we discard the chunked lookup and redo
+            # it in the unchunked call below.
+            try:
+                with np.errstate(all="raise"):
+                    rgba, mask_bad = self._lut_indices_chunked(X, data, lut)
+            except FloatingPointError:
+                pass
+        if rgba is None:
+            # If input was masked, get the bad mask from it; else mask out nans.
+            xa, mask_bad = self._lut_indices(
+                np.array(data, copy=True), X.mask if np.ma.is_masked(X) else None)
+            rgba = lut.take(xa, axis=0, mode='clip')
 
         if alpha is not None:
             alpha = np.clip(alpha, 0, 1)
             if bytes:
                 alpha *= 255  # Will be cast to uint8 upon assignment.
-            if alpha.shape not in [(), xa.shape]:
+            if alpha.shape not in [(), data.shape]:
                 raise ValueError(
                     f"alpha is array-like but its shape {alpha.shape} does "
-                    f"not match that of X {xa.shape}")
+                    f"not match that of X {data.shape}")
             rgba[..., -1] = alpha
             # If the "bad" color is all zeros, then ignore alpha input.
             if (lut[-1] == 0).all():
@@ -866,6 +877,21 @@ class Colormap:
         xa[mask_over] = self._i_over
         xa[mask_bad] = self._i_bad
         return xa, mask_bad
+
+    def _lut_indices_chunked(self, X, data, lut):
+        """
+        Look up the numeric *data* of *X* in *lut* in chunks, which reduces peak
+        memory usage from the temporary data.
+        """
+        mask_bad = X.mask if np.ma.is_masked(X) else np.isnan(data)
+        rgba = np.empty((*data.shape, 4), lut.dtype)
+        flat_data, flat_bad = data.reshape(-1), mask_bad.reshape(-1)
+        flat_rgba = rgba.reshape(-1, 4)  # A view, so we write into the shaped rgba
+        for start in range(0, data.size, _LUT_CHUNK_SIZE):
+            chunk = slice(start, start + _LUT_CHUNK_SIZE)
+            xa, _ = self._lut_indices(flat_data[chunk].copy(), flat_bad[chunk])
+            lut.take(xa, axis=0, mode='clip', out=flat_rgba[chunk])
+        return rgba, mask_bad
 
     def __copy__(self):
         cls = self.__class__
