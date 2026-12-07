@@ -816,26 +816,9 @@ class Colormap:
         """
         self._ensure_inited()
 
-        xa = np.array(X, copy=True)
-        if not xa.dtype.isnative:
-            # Native byteorder is faster.
-            xa = xa.byteswap().view(xa.dtype.newbyteorder())
-        if xa.dtype.kind == "f":
-            xa *= self.N
-            # xa == 1 (== N after multiplication) is not out of range.
-            xa[xa == self.N] = self.N - 1
-        # Pre-compute the masks before casting to int (which can truncate
-        # negative values to zero or wrap large floats to negative ints).
-        mask_under = xa < 0
-        mask_over = xa >= self.N
         # If input was masked, get the bad mask from it; else mask out nans.
-        mask_bad = X.mask if np.ma.is_masked(X) else np.isnan(xa)
-        with np.errstate(invalid="ignore"):
-            # We need this cast for unsigned ints as well as floats
-            xa = xa.astype(int)
-        xa[mask_under] = self._i_under
-        xa[mask_over] = self._i_over
-        xa[mask_bad] = self._i_bad
+        xa, mask_bad = self._lut_indices(
+            np.array(X, copy=True), X.mask if np.ma.is_masked(X) else None)
 
         lut = self._lut
         if bytes:
@@ -857,6 +840,32 @@ class Colormap:
                 rgba[mask_bad] = (0, 0, 0, 0)
 
         return rgba, mask_bad
+
+    def _lut_indices(self, xa, mask_bad=None):
+        """
+        Convert *xa* to indices into the lookup table.
+        *mask_bad* defaults to the NaNs of *xa*.
+        """
+        if not xa.dtype.isnative:
+            # Native byteorder is faster.
+            xa = xa.byteswap().view(xa.dtype.newbyteorder())
+        if xa.dtype.kind == "f":
+            xa *= self.N
+            # xa == 1 (== N after multiplication) is not out of range.
+            xa[xa == self.N] = self.N - 1
+        # Pre-compute the masks before casting to int (which can truncate
+        # negative values to zero or wrap large floats to negative ints).
+        mask_under = xa < 0
+        mask_over = xa >= self.N
+        if mask_bad is None:
+            mask_bad = np.isnan(xa)
+        with np.errstate(invalid="ignore"):
+            # We need this cast for unsigned ints as well as floats
+            xa = xa.astype(int)
+        xa[mask_under] = self._i_under
+        xa[mask_over] = self._i_over
+        xa[mask_bad] = self._i_bad
+        return xa, mask_bad
 
     def __copy__(self):
         cls = self.__class__
