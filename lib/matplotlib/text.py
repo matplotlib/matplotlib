@@ -880,10 +880,22 @@ class Text(Artist):
         posy = float(self.convert_yunits(y))
         posx, posy = trans.transform((posx, posy))
         if np.isnan(posx) or np.isnan(posy):
+            renderer.close_group('text')
             return  # don't throw a warning here
         if not np.isfinite(posx) or not np.isfinite(posy):
             _log.warning("posx and posy should be finite values")
+            renderer.close_group('text')
             return
+
+        # Skip later calcs if we aren't drawing on this pass
+        if getattr(renderer, "_drawing_disabled", False):
+            # Needed since patch placement is read by Arrows and get_bbox_patch()
+            if self._bbox_patch:
+                self.update_bbox_position_size(renderer)
+            renderer.close_group('text')
+            self.stale = False
+            return
+
         canvasw, canvash = renderer.get_canvas_width_height()
 
         # Update the location and size of the bbox
