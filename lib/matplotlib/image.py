@@ -561,6 +561,10 @@ class _ImageBase(mcolorizer.ColorizingArtist):
                         A = np.dstack([A, np.full(A.shape[:2], alpha, np.float32)])
                     else:  # or apply scalar alpha to existing alpha channel
                         post_apply_alpha = True
+                # masked arrays are slower, so drop back to plain arrays
+                if np.ma.getmask(A) is np.ma.nomask:
+                    A = np.ma.getdata(A)
+
                 # Resample in premultiplied alpha space.  (TODO: Consider
                 # implementing premultiplied-space resampling in
                 # span_image_resample_rgba_affine::generate?)
