@@ -2464,10 +2464,13 @@ class _MeshData:
             p_d, p_a, p_center,
         ], axis=2).reshape((-1, 3, 2))
 
-        c = self.get_facecolor().reshape((*coordinates.shape[:2], 4))
+        c = self.get_facecolor().reshape((*coordinates.shape[:2], 4)).copy()
         z = self.get_array()
         mask = z.mask if np.ma.is_masked(z) else None
         if mask is not None:
+            if mask.ndim == 3:
+                # RGB(A) case: reduce the per-channel mask to a vertex mask.
+                mask = np.any(mask, axis=-1)
             c[mask, 3] = np.nan
         c_a = c[:-1, :-1]
         c_b = c[:-1, 1:]
