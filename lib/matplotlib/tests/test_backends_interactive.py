@@ -795,3 +795,23 @@ def test_other_signal_before_sigint(env, target, kwargs, request):
             raise
     print(stdout)
     assert 'SUCCESS' in stdout
+
+
+def _impl_test_figure_freed():
+    import gc
+    import weakref
+    import matplotlib.pyplot as plt
+
+    fig = plt.figure()
+    ref = weakref.ref(fig)
+    plt.close(fig)
+    del fig
+    gc.collect()
+    assert ref() is None
+
+
+@pytest.mark.parametrize("env", _get_testable_interactive_backends())
+def test_figure_freed(env):
+    # Closing a figure should drop all refs to it,
+    # so that the memory backing it can be freed.
+    _run_helper(_impl_test_figure_freed, timeout=_test_timeout, extra_env=env)
