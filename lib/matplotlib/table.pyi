@@ -10,7 +10,7 @@ from .typing import ColorType
 from collections.abc import Sequence
 from typing import Any, Literal
 
-from pandas import DataFrame
+import pandas as pd
 
 class Cell(Rectangle):
     PAD: float
@@ -70,7 +70,7 @@ class Table(Artist):
 
 def table(
     ax: Axes,
-    cellText: Sequence[Sequence[str]] | DataFrame | None = ...,
+    cellText: Sequence[Sequence[str]] | pd.DataFrame | None = ...,
     cellColours: Sequence[Sequence[ColorType]] | None = ...,
     cellLoc: Literal["left", "center", "right"] = ...,
     colWidths: Sequence[float] | None = ...,
