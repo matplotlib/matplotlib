@@ -221,6 +221,23 @@ def test_widgetlock_zoompan():
     assert ax.get_navigate_mode() is None
 
 
+@pytest.mark.parametrize("method", ["pan", "zoom"])
+def test_twin_axes_navigation_disabled(method):
+    fig, ax = plt.subplots()
+    twin = ax.twinx()
+    twin.set_navigate(False)
+    fig.canvas.draw()
+
+    x, y = ax.transData.transform((0.5, 0.5))
+    event = MouseEvent("button_press_event", fig.canvas, x, y)
+    toolbar = NavigationToolbar2(fig.canvas)
+
+    axes = toolbar._start_event_axes_interaction(event, method=method)
+
+    assert ax in axes
+    assert twin not in axes
+
+
 @pytest.mark.parametrize("plot_func", ["imshow", "contourf"])
 @pytest.mark.parametrize("orientation", ["vertical", "horizontal"])
 @pytest.mark.parametrize("tool,button,expected",
