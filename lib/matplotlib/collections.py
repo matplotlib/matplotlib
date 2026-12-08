@@ -1031,7 +1031,14 @@ class Collection(mcolorizer.ColorizingArtist):
             if self._A.ndim > 1 and not isinstance(self, _MeshData):
                 raise ValueError('Collections can only map rank 1 arrays')
             if np.iterable(self._alpha):
-                if self._alpha.size != self._A.size:
+                # An (M, N, 3) or (M, N, 4) array is image data that to_rgba
+                # passes through unmapped, so there is one alpha per
+                # quadrilateral rather than one per colour channel. Multivariate
+                # data is already folded into a structured dtype by this point,
+                # so a third dimension only ever means RGB(A).
+                alpha_shape = (self._A.shape[:2] if self._A.ndim == 3
+                               else self._A.shape)
+                if self._alpha.size != math.prod(alpha_shape):
                     raise ValueError(
                         f'Data array shape, {self._A.shape} '
                         'is incompatible with alpha array shape, '
@@ -1041,7 +1048,7 @@ class Collection(mcolorizer.ColorizingArtist):
                         'in which a row and/or column of the data '
                         'array is dropped.')
                 # pcolormesh, scatter, maybe others flatten their _A
-                self._alpha = self._alpha.reshape(self._A.shape)
+                self._alpha = self._alpha.reshape(alpha_shape)
             self._mapped_colors = self.to_rgba(self._A, self._alpha)
 
         if self._face_is_mapped:
