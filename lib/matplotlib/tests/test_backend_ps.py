@@ -4,20 +4,48 @@ from pathlib import Path
 import re
 import string
 import tempfile
+import weakref
 
 import numpy as np
 import pytest
 
 from matplotlib import cbook, font_manager, path, patheffects
+from matplotlib.backends.backend_ps import RendererPS
 from matplotlib.figure import Figure
 from matplotlib.patches import Ellipse
 from matplotlib.testing import _gen_multi_font_text
 from matplotlib.testing._markers import needs_ghostscript, needs_usetex
 from matplotlib.testing.decorators import check_figures_equal, image_comparison
+from matplotlib.transforms import Affine2D
 import matplotlib as mpl
 import matplotlib.collections as mcollections
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
+
+
+def test_clip_path_cache_keeps_transform_alive():
+    renderer = RendererPS(1, 1, io.StringIO())
+    clip_path = path.Path.unit_rectangle()
+    transform_refs = []
+
+    class GC:
+        def get_clip_rectangle(self):
+            return None
+
+        def get_clip_path(self):
+            transform = Affine2D().translate(len(transform_refs), 0)
+            transform_refs.append(weakref.ref(transform))
+            return clip_path, transform
+
+    gc = GC()
+    first_clip = renderer._get_clip_cmd(gc)
+
+    assert transform_refs[0]() is not None
+
+    second_clip = renderer._get_clip_cmd(gc)
+
+    assert first_clip != second_clip
+    assert renderer._pswriter.getvalue().count("clip\nnewpath") == 2
 
 
 # This tests tends to hit a TeX cache lock on Windows CI.
