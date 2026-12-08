@@ -1341,7 +1341,7 @@ def test_DateLocator():
 
     # Test invalid tz values
     with pytest.raises(zoneinfo.ZoneInfoNotFoundError,
-                       match="No time zone found with key Aiceland"):
+                       match="No time zone found with key '?Aiceland'?"):
         mdates.DateLocator(tz="Aiceland")
     with pytest.raises(TypeError,
                        match="tz must be string or tzinfo subclass."):
