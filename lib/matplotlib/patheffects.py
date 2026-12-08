@@ -371,6 +371,14 @@ class PathPatchEffect(AbstractPathEffect):
         self.patch.draw(renderer)
 
 
+def _split_nonfinite(xy):
+    """Split an (N, 2) array into its runs of rows that are all finite."""
+    finite = np.isfinite(xy).all(axis=1)
+    # Indices where a run of finite rows starts and ends.
+    edges = np.flatnonzero(np.diff(np.concatenate(([0], finite, [0]))))
+    return [xy[start:stop] for start, stop in zip(edges[::2], edges[1::2])]
+
+
 class TickedStroke(AbstractPathEffect):
     """
     A line-based PathEffect which draws a path with a ticked style.
@@ -445,6 +453,11 @@ class TickedStroke(AbstractPathEffect):
         # Evaluate path to straight line segments that can be used to
         # construct line ticks.
         polys = transpath.to_polygons(closed_only=False)
+
+        # A path without codes (e.g. from Line2D) can still contain non-finite
+        # vertices (from NaN, inf or masked data).  They break the line into
+        # separate pieces, as when drawing the line itself.
+        polys = [piece for poly in polys for piece in _split_nonfinite(poly)]
 
         for p in polys:
             x = p[:, 0]
