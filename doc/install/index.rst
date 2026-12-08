@@ -57,7 +57,7 @@ Various third-parties provide Matplotlib for their environments.
 Conda packages
 --------------
 
-Matplotlib is available both via the *anaconda main channel* ::
+Matplotlib is available both via the *Anaconda main channel* ::
 
    conda install matplotlib
 
@@ -211,7 +211,7 @@ Which python for macOS?
 
 Apple ships macOS with its own Python, in ``/usr/bin/python``, and its own copy
 of Matplotlib. Unfortunately, the way Apple currently installs its own copies
-of NumPy, Scipy and Matplotlib means that these packages are difficult to
+of NumPy, SciPy and Matplotlib means that these packages are difficult to
 upgrade (see `system python packages`_).  For that reason we strongly suggest
 that you install a fresh version of Python and use that as the basis for
 installing libraries such as NumPy and Matplotlib.  One convenient way to
@@ -227,9 +227,9 @@ See the Anaconda web page for installation support.
 
 Other options for a fresh Python install are the standard installer from
 `python.org <https://www.python.org/downloads/macos/>`_, or installing
-Python using a general macOS package management system such as `homebrew
-<https://brew.sh/>`_ or `macports <https://www.macports.org>`_.  Power users on
-macOS will likely want one of homebrew or macports on their system to install
+Python using a general macOS package management system such as `Homebrew
+<https://brew.sh/>`_ or `MacPorts <https://www.macports.org>`_.  Power users on
+macOS will likely want one of Homebrew or MacPorts on their system to install
 open source software packages, but it is perfectly possible to use these
 systems with another source for your Python binary, such as Anaconda
 or Python.org Python.
@@ -239,17 +239,17 @@ or Python.org Python.
 Installing macOS binary wheels
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-If you are using Python from https://www.python.org, Homebrew, or Macports,
+If you are using Python from https://www.python.org, Homebrew, or MacPorts,
 then you can use the standard pip installer to install Matplotlib binaries in
 the form of wheels.
 
 pip is installed by default with python.org and Homebrew Python, but needs to
-be manually installed on Macports with ::
+be manually installed on MacPorts with ::
 
-   sudo port install py314-pip
+   sudo port install py315-pip
 
-Once pip is installed, you can install Matplotlib and all its dependencies with
-from the Terminal.app command line::
+Once pip is installed, you can install Matplotlib and all its dependencies from
+the Terminal.app command line::
 
    python3 -m pip install matplotlib
 
@@ -268,11 +268,11 @@ You should see something like
 
 .. code-block:: none
 
-  3.10.0 /Library/Frameworks/Python.framework/Versions/3.10/lib/python3.10/site-packages/matplotlib/__init__.py
+  3.11.2 /Library/Frameworks/Python.framework/Versions/3.15/lib/python3.15/site-packages/matplotlib/__init__.py
 
-where ``3.10.0`` is the Matplotlib version you just installed, and the path
+where ``3.11.2`` is the Matplotlib version you just installed, and the path
 following depends on whether you are using Python.org Python, Homebrew or
-Macports.  If you see another version, or you get an error like
+MacPorts.  If you see another version, or you get an error like
 
 .. code-block:: none
 
@@ -288,7 +288,7 @@ If you get a result like ``/usr/bin/python...``, then you are getting the
 Python installed with macOS, which is probably not what you want.  Try closing
 and restarting Terminal.app before running the check again. If that doesn't fix
 the problem, depending on which Python you wanted to use, consider reinstalling
-Python.org Python, or check your homebrew or macports setup.  Remember that
+Python.org Python, or check your Homebrew or MacPorts setup.  Remember that
 the disk image installer only works for Python.org Python, and will not get
 picked up by other Pythons.  If all these fail, please :ref:`let us know
 <reporting-problems>`.

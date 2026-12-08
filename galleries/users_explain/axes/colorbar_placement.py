@@ -96,8 +96,8 @@ for ax, pad in zip(axs, [0.025, 0.05, 0.1]):
 fig.suptitle("layout='constrained'")
 
 # %%
-# Note that if you do not use constrained layout, the pad command makes the
-# parent Axes shrink:
+# Note that if you do not use constrained layout, the pad parameter causes the
+# parent Axes to shrink:
 
 fig, axs = plt.subplots(3, 1, figsize=(5, 5))
 for ax, pad in zip(axs, [0.025, 0.05, 0.1]):
