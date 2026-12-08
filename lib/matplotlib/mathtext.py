@@ -42,6 +42,7 @@ class MathTextParser:
         'dejavusans':  _mathtext.DejaVuSansFonts,
         'stix':        _mathtext.StixFonts,
         'stixsans':    _mathtext.StixSansFonts,
+        'newcm':       _mathtext.NewCMFonts,
         'custom':      _mathtext.UnicodeFonts,
     }
 

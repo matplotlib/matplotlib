@@ -1129,7 +1129,7 @@ _validators = {
     "mathtext.bfit":           validate_font_properties,
     "mathtext.sf":             validate_font_properties,
     "mathtext.fontset":        ["dejavusans", "dejavuserif", "cm", "stix",
-                                "stixsans", "custom"],
+                                "stixsans", "newcm", "custom"],
     "mathtext.default":        ["rm", "cal", "bfit", "it", "tt", "sf", "bf", "default",
                                 "bb", "frak", "scr", "regular", "normal"],
     "mathtext.fallback":       _validate_mathtext_fallback,

@@ -907,6 +907,30 @@ class StixFonts(UnicodeFonts):
             return STIXFontConstants
 
 
+class NewCMFonts(UnicodeFonts):
+    """A font handling class for the New Computer Modern fonts."""
+    _fontmap = {
+        'rm': 'NewComputerModern10',
+        'it': 'NewComputerModern10:style=italic',
+        'bf': 'NewComputerModern10:weight=bold',
+        'bfit': 'NewComputerModern10:style=italic:weight=bold',
+        'sf': 'NewComputerModernSans10',
+        'tt': 'NewComputerModernMono10',
+        'ex': 'NewComputerModernMath',
+    }
+    _fallback_font = None
+
+    def __init__(self, default_font_prop: FontProperties, load_glyph_flags: LoadFlags):
+        super().__init__(default_font_prop, load_glyph_flags)
+        for key, name in self._fontmap.items():
+            fullpath = findfont(
+                self._normalize_font_pattern(name), fallback_to_default=False)
+            self.fontmap[key] = fullpath
+
+    def get_font_constants(self) -> type[FontConstantsBase]:
+        return ComputerModernFontConstants
+
+
 class StixSansFonts(StixFonts):
     """
     A font handling class for the STIX fonts (that uses sans-serif

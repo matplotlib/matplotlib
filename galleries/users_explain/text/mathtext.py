@@ -243,7 +243,7 @@ fig.text(.1, .1, r'even: $ \delta $ = $ \$4 $')
 # ``\mathbfit{bolditalic}``        :math-stix:`\mathbfit{bolditalic}`
 # ================================ =========================================
 #
-# There are also five global "font sets" to choose from, which are
+# There are also six global "font sets" to choose from, which are
 # selected using the ``mathtext.fontset`` parameter in :ref:`matplotlibrc
 # <matplotlibrc-sample>`.
 #
@@ -276,6 +276,11 @@ fig.text(.1, .1, r'even: $ \delta $ = $ \$4 $')
 #        :fontset: stixsans
 #
 #        \mathcal{R} \prod_{i=\alpha}^{\infty} a_i \sin\left(2\pi fx_i\right)
+#
+# ``newcm``: New Computer Modern
+#     The New Computer Modern fonts must be installed separately.  This font
+#     set uses the regular, italic, bold, sans-serif, monospaced, and math
+#     fonts from the New Computer Modern family.
 #
 # Additionally, you can use ``\mathdefault{...}`` or its alias
 # ``\mathregular{...}`` to use the font used for regular text outside of
