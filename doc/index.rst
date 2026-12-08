@@ -98,7 +98,7 @@ Community
 
         :octicon:`link-external;1em;sd-text-info` `Third-party packages <https://matplotlib.org/mpl-third-party/>`_,
 
-        provide custom, domain specific, and experimental features, including
+        provide custom, domain-specific, and experimental features, including
         styles, colors, more plot types and backends, and alternative
         interfaces.
 
