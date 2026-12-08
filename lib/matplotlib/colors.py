@@ -822,20 +822,8 @@ class Colormap:
             lut = (lut * 255).astype(np.uint8)
 
         data = np.asarray(X)
-        rgba = None
-        if data.size > _LUT_CHUNK_SIZE and data.dtype.kind in "biuf":
-            # So that errors only raise once, we discard the chunked lookup and redo
-            # it in the unchunked call below.
-            try:
-                with np.errstate(all="raise"):
-                    rgba, mask_bad = self._lut_indices_chunked(X, data, lut)
-            except FloatingPointError:
-                pass
-        if rgba is None:
-            # If input was masked, get the bad mask from it; else mask out nans.
-            xa, mask_bad = self._lut_indices(
-                np.array(data, copy=True), X.mask if np.ma.is_masked(X) else None)
-            rgba = lut.take(xa, axis=0, mode='clip')
+        mask_bad = X.mask if np.ma.is_masked(X) else np.isnan(data)
+        rgba = self._rgba_lookup(data, lut, mask_bad)
 
         if alpha is not None:
             alpha = np.clip(alpha, 0, 1)
@@ -852,10 +840,44 @@ class Colormap:
 
         return rgba, mask_bad
 
-    def _lut_indices(self, xa, mask_bad=None):
+    def _rgba_lookup(self, data, lut, mask_bad):
         """
-        Convert *xa* to indices into the lookup table.
-        *mask_bad* defaults to the NaNs of *xa*.
+        Look up the values of *data* in *lut*. *mask_bad* marks the bad values.
+
+        Returns the RGBA array.
+        """
+        if data.size > _LUT_CHUNK_SIZE and data.dtype.kind in "biuf":
+            # So that errors only raise once, on a raise we discard the chunked
+            # lookup and redo it in the unchunked lookup below.
+            try:
+                with np.errstate(all="raise"):
+                    return self._rgba_lookup_chunked(data, lut, mask_bad)
+            except FloatingPointError:
+                pass
+        xa = self._lut_indices(np.array(data, copy=True), mask_bad)
+        rgba = lut.take(xa, axis=0, mode='clip')
+        return rgba
+
+    def _rgba_lookup_chunked(self, data, lut, mask_bad):
+        """
+        Look up the numeric *data* in *lut* in chunks, which reduces peak memory
+        usage from the temporary data. *mask_bad* marks the bad values.
+
+        Returns the RGBA array.
+        """
+        rgba = np.empty((*data.shape, 4), lut.dtype)
+        flat_data, flat_bad = data.reshape(-1), mask_bad.reshape(-1)
+        flat_rgba = rgba.reshape(-1, 4)  # A view, so we write into the shaped rgba
+        for start in range(0, data.size, _LUT_CHUNK_SIZE):
+            chunk = slice(start, start + _LUT_CHUNK_SIZE)
+            xa = self._lut_indices(flat_data[chunk].copy(), flat_bad[chunk])
+            lut.take(xa, axis=0, mode='clip', out=flat_rgba[chunk])
+        return rgba
+
+    def _lut_indices(self, xa, mask_bad):
+        """
+        Convert *xa* to indices into the lookup table, with *mask_bad* marking
+        the bad values.
         """
         if not xa.dtype.isnative:
             # Native byteorder is faster.
@@ -868,30 +890,13 @@ class Colormap:
         # negative values to zero or wrap large floats to negative ints).
         mask_under = xa < 0
         mask_over = xa >= self.N
-        if mask_bad is None:
-            mask_bad = np.isnan(xa)
         with np.errstate(invalid="ignore"):
             # We need this cast for unsigned ints as well as floats
             xa = xa.astype(int)
         xa[mask_under] = self._i_under
         xa[mask_over] = self._i_over
         xa[mask_bad] = self._i_bad
-        return xa, mask_bad
-
-    def _lut_indices_chunked(self, X, data, lut):
-        """
-        Look up the numeric *data* of *X* in *lut* in chunks, which reduces peak
-        memory usage from the temporary data.
-        """
-        mask_bad = X.mask if np.ma.is_masked(X) else np.isnan(data)
-        rgba = np.empty((*data.shape, 4), lut.dtype)
-        flat_data, flat_bad = data.reshape(-1), mask_bad.reshape(-1)
-        flat_rgba = rgba.reshape(-1, 4)  # A view, so we write into the shaped rgba
-        for start in range(0, data.size, _LUT_CHUNK_SIZE):
-            chunk = slice(start, start + _LUT_CHUNK_SIZE)
-            xa, _ = self._lut_indices(flat_data[chunk].copy(), flat_bad[chunk])
-            lut.take(xa, axis=0, mode='clip', out=flat_rgba[chunk])
-        return rgba, mask_bad
+        return xa
 
     def __copy__(self):
         cls = self.__class__
