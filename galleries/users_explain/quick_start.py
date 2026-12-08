@@ -210,7 +210,7 @@ plt.legend()
 #    via ``from pylab import *``. This approach is strongly deprecated.
 #
 # Making a helper function
-# -------------------------
+# ------------------------
 #
 # If you need to make the same plots over and over again with different data
 # sets, or want to easily wrap Matplotlib methods, use the recommended
