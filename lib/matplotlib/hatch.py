@@ -191,7 +191,7 @@ class Dashes(Shapes):
 
     def __init__(self, hatch, density):
         self.num_rows = (hatch.count('_')) * density
-        path = Path([[0, 0], [1, 0]], [Path.MOVETO, Path.LINETO])
+        path = Path([[-0.5, 0], [0.5, 0]], [Path.MOVETO, Path.LINETO])
         self.shape_vertices = path.vertices
         self.shape_codes = path.codes
         super().__init__(hatch, density)
