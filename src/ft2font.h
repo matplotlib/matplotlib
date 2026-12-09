@@ -28,6 +28,7 @@ extern "C" {
 #include FT_SFNT_NAMES_H
 #include FT_TYPE1_TABLES_H
 #include FT_TRUETYPE_TABLES_H
+#include FT_MULTIPLE_MASTERS_H
 }
 
 #include <raqm.h>
