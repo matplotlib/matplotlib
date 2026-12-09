@@ -378,7 +378,7 @@ class _ColorizerInterface:
         if self._colorizer.norm.n_components > 1:
             raise RuntimeError("get_clim() cannot be used with a multi-component "
                                "colormap. Use .colorizer.get_clim() instead")
-        return self.colorizer.norm.vmin, self.colorizer.norm.vmax
+        return self._colorizer.norm.vmin, self._colorizer.norm.vmax
 
     def set_clim(self, vmin=None, vmax=None):
         """

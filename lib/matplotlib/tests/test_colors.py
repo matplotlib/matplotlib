@@ -2283,6 +2283,14 @@ def test_get_set_clim_raises():
     assert_array_almost_equal(colorizing_artist.colorizer.get_clim(), res)
 
 
+def test_scalarmappable_get_clim():
+    sm = cm.ScalarMappable(norm=mcolors.Normalize(0, 20), cmap="viridis")
+    assert sm.get_clim() == (0.0, 20.0)
+
+    sm.set_clim(2, 5)
+    assert sm.get_clim() == (2.0, 5.0)
+
+
 def test_invalid_cmap_n_components_zero():
     class CustomColormap(mcolors.Colormap):
         def __init__(self):
