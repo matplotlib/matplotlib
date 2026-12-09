@@ -589,7 +589,7 @@ class RendererBase:
 
         `.RendererBase.draw_text` also supports passing "TeX" to the *ismath*
         parameter to use TeX rendering, but this is not required for actual
-        rendering backends, and indeed many builtin backends do not support
+        rendering backends, and indeed many built-in backends do not support
         this.  Rather, TeX rendering is provided by `~.RendererBase.draw_tex`.
         """
         self._draw_text_as_path(gc, x, y, s, prop, angle, ismath, mtext)

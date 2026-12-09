@@ -63,7 +63,7 @@ Font subsetting
 ^^^^^^^^^^^^^^^
 
 The PDF and PostScript formats support embedding fonts in files, allowing the
-display program to correctly render the text, independent of what fonts are
+display program to correctly render the text, regardless of which fonts are
 installed on the viewer's computer and without the need to pre-rasterize the text.
 This ensures that if the output is zoomed or resized the text does not become
 pixelated.  However, embedding full fonts in the file can lead to large output
@@ -112,7 +112,7 @@ Text can output to SVG in two ways controlled by :rc:`svg.fonttype`:
 
 When saving via ``'path'`` Matplotlib will compute the path of the glyphs used
 as vector paths and write those to the output.  The advantage of doing so is
-that the SVG will look the same on all computers independent of what fonts are
+that the SVG will look the same on all computers regardless of which fonts are
 installed.  However the text will not be editable after the fact.
 In contrast, saving with ``'none'`` will result in smaller files and the
 text will appear directly in the markup.  However, the appearance may vary
@@ -158,7 +158,7 @@ Font fallback
 There is no font that covers the entire Unicode space thus it is possible for the
 users to require a mix of glyphs that cannot be satisfied from a single font.
 While it has been possible to use multiple fonts within a Figure, on distinct
-`.Text` instances, it was not previous possible to use multiple fonts in the
+`.Text` instances, it was not previously possible to use multiple fonts in the
 same `.Text` instance (as a web browser does).  As of Matplotlib 3.6 the Agg,
 SVG, PDF, and PS backends will "fallback" through multiple fonts in a single
 `.Text` instance:
@@ -174,7 +174,7 @@ SVG, PDF, and PS backends will "fallback" through multiple fonts in a single
        ha='center'
    )
 
-Internally this is implemented by setting The "font family" on
+Internally this is implemented by setting the "font family" on
 `.FontProperties` objects to a list of font families.  A (currently)
 private API extracts a list of paths to all of the fonts found and then
 constructs a single `.ft2font.FT2Font` object that is aware of all of the fonts.

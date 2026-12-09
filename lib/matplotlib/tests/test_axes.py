@@ -10678,7 +10678,7 @@ def test_multivariate_visualizations():
 @image_comparison(["multivariate_pcolormesh_alpha.png"], style='mpl20')
 def test_multivariate_pcolormesh_alpha():
     """
-    Check that the the alpha keyword works for pcolormesh
+    Check that the alpha keyword works for pcolormesh
     This test covers all plotting modes that use the same pipeline
     (inherit from Collection).
     """
@@ -10703,7 +10703,7 @@ def test_multivariate_pcolormesh_alpha():
 @image_comparison(["multivariate_imshow_alpha.png"], style='mpl20')
 def test_multivariate_imshow_alpha():
     """
-    Check that the the alpha keyword works for imshow.
+    Check that the alpha keyword works for imshow.
     """
     x_0 = np.arange(25, dtype='float32').reshape(5, 5) % 5
     x_1 = np.arange(25, dtype='float32').reshape(5, 5).T % 5

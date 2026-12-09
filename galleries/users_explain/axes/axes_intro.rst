@@ -147,7 +147,7 @@ Other important methods set the extent on the axes (`~.axes.Axes.set_xlim`, `~.a
 
 The Axes class also has helpers to deal with Axis ticks and their labels.  Most straightforward is `~.axes.Axes.set_xticks` and `~.axes.Axes.set_yticks` which manually set the tick locations and optionally their labels.  Minor ticks can be toggled with `~.axes.Axes.minorticks_on` or `~.axes.Axes.minorticks_off`.
 
-Many aspects of Axes ticks and tick labeling can be adjusted using `~.axes.Axes.tick_params`. For instance, to label the top of the axes instead of the bottom,color the ticks red, and color the ticklabels green:
+Many aspects of Axes ticks and tick labeling can be adjusted using `~.axes.Axes.tick_params`. For instance, to label the top of the axes instead of the bottom, color the ticks red, and color the ticklabels green:
 
 .. plot::
     :include-source:

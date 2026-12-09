@@ -1282,7 +1282,7 @@ def test_exact_vmin():
         im.cmap(im.norm((data * ([[1]] * 10)).T.ravel())) * 255
     ).astype(int)
 
-    # check than the RBGA values are the same
+    # check that the RGBA values are the same
     assert np.all(from_image == direct_computation)
 
 
