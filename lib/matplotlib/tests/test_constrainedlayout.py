@@ -853,3 +853,46 @@ def test_submerged_with_colorbar():
 
     cf = ax_dict['A'].contourf([[0, 1], [2, 3]])
     fig.colorbar(cf)
+
+
+@pytest.mark.parametrize('location, figsize, shape', [
+    ('bottom', (3, 10), (2, 1)),
+    ('bottom', (1.5, 10), (2, 1)),
+    ('top', (1.5, 10), (2, 1)),
+    ('left', (10, 1.5), (1, 2)),
+    ('right', (10, 1.5), (1, 2)),
+])
+def test_compressed_colorbar_no_overlap(location, figsize, shape):
+    """Test compressed layout colorbars don't overlap axes on thin figures."""
+    nrows, ncols = shape
+    fig, ax_arr = plt.subplots(nrows=nrows, ncols=ncols,
+                               layout='compressed', figsize=figsize)
+    cbs = [fig.colorbar(ax.imshow([[1, 2], [3, 4]]), ax=ax, location=location)
+           for ax in ax_arr]
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+
+    ax0, ax1 = ax_arr
+    cb0, cb1 = cbs
+    ax0_tb = ax0.get_tightbbox(renderer)
+    ax1_tb = ax1.get_tightbbox(renderer)
+    cb0_tb = cb0.ax.get_tightbbox(renderer)
+    cb1_tb = cb1.ax.get_tightbbox(renderer)
+
+    if location == 'bottom':
+        assert cb0_tb.y1 < ax0_tb.y0
+        assert cb0_tb.y0 > ax1_tb.y1
+        assert cb1_tb.y1 < ax1_tb.y0
+    elif location == 'top':
+        assert cb0_tb.y0 > ax0_tb.y1
+        assert cb1_tb.y0 > ax1_tb.y1
+        assert cb1_tb.y1 < ax0_tb.y0
+    elif location == 'left':
+        assert cb0_tb.x1 < ax0_tb.x0
+        assert cb1_tb.x1 < ax1_tb.x0
+        assert cb1_tb.x0 > ax0_tb.x1
+    elif location == 'right':
+        assert cb0_tb.x0 > ax0_tb.x1
+        assert cb0_tb.x1 < ax1_tb.x0
+        assert cb1_tb.x0 > ax1_tb.x1
+

@@ -752,32 +752,68 @@ def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None, compress=Fa
     if location in ('left', 'right'):
         # fraction and shrink are fractions of parent
         pbcb = pb.shrunk(fraction, shrink).anchored(anchor, pb)
-        # The colorbar is at the left side of the parent.  Need
-        # to translate to right (or left)
-        if location == 'right':
-            lmargin = cbpos.x0 - cbbbox.x0
-            dx = bboxparent.x1 - pbcb.x0 + offset['right']
-            dx += cbpad + lmargin
-            offset['right'] += cbbbox.width + cbpad
-            pbcb = pbcb.translated(dx, 0)
-        else:
-            lmargin = cbpos.x0 - cbbbox.x0
-            dx = bboxparent.x0 - pbcb.x0  # edge of parent
-            dx += -cbbbox.width - cbpad + lmargin - offset['left']
-            offset['left'] += cbbbox.width + cbpad
-            pbcb = pbcb.translated(dx, 0)
     else:  # horizontal axes:
         pbcb = pb.shrunk(shrink, fraction).anchored(anchor, pb)
-        if location == 'top':
+
+    if compress:
+        # In compressed layout, pb (and thus pbcb) shrinks sharply between the
+        # uncompressed pass and the compressed pass.  Apply the new container
+        # geometry and box aspect first so placement accounts for the actual
+        # aspect-adjusted colorbar box rather than the previous container size.
+        cb_old_act = cbax.get_position(original=False).transformed(
+            fig.transSubfigure - fig.transFigure)
+        lmargin = cb_old_act.x0 - cbbbox.x0
+        rmargin = cbbbox.x1 - cb_old_act.x1
+        bmargin = cb_old_act.y0 - cbbbox.y0
+        tmargin = cbbbox.y1 - cb_old_act.y1
+
+        cb_aspect = 1 / aspect if location in ('bottom', 'top') else aspect
+        cbax.set_transform(fig.transSubfigure)
+        cbax._set_position(trans_fig_to_subfig.transform_bbox(pbcb))
+        cbax.set_anchor(anchor)
+        cbax.set_box_aspect(cb_aspect)
+        cbax.set_aspect('auto')
+        cbax.apply_aspect()
+        cb_new_act = cbax.get_position(original=False).transformed(
+            fig.transSubfigure - fig.transFigure)
+
+        if location == 'right':
+            dx = bboxparent.x1 - cb_new_act.x0 + offset['right'] + cbpad + lmargin
+            offset['right'] += cb_new_act.width + lmargin + rmargin + cbpad
+            pbcb = pbcb.translated(dx, 0)
+        elif location == 'left':
+            dx = bboxparent.x0 - cb_new_act.x1 - offset['left'] - cbpad - rmargin
+            offset['left'] += cb_new_act.width + lmargin + rmargin + cbpad
+            pbcb = pbcb.translated(dx, 0)
+        elif location == 'top':
+            dy = bboxparent.y1 - cb_new_act.y0 + offset['top'] + cbpad + bmargin
+            offset['top'] += cb_new_act.height + bmargin + tmargin + cbpad
+            pbcb = pbcb.translated(0, dy)
+        else:
+            dy = bboxparent.y0 - cb_new_act.y1 - offset['bottom'] - cbpad - tmargin
+            offset['bottom'] += cb_new_act.height + bmargin + tmargin + cbpad
+            pbcb = pbcb.translated(0, dy)
+    else:
+        if location == 'right':
+            lmargin = cbpos.x0 - cbbbox.x0
+            dx = bboxparent.x1 - pbcb.x0 + offset['right'] + cbpad + lmargin
+            offset['right'] += cbbbox.width + cbpad
+            pbcb = pbcb.translated(dx, 0)
+        elif location == 'left':
+            lmargin = cbpos.x0 - cbbbox.x0
+            dx = (bboxparent.x0 - pbcb.x0 - cbbbox.width - cbpad
+                  + lmargin - offset['left'])
+            offset['left'] += cbbbox.width + cbpad
+            pbcb = pbcb.translated(dx, 0)
+        elif location == 'top':
             bmargin = cbpos.y0 - cbbbox.y0
-            dy = bboxparent.y1 - pbcb.y0 + offset['top']
-            dy += cbpad + bmargin
+            dy = bboxparent.y1 - pbcb.y0 + offset['top'] + cbpad + bmargin
             offset['top'] += cbbbox.height + cbpad
             pbcb = pbcb.translated(0, dy)
         else:
             bmargin = cbpos.y0 - cbbbox.y0
-            dy = bboxparent.y0 - pbcb.y0
-            dy += -cbbbox.height - cbpad + bmargin - offset['bottom']
+            dy = (bboxparent.y0 - pbcb.y0 - cbbbox.height - cbpad
+                  + bmargin - offset['bottom'])
             offset['bottom'] += cbbbox.height + cbpad
             pbcb = pbcb.translated(0, dy)
 
