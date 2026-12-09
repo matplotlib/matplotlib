@@ -43,9 +43,31 @@ def test_clip_path_cache_keeps_transform_alive():
     assert transform_refs[0]() is not None
 
     second_clip = renderer._get_clip_cmd(gc)
+    third_clip = renderer._get_clip_cmd(gc)
 
-    assert first_clip != second_clip
-    assert renderer._pswriter.getvalue().count("clip\nnewpath") == 2
+    assert len({first_clip, second_clip, third_clip}) == 3
+    assert all(transform_ref() is not None for transform_ref in transform_refs)
+    assert renderer._pswriter.getvalue().count("clip\nnewpath") == 3
+
+
+def test_clip_path_cache_reuses_transform():
+    renderer = RendererPS(1, 1, io.StringIO())
+    clip_path = path.Path.unit_rectangle()
+    transform = Affine2D()
+
+    class GC:
+        def get_clip_rectangle(self):
+            return None
+
+        def get_clip_path(self):
+            return clip_path, transform
+
+    gc = GC()
+    first_clip = renderer._get_clip_cmd(gc)
+    second_clip = renderer._get_clip_cmd(gc)
+
+    assert first_clip == second_clip
+    assert renderer._pswriter.getvalue().count("clip\nnewpath") == 1
 
 
 # This tests tends to hit a TeX cache lock on Windows CI.

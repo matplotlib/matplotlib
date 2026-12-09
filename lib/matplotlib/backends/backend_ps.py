@@ -565,10 +565,14 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
             clip.append(f"{_nums_to_str(*rect.p0, *rect.size)} rectclip\n")
         path, trf = gc.get_clip_path()
         if path is not None:
-            key = (path, id(trf))
-            cached = self._clip_paths.get(key)
-            if cached is None:
-                custom_clip_cmd = "c%d" % len(self._clip_paths)
+            # Transforms can be unhashable (e.g., Affine2D), so compare them
+            # by identity in a list associated with each path.
+            cached_paths = self._clip_paths.setdefault(path, [])
+            custom_clip_cmd = next(
+                (cmd for cached_trf, cmd in cached_paths if cached_trf is trf),
+                None)
+            if custom_clip_cmd is None:
+                custom_clip_cmd = "c%d" % sum(map(len, self._clip_paths.values()))
                 self._pswriter.write(f"""\
 /{custom_clip_cmd} {{
 {self._convert_path(path, trf, simplify=False)}
@@ -576,11 +580,7 @@ clip
 newpath
 }} bind def
 """)
-                # Keep *trf* alive because the cache key only stores its id.
-                # Otherwise Python may reuse that id for another transform.
-                self._clip_paths[key] = (trf, custom_clip_cmd)
-            else:
-                custom_clip_cmd = cached[1]
+                cached_paths.append((trf, custom_clip_cmd))
             clip.append(f"{custom_clip_cmd}\n")
         return "".join(clip)
 
