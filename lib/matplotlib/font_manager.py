@@ -1621,7 +1621,8 @@ class FontManager:
                     weight_score = 0.0
                 else:
                     nearest_weight = w_min if req_weight < w_min else w_max
-                    weight_score = 0.95 * (abs(req_weight - nearest_weight) / 1000) + 0.05
+                    weight_score = (
+                        0.95 * (abs(req_weight - nearest_weight) / 1000) + 0.05)
             else:
                 weight_score = self.score_weight(prop.get_weight(), font.weight)
             # Matching family should have top priority, so multiply it by 10.
