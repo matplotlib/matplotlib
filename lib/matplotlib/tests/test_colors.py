@@ -2284,9 +2284,6 @@ def test_get_set_clim_raises():
 
 
 def test_scalarmappable_get_clim():
-    # get_clim read the public `colorizer` property, which only
-    # ColorizingArtist defines, so it raised AttributeError on a plain
-    # ScalarMappable even though set_clim on the same object worked.
     sm = cm.ScalarMappable(norm=mcolors.Normalize(0, 20), cmap="viridis")
     assert sm.get_clim() == (0.0, 20.0)
 
