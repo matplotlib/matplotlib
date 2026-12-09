@@ -19,9 +19,9 @@ import matplotlib.pyplot as plt
 
 from matplotlib.patches import Rectangle
 
-fig, axs = plt.subplots(2, 5, layout='constrained', figsize=(6.4, 3.2))
+fig, axs = plt.subplots(2, 6, layout='constrained', figsize=(7.7, 3.2))
 
-hatches = ['/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*']
+hatches = ['/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*', '_']
 
 
 def hatches_plot(ax, h):
@@ -32,6 +32,7 @@ def hatches_plot(ax, h):
 
 for ax, h in zip(axs.flat, hatches):
     hatches_plot(ax, h)
+axs[-1, -1].axis('off')  # 11 hatches in 12 slots
 
 # %%
 # Hatching patterns can be repeated to increase the density.
@@ -42,19 +43,21 @@ for ax, h in zip(axs.flat, hatches):
 #    Forgetting this silently halves the density — ``'\\\\\\'`` is only a
 #    triple hatch and thus sparser than ``'//////'``.
 
-fig, axs = plt.subplots(2, 5, layout='constrained', figsize=(6.4, 3.2))
+fig, axs = plt.subplots(2, 6, layout='constrained', figsize=(7.7, 3.2))
 
-hatches = ['//', r'\\', '||', '--', '++', 'xx', 'oo', 'OO', '..', '**']
+hatches = ['//', r'\\', '||', '--', '++', 'xx', 'oo', 'OO', '..', '**', '__']
 
 for ax, h in zip(axs.flat, hatches):
     hatches_plot(ax, h)
+axs[-1, -1].axis('off')  # 11 hatches in 12 slots
 
 # %%
 # Hatching patterns can be combined to create additional patterns.
 
-fig, axs = plt.subplots(2, 5, layout='constrained', figsize=(6.4, 3.2))
+fig, axs = plt.subplots(2, 6, layout='constrained', figsize=(7.7, 3.2))
 
-hatches = ['/o', r'\|', '|*', r'\-', '+o', 'x*', 'o-', 'O|', 'O.', '*-']
+hatches = ['/o', r'\|', '|*', r'\-', '+o', 'x*', 'o-', 'O|', 'O.', '*-',
+           '_|', '_o']
 
 for ax, h in zip(axs.flat, hatches):
     hatches_plot(ax, h)
