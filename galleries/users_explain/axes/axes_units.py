@@ -113,6 +113,11 @@ axs[1].set_xlim(3683, 3683+60)
 
 # %%
 #
+# .. _date-resolution:
+#
+# Date resolution
+# ---------------
+#
 # Matplotlib dates are stored as floating point numbers counting days since
 # the epoch (see :ref:`date-format`).  This limits the precision of the dates
 # to approximately a microsecond, so shorter intervals cannot be
@@ -125,8 +130,8 @@ axs[1].set_xlim(3683, 3683+60)
 # relative to a reference time (`numpy.timedelta64` values) instead.
 # Alternatively, the epoch can be set closer to the data with
 # `~.dates.set_epoch` (which must be called before any dates are plotted) to
-# improve the representable precision; see :ref:`date_precision_and_epochs`
-# for a discussion.
+# improve the representable precision; see
+# :doc:`/gallery/ticks/date_precision_and_epochs` for a discussion.
 
 # %%
 #
