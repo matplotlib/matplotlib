@@ -137,8 +137,8 @@ def do_constrained_layout(fig, h_pad, w_pad,
                 layoutgrids[fig].update_variables()
                 if check_no_collapsed_axes(layoutgrids, fig):
                     reposition_axes(layoutgrids, fig, renderer, h_pad=h_pad,
-                                    w_pad=w_pad, hspace=hspace, wspace=wspace,
-                                    compress=True)
+                                    w_pad=w_pad, hspace=hspace, wspace=wspace)
+                    compress_colorbars(layoutgrids, fig, renderer)
                 else:
                     _api.warn_external(warn_collapsed)
 
@@ -643,7 +643,7 @@ def get_pos_and_bbox(ax, renderer):
 
 
 def reposition_axes(layoutgrids, fig, renderer, *,
-                    w_pad=0, h_pad=0, hspace=0, wspace=0, compress=False):
+                    w_pad=0, h_pad=0, hspace=0, wspace=0):
     """
     Reposition all the Axes based on the new inner bounding box.
     """
@@ -654,7 +654,7 @@ def reposition_axes(layoutgrids, fig, renderer, *,
             bbox=bbox.transformed(trans_fig_to_subfig))
         reposition_axes(layoutgrids, sfig, renderer,
                         w_pad=w_pad, h_pad=h_pad,
-                        wspace=wspace, hspace=hspace, compress=compress)
+                        wspace=wspace, hspace=hspace)
 
     for ax in fig._localaxes:
         if ax.get_subplotspec() is None or not ax.get_in_layout():
@@ -681,10 +681,20 @@ def reposition_axes(layoutgrids, fig, renderer, *,
         for nn, cbax in enumerate(ax._colorbars[::-1]):
             if ax == cbax._colorbar_info['parents'][0]:
                 reposition_colorbar(layoutgrids, cbax, renderer,
-                                    offset=offset, compress=compress)
+                                    offset=offset)
 
 
-def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None, compress=False):
+def _finalize_colorbar_position(cbax, fig, pbcb, location, anchor, aspect):
+    """Apply container position, anchor, and aspect ratio to a colorbar Axes."""
+    trans_fig_to_subfig = fig.transFigure - fig.transSubfigure
+    cbax.set_transform(fig.transSubfigure)
+    cbax._set_position(trans_fig_to_subfig.transform_bbox(pbcb))
+    cbax.set_anchor(anchor)
+    cbax.set_box_aspect(1 / aspect if location in ('bottom', 'top') else aspect)
+    cbax.set_aspect('auto')
+
+
+def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None):
     """
     Place the colorbar in its new place.
 
@@ -698,14 +708,11 @@ def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None, compress=Fa
     offset : array-like
         Offset the colorbar needs to be pushed to in order to
         account for multiple colorbars.
-    compress : bool
-        Whether we're in compressed layout mode.
     """
 
     parents = cbax._colorbar_info['parents']
     gs = parents[0].get_gridspec()
     fig = cbax.get_figure(root=False)
-    trans_fig_to_subfig = fig.transFigure - fig.transSubfigure
 
     cb_rspans, cb_cspans = get_cb_parent_spans(cbax)
     bboxparent = layoutgrids[gs].get_bbox_for_cb(rows=cb_rspans,
@@ -717,31 +724,6 @@ def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None, compress=Fa
     fraction = cbax._colorbar_info['fraction']
     aspect = cbax._colorbar_info['aspect']
     shrink = cbax._colorbar_info['shrink']
-
-    # For colorbars with a single parent in compressed layout,
-    # use the actual visual size of the parent axis after apply_aspect()
-    # has been called. This ensures colorbars align with their parent axes.
-    # This fix is specific to single-parent colorbars where alignment is critical.
-    if compress and len(parents) == 1:
-        from matplotlib.transforms import Bbox
-        # Get the actual parent position after apply_aspect()
-        parent_ax = parents[0]
-        actual_pos = parent_ax.get_position(original=False)
-        # Transform to figure coordinates
-        actual_pos_fig = actual_pos.transformed(fig.transSubfigure - fig.transFigure)
-
-        if location in ('left', 'right'):
-            # For vertical colorbars, use the actual parent bbox height
-            # for colorbar sizing
-            # Keep the pb x-coordinates but use actual y-coordinates
-            pb = Bbox.from_extents(pb.x0, actual_pos_fig.y0,
-                                   pb.x1, actual_pos_fig.y1)
-        elif location in ('top', 'bottom'):
-            # For horizontal colorbars, use the actual parent bbox width
-            # for colorbar sizing
-            # Keep the pb y-coordinates but use actual x-coordinates
-            pb = Bbox.from_extents(actual_pos_fig.x0, pb.y0,
-                                   actual_pos_fig.x1, pb.y1)
 
     cbpos, cbbbox = get_pos_and_bbox(cbax, renderer)
 
@@ -755,77 +737,121 @@ def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None, compress=Fa
     else:  # horizontal axes:
         pbcb = pb.shrunk(shrink, fraction).anchored(anchor, pb)
 
-    if compress:
-        # In compressed layout, pb (and thus pbcb) shrinks sharply between the
-        # uncompressed pass and the compressed pass.  Apply the new container
-        # geometry and box aspect first so placement accounts for the actual
-        # aspect-adjusted colorbar box rather than the previous container size.
-        cb_old_act = cbax.get_position(original=False).transformed(
-            fig.transSubfigure - fig.transFigure)
-        lmargin = cb_old_act.x0 - cbbbox.x0
-        rmargin = cbbbox.x1 - cb_old_act.x1
-        bmargin = cb_old_act.y0 - cbbbox.y0
-        tmargin = cbbbox.y1 - cb_old_act.y1
-
-        cb_aspect = 1 / aspect if location in ('bottom', 'top') else aspect
-        cbax.set_transform(fig.transSubfigure)
-        cbax._set_position(trans_fig_to_subfig.transform_bbox(pbcb))
-        cbax.set_anchor(anchor)
-        cbax.set_box_aspect(cb_aspect)
-        cbax.set_aspect('auto')
-        cbax.apply_aspect()
-        cb_new_act = cbax.get_position(original=False).transformed(
-            fig.transSubfigure - fig.transFigure)
-
-        if location == 'right':
-            dx = bboxparent.x1 - cb_new_act.x0 + offset['right'] + cbpad + lmargin
-            offset['right'] += cb_new_act.width + lmargin + rmargin + cbpad
-            pbcb = pbcb.translated(dx, 0)
-        elif location == 'left':
-            dx = bboxparent.x0 - cb_new_act.x1 - offset['left'] - cbpad - rmargin
-            offset['left'] += cb_new_act.width + lmargin + rmargin + cbpad
-            pbcb = pbcb.translated(dx, 0)
-        elif location == 'top':
-            dy = bboxparent.y1 - cb_new_act.y0 + offset['top'] + cbpad + bmargin
-            offset['top'] += cb_new_act.height + bmargin + tmargin + cbpad
-            pbcb = pbcb.translated(0, dy)
-        else:
-            dy = bboxparent.y0 - cb_new_act.y1 - offset['bottom'] - cbpad - tmargin
-            offset['bottom'] += cb_new_act.height + bmargin + tmargin + cbpad
-            pbcb = pbcb.translated(0, dy)
+    if location == 'right':
+        lmargin = cbpos.x0 - cbbbox.x0
+        dx = bboxparent.x1 - pbcb.x0 + offset['right'] + cbpad + lmargin
+        offset['right'] += cbbbox.width + cbpad
+        pbcb = pbcb.translated(dx, 0)
+    elif location == 'left':
+        lmargin = cbpos.x0 - cbbbox.x0
+        dx = (bboxparent.x0 - pbcb.x0 - cbbbox.width - cbpad
+              + lmargin - offset['left'])
+        offset['left'] += cbbbox.width + cbpad
+        pbcb = pbcb.translated(dx, 0)
+    elif location == 'top':
+        bmargin = cbpos.y0 - cbbbox.y0
+        dy = bboxparent.y1 - pbcb.y0 + offset['top'] + cbpad + bmargin
+        offset['top'] += cbbbox.height + cbpad
+        pbcb = pbcb.translated(0, dy)
     else:
-        if location == 'right':
-            lmargin = cbpos.x0 - cbbbox.x0
-            dx = bboxparent.x1 - pbcb.x0 + offset['right'] + cbpad + lmargin
-            offset['right'] += cbbbox.width + cbpad
-            pbcb = pbcb.translated(dx, 0)
-        elif location == 'left':
-            lmargin = cbpos.x0 - cbbbox.x0
-            dx = (bboxparent.x0 - pbcb.x0 - cbbbox.width - cbpad
-                  + lmargin - offset['left'])
-            offset['left'] += cbbbox.width + cbpad
-            pbcb = pbcb.translated(dx, 0)
-        elif location == 'top':
-            bmargin = cbpos.y0 - cbbbox.y0
-            dy = bboxparent.y1 - pbcb.y0 + offset['top'] + cbpad + bmargin
-            offset['top'] += cbbbox.height + cbpad
-            pbcb = pbcb.translated(0, dy)
-        else:
-            bmargin = cbpos.y0 - cbbbox.y0
-            dy = (bboxparent.y0 - pbcb.y0 - cbbbox.height - cbpad
-                  + bmargin - offset['bottom'])
-            offset['bottom'] += cbbbox.height + cbpad
-            pbcb = pbcb.translated(0, dy)
+        bmargin = cbpos.y0 - cbbbox.y0
+        dy = (bboxparent.y0 - pbcb.y0 - cbbbox.height - cbpad
+              + bmargin - offset['bottom'])
+        offset['bottom'] += cbbbox.height + cbpad
+        pbcb = pbcb.translated(0, dy)
 
-    pbcb = trans_fig_to_subfig.transform_bbox(pbcb)
-    cbax.set_transform(fig.transSubfigure)
-    cbax._set_position(pbcb)
-    cbax.set_anchor(anchor)
-    if location in ['bottom', 'top']:
-        aspect = 1 / aspect
-    cbax.set_box_aspect(aspect)
-    cbax.set_aspect('auto')
+    _finalize_colorbar_position(cbax, fig, pbcb, location, anchor, aspect)
     return offset
+
+
+def compress_colorbars(layoutgrids, fig, renderer):
+    """
+    Re-fit and align colorbars after compressed-layout aspect adjustment.
+
+    Runs after constrained layout placement so ``reposition_colorbar`` stays
+    independent of ``compressed`` layout: single-parent colorbars match their
+    parent's compressed extent, and offsets account for the colorbar's actual
+    aspect-adjusted bounding box.
+    """
+    for sfig in fig.subfigs:
+        compress_colorbars(layoutgrids, sfig, renderer)
+
+    for ax in fig._localaxes:
+        if ax.get_subplotspec() is None or not ax.get_in_layout():
+            continue
+        gs = ax.get_subplotspec().get_gridspec()
+        if gs not in layoutgrids:
+            return
+        offset = {'left': 0, 'right': 0, 'bottom': 0, 'top': 0}
+        for cbax in ax._colorbars[::-1]:
+            if ax == cbax._colorbar_info['parents'][0]:
+                _compress_colorbar(layoutgrids, cbax, renderer, offset)
+
+
+def _compress_colorbar(layoutgrids, cbax, renderer, offset):
+    from matplotlib.transforms import Bbox
+
+    parents = cbax._colorbar_info['parents']
+    gs = parents[0].get_gridspec()
+    fig = cbax.get_figure(root=False)
+    trans_subfig_to_fig = fig.transSubfigure - fig.transFigure
+
+    cb_rspans, cb_cspans = get_cb_parent_spans(cbax)
+    bboxparent = layoutgrids[gs].get_bbox_for_cb(rows=cb_rspans,
+                                                 cols=cb_cspans)
+    pb = layoutgrids[gs].get_inner_bbox(rows=cb_rspans, cols=cb_cspans)
+
+    location = cbax._colorbar_info['location']
+    anchor = cbax._colorbar_info['anchor']
+    fraction = cbax._colorbar_info['fraction']
+    aspect = cbax._colorbar_info['aspect']
+    shrink = cbax._colorbar_info['shrink']
+
+    if len(parents) == 1:
+        actual_pos_fig = parents[0].get_position(original=False).transformed(
+            trans_subfig_to_fig)
+        if location in ('left', 'right'):
+            pb = Bbox.from_extents(pb.x0, actual_pos_fig.y0,
+                                   pb.x1, actual_pos_fig.y1)
+        elif location in ('top', 'bottom'):
+            pb = Bbox.from_extents(actual_pos_fig.x0, pb.y0,
+                                   actual_pos_fig.x1, pb.y1)
+
+    _, cbbbox = get_pos_and_bbox(cbax, renderer)
+    cb_old_act = cbax.get_position(original=False).transformed(trans_subfig_to_fig)
+    lmargin = cb_old_act.x0 - cbbbox.x0
+    rmargin = cbbbox.x1 - cb_old_act.x1
+    bmargin = cb_old_act.y0 - cbbbox.y0
+    tmargin = cbbbox.y1 - cb_old_act.y1
+
+    cbpad = colorbar_get_pad(layoutgrids, cbax)
+    if location in ('left', 'right'):
+        pbcb = pb.shrunk(fraction, shrink).anchored(anchor, pb)
+    else:
+        pbcb = pb.shrunk(shrink, fraction).anchored(anchor, pb)
+
+    _finalize_colorbar_position(cbax, fig, pbcb, location, anchor, aspect)
+    cbax.apply_aspect()
+    cb_new_act = cbax.get_position(original=False).transformed(trans_subfig_to_fig)
+
+    if location == 'right':
+        dx = bboxparent.x1 - cb_new_act.x0 + offset['right'] + cbpad + lmargin
+        offset['right'] += cb_new_act.width + lmargin + rmargin + cbpad
+        pbcb = pbcb.translated(dx, 0)
+    elif location == 'left':
+        dx = bboxparent.x0 - cb_new_act.x1 - offset['left'] - cbpad - rmargin
+        offset['left'] += cb_new_act.width + lmargin + rmargin + cbpad
+        pbcb = pbcb.translated(dx, 0)
+    elif location == 'top':
+        dy = bboxparent.y1 - cb_new_act.y0 + offset['top'] + cbpad + bmargin
+        offset['top'] += cb_new_act.height + bmargin + tmargin + cbpad
+        pbcb = pbcb.translated(0, dy)
+    else:
+        dy = bboxparent.y0 - cb_new_act.y1 - offset['bottom'] - cbpad - tmargin
+        offset['bottom'] += cb_new_act.height + bmargin + tmargin + cbpad
+        pbcb = pbcb.translated(0, dy)
+
+    _finalize_colorbar_position(cbax, fig, pbcb, location, anchor, aspect)
 
 
 def reset_margins(layoutgrids, fig):
