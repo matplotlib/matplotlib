@@ -194,7 +194,7 @@ fig.text(.1, .1, r'even: $ \delta $ = $ \$4 $')
 #
 #     s(t) = \mathcal{A}\sin(2 \omega t)
 #
-# Here "s" and "t" are variables in italics (the default), "sin" is in Roman
+# Here "s" and "t" are variables in italic font (the default), "sin" is in Roman
 # font, and the amplitude "A" is in calligraphic font.  Note in the example above
 # the calligraphy ``A`` is squished into the ``sin``.  You can use a spacing
 # command to add a little whitespace between them::

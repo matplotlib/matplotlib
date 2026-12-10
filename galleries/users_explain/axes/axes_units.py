@@ -7,7 +7,7 @@ Plotting dates and strings
 
 The most basic way to use Matplotlib's plotting methods is to pass coordinates in
 as NumPy arrays containing numerical values.  For example, ``plot(x, y)`` will work
- if ``x`` and ``y`` are numpy arrays of floats (or integers).  Plotting methods will
+if ``x`` and ``y`` are numpy arrays of floats (or integers).  Plotting methods will
 also work if `numpy.asarray` will convert ``x`` and ``y`` to an array of floating
 point numbers; e.g. ``x`` could be a Python list.
 

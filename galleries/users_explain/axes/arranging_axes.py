@@ -8,8 +8,8 @@
 Arranging multiple Axes in a Figure
 ===================================
 
-A figure often contains more than one Axes, usually
-arranged into a regular grid.  Matplotlib has a variety of tools for
+Often more than one Axes is wanted on a figure at a time, usually
+organized into a regular grid.  Matplotlib has a variety of tools for
 working with grids of Axes that have evolved over the history of the library.
 Here we will discuss the tools we think users should use most often, the tools
 that underpin how Axes are organized, and mention some of the older tools.

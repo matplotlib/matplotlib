@@ -145,9 +145,9 @@ The :meth:`~matplotlib.pyplot.savefig` command has a keyword argument
 backgrounds transparent when saving, but will not affect the displayed
 image on the screen.
 
-If you need finer grained control, for example if you do not want full
-transparency or want to affect the version displayed on the screen as well,
-you can set the alpha properties directly.  The figure has a
+If you need finer grained control, e.g., you do not want full transparency
+or you want to affect the screen displayed version as well, you can set
+the alpha properties directly.  The figure has a
 :class:`~matplotlib.patches.Rectangle` instance called *patch*
 and the axes has a Rectangle instance called *patch*.  You can set
 any property on them directly (*facecolor*, *edgecolor*, *linewidth*,
@@ -398,8 +398,8 @@ provide:
 Including this information in your first e-mail to the mailing list
 will save a lot of time.
 
-You will likely get a faster response by writing to the mailing list
-than filing a bug in the bug tracker.  Most developers check the bug
+You will likely get a faster response writing to the mailing list than
+filing a bug in the bug tracker.  Most developers check the bug
 tracker only periodically.  If your problem has been determined to be
 a bug and cannot be quickly solved, you may be asked to file a bug in
 the tracker so the issue doesn't get lost.

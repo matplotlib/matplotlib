@@ -63,7 +63,7 @@ Font subsetting
 ^^^^^^^^^^^^^^^
 
 The PDF and PostScript formats support embedding fonts in files, allowing the
-display program to correctly render the text, regardless of which fonts are
+display program to correctly render the text, independent of what fonts are
 installed on the viewer's computer and without the need to pre-rasterize the text.
 This ensures that if the output is zoomed or resized the text does not become
 pixelated.  However, embedding full fonts in the file can lead to large output
@@ -112,7 +112,7 @@ Text can output to SVG in two ways controlled by :rc:`svg.fonttype`:
 
 When saving via ``'path'`` Matplotlib will compute the path of the glyphs used
 as vector paths and write those to the output.  The advantage of doing so is
-that the SVG will look the same on all computers regardless of which fonts are
+that the SVG will look the same on all computers independent of what fonts are
 installed.  However the text will not be editable after the fact.
 In contrast, saving with ``'none'`` will result in smaller files and the
 text will appear directly in the markup.  However, the appearance may vary
