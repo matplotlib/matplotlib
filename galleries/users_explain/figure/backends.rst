@@ -25,10 +25,10 @@ others run web application servers to dynamically serve up graphs.
 
 To support all of these use cases, Matplotlib can target different
 outputs, and each of these capabilities is called a backend; the
-"frontend" is the user facing code, i.e., the plotting code, whereas the
-"backend" does all the hard work behind-the-scenes to make the figure.
+"frontend" is the user-facing code, i.e., the plotting code, whereas the
+"backend" does all the hard work behind the scenes to make the figure.
 There are two types of backends: user interface backends (for use in
-PyQt/PySide, PyGObject, Tkinter, wxPython, or macOS/Cocoa); also referred to
+PyQt/PySide, PyGObject, Tkinter, wxPython, or macOS/Cocoa; also referred to
 as "interactive backends") and hardcopy backends to make image files
 (PNG, SVG, PDF, PS; also referred to as "non-interactive backends").
 
@@ -101,8 +101,8 @@ Here is a detailed description of the configuration methods:
 
 .. _the-builtin-backends:
 
-The builtin backends
---------------------
+The built-in backends
+---------------------
 
 By default, Matplotlib should automatically select a default backend which
 allows both interactive work and plotting from scripts, with output to the
@@ -115,8 +115,8 @@ Linux package named ``python-tk`` (or similar).
 If, however, you want to write graphical user interfaces, or a web
 application server
 (:doc:`/gallery/user_interfaces/web_application_server_sgskip`), or need a
-better understanding of what is going on, read on. To make things easily
-more customizable for graphical user interfaces, Matplotlib separates
+better understanding of what is going on, read on. To make graphical
+user interfaces more customizable, Matplotlib separates
 the concept of the renderer (the thing that actually does the drawing)
 from the canvas (the place where the drawing goes).  The canonical
 renderer for user interfaces is ``Agg`` which uses the `Anti-Grain
@@ -202,7 +202,7 @@ wxAgg     Agg rendering to a wxWidgets_ canvas (requires wxPython_ 4).
 ========= ================================================================
 
 .. note::
-   The names of builtin backends are case-insensitive; e.g., 'QtAgg' and
+   The names of built-in backends are case-insensitive; e.g., 'QtAgg' and
    'qtagg' are equivalent.
 
 .. _`Anti-Grain Geometry`: http://agg.sourceforge.net/antigrain.com/

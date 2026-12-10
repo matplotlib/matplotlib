@@ -962,7 +962,7 @@ class Animation:
         writer : `AbstractMovieWriter` subclass or str, default: :rc:`animation.writer`
             The writer used to grab the frames and create the movie file.
             This can be an instance of an `AbstractMovieWriter` subclass or a
-            string. The builtin writers are
+            string. The built-in writers are
 
             ==================  ==============================
             str                 class

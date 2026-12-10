@@ -8,7 +8,7 @@ The axisartist toolkit
 
 .. warning::
    *axisartist* uses a custom Axes class
-   (derived from the Matplotlib's original Axes class).
+   (derived from Matplotlib's original Axes class).
    As a side effect, some commands (mostly tick-related) do not work.
 
 The *axisartist* contains a custom Axes class that is meant to support
@@ -31,7 +31,7 @@ axisartist
 ==========
 
 The *axisartist* module provides a custom (and very experimental) Axes
-class, where each axis (left, right, top, and bottom) have a separate
+class, where each axis (left, right, top, and bottom) has a separate
 associated artist which is responsible for drawing the axis-line, ticks,
 ticklabels, and labels.  You can also create your own axis, which can pass
 through a fixed position in the axes coordinate, or a fixed position
@@ -249,13 +249,13 @@ example, to turn ticklabels of "top" and "right" axis on, ::
       ax.axis["top", "right"].toggle(ticklabels=True)
 
 Note that ``ax.axis["top", "right"]`` returns a simple proxy object that
-translate above code to something like below. ::
+translates the above code into something like the following. ::
 
       for n in ["top", "right"]:
           ax.axis[n].toggle(ticklabels=True)
 
 So, any return values in the for loop are ignored. And you should not
-use it anything more than a simple method.
+use it for anything more than a simple method.
 
 Like the list indexing ":" means all items, i.e., ::
 
@@ -441,7 +441,7 @@ So, in summary,
 Adjusting ticklabels alignment
 ------------------------------
 
-Alignment of TickLabels are treated specially. See below
+The alignment of TickLabels is handled specially. See below
 
 .. figure:: /gallery/axisartist/images/sphx_glr_demo_ticklabel_alignment_001.png
    :target: /gallery/axisartist/demo_ticklabel_alignment.html

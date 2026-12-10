@@ -173,7 +173,7 @@ Matplotlib compiled fine, but nothing shows up when I use it
 The first thing to try is a :ref:`clean install <clean-install>` and see if
 that helps.  If not, the best way to test your install is by running a script,
 rather than working interactively from a python shell or an integrated
-development environment such as :program:`IDLE` which add additional
+development environment such as :program:`IDLE` which adds additional
 complexities. Open up a UNIX shell or a DOS command prompt and run, for
 example::
 

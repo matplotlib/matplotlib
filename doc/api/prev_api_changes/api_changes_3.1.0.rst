@@ -33,10 +33,10 @@ with nonfinite values are plotted using the bad color of the
 `.collections.PathCollection`\ 's colormap (as set by
 :meth:`.colors.Colormap.set_bad`).
 
-Alpha blending in imshow of RBGA input
+Alpha blending in imshow of RGBA input
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The alpha-channel of RBGA images is now re-sampled independently of
+The alpha-channel of RGBA images is now re-sampled independently of
 RGB channels.  While this is a bug fix, it does change the output and
 may result in some down-stream image comparison tests to fail.
 

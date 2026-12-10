@@ -9,7 +9,7 @@ of ``ScalarFormatter.fix_minus`` (`.ScalarFormatter` now just inherits that
 implementation).
 
 This replacement is now used by the ``format_data_short`` method of the various
-builtin formatter classes, which affects the cursor value in the GUI toolbars.
+built-in formatter classes, which affects the cursor value in the GUI toolbars.
 
 ``FigureCanvasBase`` now always has a ``manager`` attribute, which may be None
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

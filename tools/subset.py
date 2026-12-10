@@ -242,7 +242,7 @@ def getsubset(subset, font_in):
         ]
     if 'vietnamese' in subsets:
         # 2011-07-16 DC: Charset from
-        # http://vietunicode.sourceforge.net/charset/ + U+1ef9 from Fontaine
+        # https://vietunicode.sourceforge.net/charset/ + U+1ef9 from Fontaine
         result += [0x00c0, 0x00c1, 0x00c2, 0x00c3, 0x00C8, 0x00C9,
                    0x00CA, 0x00CC, 0x00CD, 0x00D2, 0x00D3, 0x00D4,
                    0x00D5, 0x00D9, 0x00DA, 0x00DD, 0x00E0, 0x00E1,

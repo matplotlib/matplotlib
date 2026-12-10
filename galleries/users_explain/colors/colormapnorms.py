@@ -284,8 +284,8 @@ cb.set_ticks([-500, 0, 1000, 2000, 3000, 4000])
 plt.show()
 
 # %%
-# Using a linear scale on the colormap
-# ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+# Using a linear scale for the colormap
+# ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 #
 # By default, colorbars adopt the same axis scaling as their associated norm.
 # For example, for a `.TwoSlopeNorm`, colormap segments are distributed

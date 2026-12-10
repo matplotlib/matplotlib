@@ -7,8 +7,8 @@
 Placing colorbars
 =================
 
-Colorbars indicate the quantitative extent of image data.  Placing in
-a figure is non-trivial because room needs to be made for them.
+Colorbars indicate the quantitative extent of image data.  Placing colorbars
+in a figure is non-trivial because space needs to be made for them.
 
 Automatic placement of colorbars
 ================================

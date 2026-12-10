@@ -60,7 +60,7 @@ level that is not obvious qualitatively.
 
 Prior to Matplotlib 3.10.1, when passing an array to ``imshow(..., alpha=...)``, the
 parameter was silently ignored if the image data was an RGB or RGBA image or if
-:rc:`image.interpolation_stage` resolved to "rbga".
+:rc:`image.interpolation_stage` resolved to "rgba".
 
 Matplotlib 3.10.1 changed this to apply the alpha array as the alpha channel,
 overwriting any existing transparency information in the image data. Matplotlib 3.11.0

@@ -224,7 +224,7 @@ Troubleshooting
   if necessary to avoid unintended escape sequences.
 
 * :rc:`pgf.preamble` provides lots of flexibility, and lots of
-  ways to cause problems. When experiencing problems, try to minimalize or
+  ways to cause problems. When experiencing problems, try to minimize or
   disable the custom preamble.
 
 * Configuring an ``unicode-math`` environment can be a bit tricky. The
@@ -238,7 +238,7 @@ Troubleshooting
   __ https://tex.stackexchange.com/q/43642/
 
 * If the font configuration used by Matplotlib differs from the font setting
-  in yout LaTeX document, the alignment of text elements in imported figures
+  in your LaTeX document, the alignment of text elements in imported figures
   may be off. Check the header of your ``.pgf`` file if you are unsure about
   the fonts Matplotlib used for the layout.
 

@@ -172,7 +172,7 @@ Save multiple plots to one pdf file
 
 Many image file formats can only have one image per file, but some formats
 support multi-page files.  Currently, Matplotlib only provides multi-page
-output to pdf files, using either the pdf or pgf backends, via the
+output to PDF files, using either the pdf or pgf backends, via the
 `.backend_pdf.PdfPages` and `.backend_pgf.PdfPages` classes.
 
 .. _howto-auto-adjust:
@@ -335,7 +335,7 @@ There is a good chance your question has already been asked:
 
 - `GitHub issues <https://github.com/matplotlib/matplotlib/issues>`_.
 
-- Stackoverflow questions tagged `matplotlib
+- Stack Overflow questions tagged `matplotlib
   <https://stackoverflow.com/questions/tagged/matplotlib>`_.
 
 If you are unable to find an answer to your question through search, please
