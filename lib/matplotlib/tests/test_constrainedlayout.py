@@ -863,7 +863,7 @@ def test_submerged_with_colorbar():
     ('right', (10, 1.5), (1, 2)),
 ])
 def test_compressed_colorbar_no_overlap(location, figsize, shape):
-    """Test compressed layout colorbars don't overlap axes on thin figures."""
+    """Test compressed layout colorbar placement on thin figures."""
     nrows, ncols = shape
     fig, ax_arr = plt.subplots(nrows=nrows, ncols=ncols,
                                layout='compressed', figsize=figsize)
@@ -871,28 +871,54 @@ def test_compressed_colorbar_no_overlap(location, figsize, shape):
            for ax in ax_arr]
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
+    inv_fig = fig.transFigure.inverted()
 
     ax0, ax1 = ax_arr
     cb0, cb1 = cbs
-    ax0_tb = ax0.get_tightbbox(renderer)
-    ax1_tb = ax1.get_tightbbox(renderer)
-    cb0_tb = cb0.ax.get_tightbbox(renderer)
-    cb1_tb = cb1.ax.get_tightbbox(renderer)
+    ax0_p, ax1_p = ax0.get_position(), ax1.get_position()
+    cb0_p, cb1_p = cb0.ax.get_position(), cb1.ax.get_position()
+    ax0_tb = ax0.get_tightbbox(renderer).transformed(inv_fig)
+    ax1_tb = ax1.get_tightbbox(renderer).transformed(inv_fig)
+    cb0_tb = cb0.ax.get_tightbbox(renderer).transformed(inv_fig)
+    cb1_tb = cb1.ax.get_tightbbox(renderer).transformed(inv_fig)
+
+    if location in ('bottom', 'top'):
+        np.testing.assert_allclose(
+            [cb0_p.x0, cb0_p.x1], [ax0_p.x0, ax0_p.x1], atol=1e-3)
+        np.testing.assert_allclose(
+            [cb1_p.x0, cb1_p.x1], [ax1_p.x0, ax1_p.x1], atol=1e-3)
+    else:
+        np.testing.assert_allclose(
+            [cb0_p.y0, cb0_p.y1], [ax0_p.y0, ax0_p.y1], atol=1e-3)
+        np.testing.assert_allclose(
+            [cb1_p.y0, cb1_p.y1], [ax1_p.y0, ax1_p.y1], atol=1e-3)
 
     if location == 'bottom':
-        assert cb0_tb.y1 < ax0_tb.y0
+        gap0 = ax0_tb.y0 - cb0_tb.y1
+        gap1 = ax1_tb.y0 - cb1_tb.y1
         assert cb0_tb.y0 > ax1_tb.y1
-        assert cb1_tb.y1 < ax1_tb.y0
     elif location == 'top':
-        assert cb0_tb.y0 > ax0_tb.y1
-        assert cb1_tb.y0 > ax1_tb.y1
+        gap0 = cb0_tb.y0 - ax0_tb.y1
+        gap1 = cb1_tb.y0 - ax1_tb.y1
         assert cb1_tb.y1 < ax0_tb.y0
     elif location == 'left':
-        assert cb0_tb.x1 < ax0_tb.x0
-        assert cb1_tb.x1 < ax1_tb.x0
+        gap0 = ax0_tb.x0 - cb0_tb.x1
+        gap1 = ax1_tb.x0 - cb1_tb.x1
         assert cb1_tb.x0 > ax0_tb.x1
-    elif location == 'right':
-        assert cb0_tb.x0 > ax0_tb.x1
+    else:
+        gap0 = cb0_tb.x0 - ax0_tb.x1
+        gap1 = cb1_tb.x0 - ax1_tb.x1
         assert cb0_tb.x1 < ax1_tb.x0
-        assert cb1_tb.x0 > ax1_tb.x1
 
+    assert gap0 > 0
+    np.testing.assert_allclose(gap0, gap1, atol=1e-3)
+
+
+@image_comparison(['test_compressed_colorbar_thin.png'], style='mpl20')
+def test_compressed_colorbar_thin():
+    """Test compressed layout bottom colorbars on a narrow tall figure."""
+    arr = np.arange(100).reshape((10, 10))
+    fig, axs = plt.subplots(nrows=2, figsize=(1.5, 10), layout='compressed')
+    for ax in axs:
+        im = ax.imshow(arr)
+        fig.colorbar(im, ax=ax, location='bottom')
