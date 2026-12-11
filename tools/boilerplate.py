@@ -400,20 +400,22 @@ def build_pyplot(pyplot_path):
 
 ### Methods for retrieving signatures from pyi stub files
 
-def get_ast_tree(cls):
-    path = Path(inspect.getfile(cls))
+def get_ast_tree(obj):
+    path = Path(inspect.getfile(obj))
     stubpath = path.with_suffix(".pyi")
     path = stubpath if stubpath.exists() else path
     tree = ast.parse(path.read_text())
-    for item in tree.body:
-        if isinstance(item, ast.ClassDef) and item.name == cls.__name__:
-            return item
-    raise ValueError(f"Cannot find {cls.__name__} in ast")
+    nodes = [item for item in tree.body
+             if isinstance(item, (ast.ClassDef, ast.FunctionDef))
+             and item.name == obj.__name__]
+    if not nodes:
+        raise ValueError(f"Cannot find {obj.__name__} in ast")
+    return nodes
 
 
 @functools.lru_cache
 def get_ast_mro_trees(cls):
-    return [get_ast_tree(c) for c in cls.__mro__ if c.__module__ != "builtins"]
+    return [get_ast_tree(c)[0] for c in cls.__mro__ if c.__module__ != "builtins"]
 
 
 def get_matching_signature(method, trees):
@@ -426,13 +428,10 @@ def get_matching_signature(method, trees):
                 return update_sig_from_node(item, sig), []
     # Methods like stackplot are module-level functions assigned to Axes, so
     # their annotations are in the stub of their own module.
-    func = inspect.unwrap(method)
-    tree = ast.parse(Path(inspect.getfile(func)).with_suffix(".pyi").read_text())
-    nodes = [item for item in tree.body
-             if isinstance(item, ast.FunctionDef) and item.name == func.__name__]
+    nodes = get_ast_tree(inspect.unwrap(method))
     if len(nodes) > 1:
         return sig, nodes
-    return update_sig_from_node(nodes[0], sig, missing_ok=True), []
+    return update_sig_from_node(nodes[0], sig, skip_stub_only=True), []
 
 
 def format_overload(node, name):
@@ -442,7 +441,7 @@ def format_overload(node, name):
     return ast.unparse(node) + "\n"
 
 
-def update_sig_from_node(node, sig, missing_ok=False):
+def update_sig_from_node(node, sig, skip_stub_only=False):
     params = dict(sig.parameters)
     args = node.args
     allargs = (
@@ -457,7 +456,7 @@ def update_sig_from_node(node, sig, missing_ok=False):
             continue
         if param.annotation is None:
             continue
-        if missing_ok and param.arg not in params:  # passed via **kwargs
+        if skip_stub_only and param.arg not in params:  # passed via **kwargs
             continue
         annotation = direct_repr(ast.unparse(param.annotation))
         params[param.arg] = params[param.arg].replace(annotation=annotation)
