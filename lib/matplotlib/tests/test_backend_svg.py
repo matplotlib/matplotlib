@@ -616,6 +616,21 @@ def test_svg_escape():
         assert '&lt;&apos;&quot;&amp;&gt;"' in buf
 
 
+@pytest.mark.parametrize("bad_char", ["\x01", "\x0b", "\ufffe"])
+@pytest.mark.filterwarnings("ignore:Glyph .* missing from font:UserWarning")
+def test_svg_escape_forbidden_chars(bad_char):
+    fig = plt.figure()
+    fig.text(0.5, 0.5, f"a{bad_char}b", gid=f"g{bad_char}")
+    with BytesIO() as fd:
+        fig.savefig(fd, format="svg")
+        buf = fd.getvalue().decode()
+    # The saved SVG must be well-formed XML.
+    xml.etree.ElementTree.fromstring(buf)
+    # Forbidden characters are replaced with U+FFFD.
+    assert bad_char not in buf
+    assert "\ufffd" in buf
+
+
 @pytest.mark.parametrize("font_str", [
     "'DejaVu Sans', 'WenQuanYi Zen Hei', 'Arial', sans-serif",
     "'DejaVu Serif', 'WenQuanYi Zen Hei', 'Times New Roman', serif",
