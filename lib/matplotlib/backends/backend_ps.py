@@ -562,18 +562,18 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
             clip.append(f"{_nums_to_str(*rect.p0, *rect.size)} rectclip\n")
         path, trf = gc.get_clip_path()
         if path is not None:
-            key = (path, id(trf))
-            custom_clip_cmd = self._clip_paths.get(key)
+            path_str = self._convert_path(path, trf, simplify=False)
+            custom_clip_cmd = self._clip_paths.get(path_str)
             if custom_clip_cmd is None:
                 custom_clip_cmd = "c%d" % len(self._clip_paths)
                 self._pswriter.write(f"""\
 /{custom_clip_cmd} {{
-{self._convert_path(path, trf, simplify=False)}
+{path_str}
 clip
 newpath
 }} bind def
 """)
-                self._clip_paths[key] = custom_clip_cmd
+                self._clip_paths[path_str] = custom_clip_cmd
             clip.append(f"{custom_clip_cmd}\n")
         return "".join(clip)
 
