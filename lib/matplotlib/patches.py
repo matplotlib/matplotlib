@@ -738,6 +738,11 @@ class Patch(artist.Artist):
         # docstring inherited
         if not self.get_visible():
             return
+        # Skip below calcs if we aren't drawing on this pass
+        if getattr(renderer, "_drawing_disabled", False):
+            self.stale = False
+            return
+
         path = self.get_path()
         transform = self.get_transform()
         tpath = transform.transform_path_non_affine(path)
@@ -4647,8 +4652,13 @@ default: 'arc3'
         # could be room for improvement.  Maybe _get_path_in_displaycoord could
         # take a renderer argument, but get_path should be adapted too.
         self._dpi_cor = renderer.points_to_pixels(1.)
-        path, fillable = self._get_path_in_displaycoord()
 
+        # Skip below calcs if we aren't drawing on this pass
+        if getattr(renderer, "_drawing_disabled", False):
+            self.stale = False
+            return
+
+        path, fillable = self._get_path_in_displaycoord()
         if not np.iterable(fillable):
             path = [path]
             fillable = [fillable]

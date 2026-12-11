@@ -371,6 +371,12 @@ class Collection(mcolorizer.ColorizingArtist):
 
         self.update_scalarmappable()
 
+        # Skip below calcs if we aren't drawing on this pass
+        if getattr(renderer, "_drawing_disabled", False):
+            renderer.close_group(self.__class__.__name__)
+            self.stale = False
+            return
+
         transform, offset_trf, offsets, paths = self._prepare_points()
 
         gc = renderer.new_gc()
