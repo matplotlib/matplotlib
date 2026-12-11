@@ -256,6 +256,19 @@ on the main branch through a regular PR:
 
 Once that PR is merged, the devdocs site will be updated automatically.
 
+
+Update pixi.toml
+----------------
+
+The version is hard-coded in ``pixi.toml`` in two places:
+
+ - in the top level ``[package]``
+ - in ``[package.build.config]``
+
+which works around limitations in pixi's current support for dynamic
+versions.
+
+
 Verify that docs build
 ----------------------
 
