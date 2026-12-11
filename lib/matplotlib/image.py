@@ -540,6 +540,7 @@ class _ImageBase(mcolorizer.ColorizingArtist):
                     resampled_masked = resampled_masked[0]
                 res = self.norm(resampled_masked)
             else:
+                input_A = A
                 if A.ndim == 2:  # interpolation_stage = 'rgba'
                     self.norm.autoscale_None(A)
                     A = self.to_rgba(A)
@@ -561,6 +562,10 @@ class _ImageBase(mcolorizer.ColorizingArtist):
                         A = np.dstack([A, np.full(A.shape[:2], alpha, np.float32)])
                     else:  # or apply scalar alpha to existing alpha channel
                         post_apply_alpha = True
+                # masked arrays are slower, so drop back to plain arrays
+                if np.ma.getmask(A) is np.ma.nomask:
+                    A = np.ma.getdata(A)
+
                 # Resample in premultiplied alpha space.  (TODO: Consider
                 # implementing premultiplied-space resampling in
                 # span_image_resample_rgba_affine::generate?)
@@ -569,7 +574,11 @@ class _ImageBase(mcolorizer.ColorizingArtist):
                 # view.  If alpha is uniformly 1, premultiplication can be skipped.
                 alpha_in = A[..., 3]
                 if (alpha_in != 1).any():
-                    A = A * alpha_in[..., None]
+                    if np.may_share_memory(A, input_A):
+                        A = A * alpha_in[..., None]
+                    else:  # Multiply in-place to avoid a full-size copy
+                        alpha_in = alpha_in.copy()
+                        A *= alpha_in[..., None]
                     A[..., 3] = alpha_in
                 res = _resample(self, A, out_shape, t)
                 # Demultiply.  Zeroes in the divisor are replaced by ones,
