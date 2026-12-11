@@ -1011,6 +1011,83 @@ const char *PyFT2Font_get_sfnt_table__doc__ = R"""(
         <https://freetype.org/freetype2/docs/reference/ft2-truetype_tables.html>`_.
 )""";
 
+static py::dict
+PyFT2Font_get_variation_axes(FT_Library ft2Library, PyFT2Font *self)
+{
+    py::dict axes;
+    FT_Face face = self->get_face();
+    if (!FT_HAS_MULTIPLE_MASTERS(face)) {
+        return axes;
+    }
+    FT_MM_Var *mmvar = nullptr;
+    if (FT_Get_MM_Var(face, &mmvar) != 0 || mmvar == nullptr) {
+        return axes;
+    }
+    for (FT_UInt i = 0; i < mmvar->num_axis; ++i) {
+        const FT_Var_Axis &axis = mmvar->axis[i];
+        char tag[5] = {
+            static_cast<char>((axis.tag >> 24) & 0xff),
+            static_cast<char>((axis.tag >> 16) & 0xff),
+            static_cast<char>((axis.tag >> 8) & 0xff),
+            static_cast<char>(axis.tag & 0xff),
+            '\0'
+        };
+        axes[py::str(tag)] = py::make_tuple(
+            axis.minimum / 65536.0,
+            axis.def / 65536.0,
+            axis.maximum / 65536.0
+        );
+    }
+    FT_Done_MM_Var(ft2Library, mmvar);
+    return axes;
+}
+
+static void
+PyFT2Font_set_variation_axes(FT_Library ft2Library, PyFT2Font *self,
+                             const std::unordered_map<std::string, double> &axes)
+{
+    FT_Face face = self->get_face();
+    if (!FT_HAS_MULTIPLE_MASTERS(face) || axes.empty()) {
+        return;
+    }
+    FT_MM_Var *mmvar = nullptr;
+    FT_CHECK(FT_Get_MM_Var, face, &mmvar);
+    if (mmvar == nullptr) {
+        return;
+    }
+    std::vector<FT_Fixed> coords(mmvar->num_axis);
+    if (FT_Get_Var_Design_Coordinates(face, mmvar->num_axis, coords.data()) != 0) {
+        for (FT_UInt i = 0; i < mmvar->num_axis; ++i) {
+            coords[i] = mmvar->axis[i].def;
+        }
+    }
+    for (FT_UInt i = 0; i < mmvar->num_axis; ++i) {
+        const FT_Var_Axis &axis = mmvar->axis[i];
+        char tag[5] = {
+            static_cast<char>((axis.tag >> 24) & 0xff),
+            static_cast<char>((axis.tag >> 16) & 0xff),
+            static_cast<char>((axis.tag >> 8) & 0xff),
+            static_cast<char>(axis.tag & 0xff),
+            '\0'
+        };
+        auto it = axes.find(tag);
+        if (it != axes.end()) {
+            FT_Fixed val = static_cast<FT_Fixed>(std::llround(it->second * 65536.0));
+            if (val < axis.minimum) {
+                val = axis.minimum;
+            } else if (val > axis.maximum) {
+                val = axis.maximum;
+            }
+            coords[i] = val;
+        }
+    }
+    FT_Error err = FT_Set_Var_Design_Coordinates(face, mmvar->num_axis, coords.data());
+    FT_Done_MM_Var(ft2Library, mmvar);
+    if (err != 0) {
+        THROW_FT_ERROR("FT_Set_Var_Design_Coordinates", err);
+    }
+}
+
 static std::optional<py::dict>
 PyFT2Font_get_sfnt_table(PyFT2Font *self, std::string tagname)
 {
@@ -1735,6 +1812,15 @@ PYBIND11_MODULE(ft2font, m, py::mod_gil_not_used())
              PyFT2Font_get_ps_font_info__doc__)
         .def("get_sfnt_table", &PyFT2Font_get_sfnt_table, "name"_a,
              PyFT2Font_get_sfnt_table__doc__)
+        .def("get_variation_axes",
+             [ft2Library](PyFT2Font *self) {
+                 return PyFT2Font_get_variation_axes(ft2Library, self);
+             })
+        .def("set_variation_axes",
+             [ft2Library](PyFT2Font *self, const std::unordered_map<std::string, double> &axes) {
+                 PyFT2Font_set_variation_axes(ft2Library, self, axes);
+             },
+             "axes"_a)
         .def("get_path", &PyFT2Font_get_path, PyFT2Font_get_path__doc__)
         .def("get_image", &PyFT2Font::get_image, PyFT2Font_get_image__doc__)
         .def("_get_type1_encoding_vector", &PyFT2Font__get_type1_encoding_vector,
