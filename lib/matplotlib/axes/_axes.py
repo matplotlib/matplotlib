@@ -6459,11 +6459,12 @@ or pandas.DataFrame
         im._scale_norm(norm, vmin, vmax)
         im.set_url(url)
 
-        # update ax.dataLim, and, if autoscaling, set viewLim
-        # to tightly fit the image, regardless of dataLim.
+        had_data = self.has_data()
         im.set_extent(im.get_extent())
-
         self.add_image(im)
+        if had_data:
+            # Include data already on the Axes when autoscaling a new image.
+            self._request_autoscale_view()
         return im
 
     def _pcolorargs(self, funcname, *args, shading='auto', **kwargs):

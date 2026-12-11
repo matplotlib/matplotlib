@@ -146,6 +146,19 @@ def test_imshow_zoom(fig_test, fig_ref):
     ax.set_ylim(10, 20)
 
 
+@pytest.mark.parametrize("extents, limits", [
+    ([(0, 2, 0, 2), (1, 3, 1, 3)], (0, 3)),
+    ([(2, 0, 2, 0), (3, 1, 3, 1)], (3, 0)),
+])
+def test_imshow_autoscale_includes_earlier_images(extents, limits):
+    ax = plt.figure().subplots()
+    image = np.zeros((2, 2))
+    for extent in extents:
+        ax.imshow(image, extent=extent)
+    assert ax.get_xlim() == limits
+    assert ax.get_ylim() == limits
+
+
 @check_figures_equal()
 def test_imshow_pil(fig_test, fig_ref):
     style.use("default")
