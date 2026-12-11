@@ -738,3 +738,13 @@ def test_svgid():
 
     assert plt.rcParams['svg.id'] == svg_id
     assert tree.findall(f'.[@id="{svg_id}"]')
+
+
+def test_control_char_in_text():
+    fig, ax = plt.subplots()
+    ax.set_title("bad\x0bchar")
+    with BytesIO() as fd:
+        fig.savefig(fd, format='svg')
+        fd.seek(0)
+        ET.parse(fd)
+        

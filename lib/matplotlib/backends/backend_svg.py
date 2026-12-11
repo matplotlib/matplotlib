@@ -67,7 +67,11 @@ _log = logging.getLogger(__name__)
 # --------------------------------------------------------------------
 
 
+_ILLEGAL_XML_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
 def _escape_cdata(s):
+    s = _ILLEGAL_XML_CHARS.sub("", s)
     s = s.replace("&", "&amp;")
     s = s.replace("<", "&lt;")
     s = s.replace(">", "&gt;")
