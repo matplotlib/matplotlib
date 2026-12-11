@@ -782,6 +782,88 @@ def test_nonuniformimage_setnorm():
     im.set_norm(plt.Normalize())
 
 
+def _nonuniform_image_on(ax, *, extent=None, x=None, y=None):
+    x = np.array([0., 1., 4.]) if x is None else np.asarray(x, float)
+    y = np.array([0., 1., 4.]) if y is None else np.asarray(y, float)
+    kwargs = {} if extent is None else {"extent": extent}
+    im = NonUniformImage(ax, **kwargs)
+    im.set_data(x, y, np.arange(y.size * x.size, dtype=float).reshape(y.size, x.size))
+    ax.add_image(im)
+    return im
+
+
+def test_nonuniformimage_window_extent_without_extent():
+    # get_window_extent used to unpack _extent, which stays None when extent
+    # is omitted, even though get_extent() already reports the grid.
+    fig, ax = plt.subplots(figsize=(10, 10), dpi=100)
+    ax.set_position([0, 0, 1, 1])
+    ax.set(xlim=(0, 10), ylim=(0, 10))
+    im = _nonuniform_image_on(ax)
+    assert im._extent is None
+    assert_array_equal(im.get_extent(), (0, 4, 0, 4))
+
+    fig.canvas.draw()
+    assert_allclose(im.get_window_extent().get_points(), [[0, 0], [400, 400]])
+
+    # A later grid must move the window extent; it is not frozen from set_data.
+    im.set_data(np.array([1., 2., 6.]), np.array([2., 3., 8.]),
+                np.arange(9.).reshape(3, 3))
+    fig.canvas.draw()
+    assert_allclose(im.get_window_extent().get_points(), [[100, 200], [600, 800]])
+
+
+def test_nonuniformimage_window_extent_keeps_explicit_extent():
+    fig, ax = plt.subplots(figsize=(10, 10), dpi=100)
+    ax.set_position([0, 0, 1, 1])
+    ax.set(xlim=(0, 10), ylim=(0, 10))
+    im = _nonuniform_image_on(ax, extent=(1, 3, 2, 6))
+    fig.canvas.draw()
+    assert_allclose(im.get_window_extent().get_points(), [[100, 200], [300, 600]])
+
+    im.set_data(np.array([0., 5., 9.]), np.array([0., 5., 9.]),
+                np.arange(9.).reshape(3, 3))
+    fig.canvas.draw()
+    assert_allclose(im.get_window_extent().get_points(), [[100, 200], [300, 600]])
+
+
+def test_axesimage_window_extent_without_explicit_extent():
+    fig, ax = plt.subplots(figsize=(8, 6), dpi=100)
+    im = AxesImage(ax)
+    im.set_data(np.arange(12.).reshape(3, 4))
+    ax.add_image(im)
+    assert im._extent is None
+    x0, x1, y0, y1 = im.get_extent()
+    fig.canvas.draw()
+    expected = Bbox.from_extents([x0, y0, x1, y1]).transformed(im.get_transform())
+    assert_allclose(im.get_window_extent().extents, expected.extents)
+
+
+def test_nonuniformimage_tight_bbox_matches_explicit_extent():
+    def tight_extents(extent):
+        fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
+        _nonuniform_image_on(ax, extent=extent)
+        ax.set(xlim=(0, 4), ylim=(0, 4))
+        fig.canvas.draw()
+        return fig.get_tightbbox(fig.canvas.get_renderer()).extents
+
+    assert_allclose(tight_extents(None), tight_extents((0, 4, 0, 4)))
+
+
+@pytest.mark.parametrize("action", ["tight_bbox", "tight_layout", "constrained"])
+def test_nonuniformimage_layout_without_extent(action):
+    fig, ax = plt.subplots()
+    _nonuniform_image_on(ax)
+    ax.set(xlim=(0, 4), ylim=(0, 4))
+    if action == "tight_layout":
+        fig.tight_layout()
+        fig.savefig(io.BytesIO())
+    elif action == "constrained":
+        fig.set_layout_engine("constrained")
+        fig.savefig(io.BytesIO())
+    else:
+        fig.savefig(io.BytesIO(), bbox_inches="tight")
+
+
 def test_jpeg_2d():
     # smoke test that mode-L pillow images work.
     imd = np.ones((10, 10), dtype='uint8')
