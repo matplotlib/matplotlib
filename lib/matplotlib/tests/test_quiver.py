@@ -401,4 +401,3 @@ def test_quiverkey_get_window_extent(labelpos):
     assert bbox.x0 <= text_bbox.x0 and bbox.x1 >= text_bbox.x1
     assert bbox.y0 <= text_bbox.y0 and bbox.y1 >= text_bbox.y1
     assert bbox.width * bbox.height > text_bbox.width * text_bbox.height
-    
