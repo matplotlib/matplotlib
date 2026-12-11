@@ -209,6 +209,7 @@ Matplotlib searches for fonts in platform-specific system and user directories:
       ``%LOCALAPPDATA%\Microsoft\Windows\Fonts`` and
       ``%APPDATA%\Microsoft\Windows\Fonts``; the system font directory
       is usually ``%WINDIR%\Fonts``.
+
 Matplotlib caches the fonts it has discovered. If you add a font and Matplotlib
 does not find it, remove the ``fontlist-v*.json`` file from the directory
 returned by :func:`matplotlib.get_cachedir`. Matplotlib will recreate the font
