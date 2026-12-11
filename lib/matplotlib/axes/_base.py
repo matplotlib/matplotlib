@@ -2603,6 +2603,17 @@ class _AxesBase(martist.Artist):
         """
         Recompute the data limits based on current artists.
 
+        The following artist types are considered:
+
+        - `.Line2D` (e.g. from `~.Axes.plot`)
+        - `.Patch` (e.g. from `~.Axes.bar`)
+        - `.AxesImage` (e.g. from `~.Axes.imshow`)
+        - `.Collection` (e.g. from `~.Axes.scatter`,
+          `~.Axes.fill_between`, `~.Axes.contourf`)
+
+        .. versionchanged:: 3.11
+           Added support for `.Collection` artists.
+
         Parameters
         ----------
         visible_only : bool, default: False
