@@ -215,8 +215,10 @@ does not find it, remove the ``fontlist-v*.json`` file from the directory
 returned by :func:`matplotlib.get_cachedir`. Matplotlib will recreate the font
 cache the next time it is imported.
 
-For a font that cannot be installed in a system or user font directory, use
-:meth:`matplotlib.font_manager.FontManager.addfont`. Fonts added this way are
-not persisted in the cache, so call ``addfont`` each time Matplotlib is
-imported. See the `.FontManager` documentation for an example.
+To make a font file available to Matplotlib without installing it on your
+operating system, use :meth:`matplotlib.font_manager.FontManager.addfont` on
+the global font manager, for example ``font_manager.fontManager.addfont(path)``.
+Fonts added this way are available for the current Python session only and are
+not persisted in Matplotlib's font cache, so call ``addfont`` each time
+Matplotlib is imported. See the `.FontManager` documentation for an example.
 """  # noqa: E501
