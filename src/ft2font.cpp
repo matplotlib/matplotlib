@@ -28,6 +28,20 @@ FT2Image::~FT2Image()
     free(m_buffer);
 }
 
+FT_Error load_glyph_with_autohint_fallback(
+    FT_Face face, FT_UInt glyph_index, FT_Int32 flags)
+{
+    FT_Error load_error = FT_Load_Glyph(face, glyph_index, flags);
+
+    auto used_native_hinter = (flags & (FT_LOAD_FORCE_AUTOHINT | FT_LOAD_NO_HINTING)) == 0;
+    if (used_native_hinter && load_error) {
+        flags |= FT_LOAD_FORCE_AUTOHINT;
+        load_error = FT_Load_Glyph(face, glyph_index, flags);
+    }
+
+    return load_error;
+}
+
 void draw_bitmap(
     py::array_t<uint8_t, py::array::c_style> im, FT_Bitmap *bitmap, FT_Int x, FT_Int y)
 {
@@ -474,7 +488,7 @@ void FT2Font::set_text(
 
         // extract glyph image and store it in our table
         FT_Error error;
-        error = FT_Load_Glyph(rglyph.ftface, rglyph.index, flags);
+        error = load_glyph_with_autohint_fallback(rglyph.ftface, rglyph.index, flags);
         if (error) {
             throw std::runtime_error("failed to load glyph");
         }
@@ -557,7 +571,7 @@ void FT2Font::load_char(long charcode, FT_Int32 flags, FT2Font *&ft_object, bool
             glyph_seen_fonts.insert((face != nullptr)?face->family_name: nullptr);
             ft_glyph_warn((FT_ULong)charcode, glyph_seen_fonts);
         }
-        FT_CHECK(FT_Load_Glyph, face, glyph_index, flags);
+        FT_CHECK(load_glyph_with_autohint_fallback, face, glyph_index, flags);
         FT_Glyph thisGlyph;
         FT_CHECK(FT_Get_Glyph, face->glyph, &thisGlyph);
         glyphs.push_back(thisGlyph);
@@ -607,7 +621,7 @@ bool FT2Font::load_char_with_fallback(FT2Font *&ft_object_with_glyph,
     }
 
     if (glyph_index) {
-        charcode_error = FT_Load_Glyph(face, glyph_index, flags);
+        charcode_error = load_glyph_with_autohint_fallback(face, glyph_index, flags);
         if (charcode_error) {
             return false;
         }
@@ -641,9 +655,9 @@ bool FT2Font::load_char_with_fallback(FT2Font *&ft_object_with_glyph,
     }
 }
 
-void FT2Font::load_glyph(FT_UInt glyph_index, FT_Int32 flags)
+void FT2Font::load_get_and_push_glyph(FT_UInt glyph_index, FT_Int32 flags)
 {
-    FT_CHECK(FT_Load_Glyph, face, glyph_index, flags);
+    FT_CHECK(load_glyph_with_autohint_fallback, face, glyph_index, flags);
     FT_Glyph thisGlyph;
     FT_CHECK(FT_Get_Glyph, face->glyph, &thisGlyph);
     glyphs.push_back(thisGlyph);
