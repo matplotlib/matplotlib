@@ -26,6 +26,15 @@ Matplotlib searches for fonts in platform-specific system and user directories.
 On Linux, the user font directories include ``$XDG_DATA_HOME/fonts`` (which
 defaults to ``~/.local/share/fonts``) and ``~/.fonts``.
 
+On macOS, Matplotlib also discovers fonts through CoreText and searches the
+user font directory ``~/Library/Fonts``.
+
+On Windows, Matplotlib uses the Windows registry to find installed fonts. The
+user font locations it checks include
+``%LOCALAPPDATA%\\Microsoft\\Windows\\Fonts`` and
+``%APPDATA%\\Microsoft\\Windows\\Fonts``; the system font directory is
+usually ``%WINDIR%\\Fonts``.
+
 Matplotlib caches the fonts it has discovered. If you add a font and Matplotlib
 does not find it, remove the ``fontlist-v*.json`` file from the directory
 returned by :func:`matplotlib.get_cachedir`. Matplotlib will recreate the font
