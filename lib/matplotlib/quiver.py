@@ -414,7 +414,19 @@ class QuiverKey(martist.Artist):
         self.text.draw(renderer)
         self.stale = False
 
-    def _set_transform(self):
+    def get_window_extent(self, renderer=None):
+        # docstring inherited
+        self._init()
+        pos = self.get_transform().transform((self.X, self.Y))
+        self.text.set_position(pos + self._text_shift())
+        verts = np.concatenate([p.vertices for p in self.vector.get_paths()])
+        vec_xy = self.vector.get_transform().transform(verts) + pos
+        vec_bbox = transforms.Bbox.null()
+        vec_bbox.update_from_data_xy(vec_xy)
+        return transforms.Bbox.union(
+            [vec_bbox, self.text.get_window_extent(renderer)])
+
+   def _set_transform(self):
         fig = self.Q.axes.get_figure(root=False)
         self.set_transform(_api.getitem_checked({
             "data": self.Q.axes.transData,
