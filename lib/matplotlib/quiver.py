@@ -426,7 +426,7 @@ class QuiverKey(martist.Artist):
         return transforms.Bbox.union(
             [vec_bbox, self.text.get_window_extent(renderer)])
 
-   def _set_transform(self):
+    def _set_transform(self):
         fig = self.Q.axes.get_figure(root=False)
         self.set_transform(_api.getitem_checked({
             "data": self.Q.axes.transData,
