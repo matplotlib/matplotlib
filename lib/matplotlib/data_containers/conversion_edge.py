@@ -45,7 +45,9 @@ class Edge:
 
     @property
     def inverse(self) -> "Edge":
-        return Edge(self.name + "_r", self.output, self.input, self.weight)
+        if type(self) is Edge and self.invertable:
+            return Edge(self.name + "_r", self.output, self.input, self.weight)
+        raise NotImplementedError
 
 
 @dataclass
@@ -163,7 +165,7 @@ class CoordinateEdge(Edge):
 
     @property
     def inverse(self) -> Edge:
-        return Edge(f"{self.name}_r", self.output, self.input, self.weight)
+        return CoordinateEdge(f"{self.name}_r", self.output, self.input, self.weight)
 
 
 @dataclass
@@ -412,6 +414,32 @@ class TransformEdge(Edge):
         )
 
 
+@dataclass
+class _ExecutionGraphNode:
+    weight: float
+    desc: dict[str, Desc]
+    prev_node: _ExecutionGraphNode | None = None
+    edge: Edge | None = None
+
+    def __le__(self, other):
+        return self.weight <= other.weight
+
+    def __lt__(self, other):
+        return self.weight < other.weight
+
+    def __ge__(self, other):
+        return self.weight >= other.weight
+
+    def __gt__(self, other):
+        return self.weight > other.weight
+
+    @property
+    def edges(self):
+        if self.prev_node is None:
+            return [self.edge]
+        return self.prev_node.edges + [self.edge]
+
+
 class Graph:
     def __init__(
         self, edges: Sequence[Edge], aliases: tuple[tuple[str, str], ...] = ()
@@ -492,36 +520,10 @@ class Graph:
 
             output_subset = {k: v for k, v in output.items() if k in sub_keys}
             sub_edges = sorted(sub_edges, key=lambda x: x.weight)
+            q: PriorityQueue[_ExecutionGraphNode] = PriorityQueue()
+            q.put(_ExecutionGraphNode(0, input))
 
-            @dataclass
-            class Node:
-                weight: float
-                desc: dict[str, Desc]
-                prev_node: Node | None = None
-                edge: Edge | None = None
-
-                def __le__(self, other):
-                    return self.weight <= other.weight
-
-                def __lt__(self, other):
-                    return self.weight < other.weight
-
-                def __ge__(self, other):
-                    return self.weight >= other.weight
-
-                def __gt__(self, other):
-                    return self.weight > other.weight
-
-                @property
-                def edges(self):
-                    if self.prev_node is None:
-                        return [self.edge]
-                    return self.prev_node.edges + [self.edge]
-
-            q: PriorityQueue[Node] = PriorityQueue()
-            q.put(Node(0, input))
-
-            best: Node = Node(np.inf, {})
+            best: _ExecutionGraphNode = _ExecutionGraphNode(np.inf, {})
             while not q.empty():
                 n = q.get()
                 if n.weight > best.weight:
@@ -537,7 +539,7 @@ class Graph:
                         d = n.desc | e.output
                         w = n.weight + e.weight
 
-                        q.put(Node(w, d, n, e))
+                        q.put(_ExecutionGraphNode(w, d, n, e))
             if np.isinf(best.weight):
                 raise NotImplementedError(
                     "This may be possible, but is not a simple case already considered"
