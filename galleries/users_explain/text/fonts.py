@@ -183,4 +183,42 @@ contains that glyph.
 
 A majority of this work was done by Aitik Gupta supported by Google Summer of
 Code 2021.
+
+
+Using additional fonts
+----------------------
+
+Matplotlib searches for fonts in platform-specific system and user directories:
+
+.. tab-set::
+
+   .. tab-item:: Linux
+
+      The user font directories include ``$XDG_DATA_HOME/fonts`` (which
+      defaults to ``~/.local/share/fonts``) and ``~/.fonts``.
+
+   .. tab-item:: macOS
+
+      Matplotlib discovers fonts through CoreText and searches the user font
+      directory ``~/Library/Fonts``.
+
+   .. tab-item:: Windows
+
+      Matplotlib uses the Windows registry to find installed fonts. The user
+      font locations it checks include
+      ``%LOCALAPPDATA%\Microsoft\Windows\Fonts`` and
+      ``%APPDATA%\Microsoft\Windows\Fonts``; the system font directory
+      is usually ``%WINDIR%\Fonts``.
+
+Matplotlib caches the fonts it has discovered. If you add a font and Matplotlib
+does not find it, remove the ``fontlist-v*.json`` file from the directory
+returned by :func:`matplotlib.get_cachedir`. Matplotlib will recreate the font
+cache the next time it is imported.
+
+To make a font file available to Matplotlib without installing it on your
+operating system, use :meth:`matplotlib.font_manager.FontManager.addfont` on
+the global font manager, for example ``font_manager.fontManager.addfont(path)``.
+Fonts added this way are available for the current Python session only and are
+not persisted in Matplotlib's font cache, so call ``addfont`` each time
+Matplotlib is imported. See the `.FontManager` documentation for an example.
 """  # noqa: E501
