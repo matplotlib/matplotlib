@@ -287,6 +287,24 @@ class LayoutGrid:
         if size > self.margin_vals[todo][cell]:
             self.edit_margin(todo, size, cell)
 
+    def increase_margin(self, todo, delta, cell=0):
+        """
+        Increase the size of the margin for one cell.
+
+        Parameters
+        ----------
+        todo : string (one of 'left', 'right', 'bottom', 'top')
+            margin to alter.
+
+        delta : float
+            size of the increase.
+
+        cell : int
+            Cell column or row to edit.
+        """
+        current = self.get_margins(todo, cell)
+        self.edit_margin(todo, current + delta, cell)
+
     def edit_margins(self, todo, size):
         """
         Change the size of all the margin of all the cells in the layout grid.
