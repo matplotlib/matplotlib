@@ -115,13 +115,13 @@ class RendererAgg(RendererBase):
 
         if (npts > nmax > 100 and path.should_simplify and
                 rgbFace is None and gc.get_hatch() is None):
-            nch = np.ceil(npts / nmax)
-            chsize = int(np.ceil(npts / nch))
-            i0 = np.arange(0, npts, chsize)
-            i1 = np.zeros_like(i0)
-            i1[:-1] = i0[1:] - 1
-            i1[-1] = npts
-            for ii0, ii1 in zip(i0, i1):
+            # Split the npts - 1 segments into chunks of at most nmax - 1
+            # segments; consecutive chunks share their boundary vertex, so
+            # that no segment is dropped.
+            nch = np.ceil((npts - 1) / (nmax - 1))
+            chsize = int(np.ceil((npts - 1) / nch))
+            for ii0 in range(0, npts - 1, chsize):
+                ii1 = min(ii0 + chsize + 1, npts)
                 v = path.vertices[ii0:ii1, :]
                 c = path.codes
                 if c is not None:
