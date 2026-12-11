@@ -141,7 +141,7 @@ class Collection(mcolorizer.ColorizingArtist):
             `.ScalarMappable` for a detailed description.
         hatch : str, optional
             Hatching pattern to use in filled paths, if any. Valid strings are
-            ['/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*']. See
+            ['/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*', '_']. See
             :doc:`/gallery/shapes_and_collections/hatch_style_reference` for
             the meaning of each hatch type.
         pickradius : float, default: 5.0
@@ -599,6 +599,7 @@ class Collection(mcolorizer.ColorizingArtist):
           O   - large circle
           .   - dots
           *   - stars
+          _   - dashes
 
         Letters can be combined, in which case all the specified
         hatchings are done.  If same letter repeats, it increases the
@@ -610,7 +611,7 @@ class Collection(mcolorizer.ColorizingArtist):
 
         Parameters
         ----------
-        hatch : {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}
+        hatch : {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*', '_'}
         """
         # Use validate_hatch(list) after deprecation.
         mhatch._validate_hatch_pattern(hatch)

@@ -605,6 +605,7 @@ class Patch(artist.Artist):
           O   - large circle
           .   - dots
           *   - stars
+          _   - dashes
 
         Letters can be combined, in which case all the specified
         hatchings are done.  If same letter repeats, it increases the
@@ -615,7 +616,7 @@ class Patch(artist.Artist):
 
         Parameters
         ----------
-        hatch : {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}
+        hatch : {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*', '_'}
         """
         # Use validate_hatch(list) after deprecation.
         mhatch._validate_hatch_pattern(hatch)
