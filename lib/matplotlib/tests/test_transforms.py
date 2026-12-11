@@ -516,6 +516,32 @@ def test_pcolormesh_gouraud_nans():
     fig.canvas.draw()
 
 
+def test_pcolormesh_gouraud_masked_rgb():
+    # Masked 3D RGB(A) arrays used to crash _convert_mesh_to_triangles with
+    # an IndexError (gh-32729): the (M, N, C) mask was indexed into the
+    # (M, N, 4) facecolor array.
+    rng = np.random.default_rng(0)
+    for n_channels in (3, 4):
+        rgb = np.ma.array(rng.random((6, 6, n_channels)), mask=False)
+        rgb.mask[2, 2, :] = True
+        fig, ax = plt.subplots()
+        pc = ax.pcolormesh(rgb, shading="gouraud")
+        fig.canvas.draw()  # Used to raise IndexError.
+        # Drawing must not leak NaNs into the stored facecolors, nor mutate
+        # them on a second draw (the facecolors are only computed from the
+        # array during the first draw, so capture them after it).
+        facecolors_after_first = pc.get_facecolor().copy()
+        assert not np.isnan(facecolors_after_first).any()
+        fig.canvas.draw()
+        assert_array_equal(pc.get_facecolor(), facecolors_after_first)
+        # The 4 quads touching the masked vertex (16 triangles) are dropped,
+        # and no NaN alpha leaks into the rendered colors.
+        triangles, colors = pc._convert_mesh_to_triangles(pc.get_coordinates())
+        assert len(triangles) == 4 * 5 * 5 - 16
+        assert not np.isnan(colors).any()
+        plt.close(fig)
+
+
 def test_Affine2D_from_values():
     points = np.array([[0, 0],
                        [10, 20],
