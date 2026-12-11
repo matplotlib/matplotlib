@@ -929,15 +929,20 @@ class LogFormatter(Formatter):
         base; normally these are the minor ticks.
 
         The first number (*subset*) is the largest number of major ticks for
-        which minor ticks are labeled; e.g., the default, 1, means that minor
-        ticks are labeled as long as there is no more than 1 major tick.  (It
-        is assumed that major ticks are at integer powers of *base*.)
+        which minor ticks are labeled. If the number of major ticks within
+        the axis limits exceeds this value, only major ticks (integer powers
+        of *base*) will be labeled. The default, 1, means that minor ticks
+        are labeled only when there is at most 1 major tick in view.
 
-        The second number (*all*) is a threshold, in log-units of the axis
-        limit range, over which only a subset of the minor ticks are labeled,
-        so as to avoid crowding; e.g., with the default value (0.4) and the
-        usual ``base=10``, all minor ticks are shown only if the axis limit
-        range spans less than 0.4 decades.
+        The second number (*all*) is a threshold for the number of decades
+        spanned by the axis limits. If the axis spans more decades than this
+        value, only a subset of minor ticks (at log-spaced coefficients) are
+        labeled to avoid crowding. The default value of 0.4 means that all
+        minor ticks are labeled only when the axis spans less than 0.4 decades.
+
+        .. versionchanged:: 3.11
+           The first threshold (*subset*) now controls labeling based on the
+           number of major ticks rather than the number of decades spanned.
 
     linthresh : None or float, default: None
         If a symmetric log scale is in use, its ``linthresh``

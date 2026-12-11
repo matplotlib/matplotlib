@@ -1691,6 +1691,12 @@ class Axes(_AxesBase):
             to all those lines. In case the label object is iterable, each
             element is used as labels for each set of data.
 
+            .. versionchanged:: 3.11
+               Previously, when plotting a single dataset, passing an iterable
+               as *label* would cast it to string. Now, an error is raised if
+               the iterable length is not 1. To keep the old behavior, cast
+               the iterable to string before passing (e.g., ``label=str(my_list)``).
+
             Here is a list of available `.Line2D` properties:
 
             %(Line2D:kwdoc)s
