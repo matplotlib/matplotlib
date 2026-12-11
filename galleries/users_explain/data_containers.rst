@@ -42,9 +42,9 @@ Query
 ^^^^^
 
 The primary method of Data Containers is :meth:`DataContainer.query`, which is what provides the data to a caller.
-This method takes two parameters, a :class:`Graph` and a a coordinate of the parent (typically ``"axes"`` or ``"figure"``).
-Many DataContainers, particularly those that represent static data, do not need either of these parameters.
+This method takes two parameters, a :class:`Graph` and a coordinate of the parent (typically ``"axes"`` or ``"figure"``).
 The parameters are primarily there for :class:`DataContainer` objects that represent data that is dynamically computed in relation to the viewport of their axes, such as :class:`FuncContainer`.
+Many DataContainers, particularly those that represent static data, do not need either of these parameters.
 
 The :meth:`DataContainer.query` returns both a dictionary mapping string keys to arbitrary (though most commonly numeric array) data, and a cache key.
 
@@ -54,8 +54,6 @@ The :meth:`DataContainer.query` returns both a dictionary mapping string keys to
    >>> ac = ArrayContainer(x=th, y=np.cos(th))
    >>> ac.describe()
    {'x': Desc(shape=(16,), coordinates='auto'), 'y': Desc(shape=(16,), coordinates='auto')}
-   >>> # For an ArrayContainer, the Graph and parent coordinates are ignored,
-   >>> # So pass an empty Graph and "axes" just to demonstrate a typical call
    >>> ac.query(Graph([]), "axes")
    (
        {
@@ -78,7 +76,7 @@ Describe
 Since :meth:`DataContainer.query` can do relatively long computation (or otherwise high latency operations), a :class:`DataContainer` also has a method to :meth:`DataContainer.describe` the data.
 This returns a dictionary mapping string keys to :class:`Desc` objects.
 
-The purpose of this is to be able to quickly validate what operations are available, given a set of data.
+The purpose of this is to be able to quickly validate which graph edges can be used, given a set of data keys and coordinates.
 This accounts for factors such as shape consistency and coordinate systems.
 
 Desc objects
@@ -106,7 +104,8 @@ Execution Graph
 
 The second portion of the Data Containers project is an execution graph.
 In its initial implementation, it is intended for internal use, and thus not intended to be directly interacted with by end users.
-That said, the core functionality of the execution graph is implemented and can be used by controlled, internal to Matplotlib, artists.
+The core functionality of the execution graph is implemented and can be used by controlled, internal to Matplotlib, artists.
+The intention is to be able to standardize many key parts of Matplotlib data handling, such as unit behavior or color/attribute mapping, which are currently implemented ad-hoc on a per-artist basis.
 
 
 Graph
@@ -114,7 +113,10 @@ Graph
 
 The graph consists of a set of :class:`Edge` objects.
 
-The primary method of a graph, :meth:`Graph.evaluator`, which implements a version of Djikstra's algorithm to return a sequence of edges that take a given input (usually the :meth:`DataContainer.describe` of a given data container) and achieve the desired output, which is similarly a dictionary of :class:`Desc` objects with str keys, specifying the desired output keys and coordinate space.
+
+
+The primary method of a graph, :meth:`Graph.evaluator`, takes dictionaries of input descriptions (usually the :meth:`DataContainer.describe` of a given data container) and desired output descriptions, and provides an Edge to compute.
+This is a version of Djikstra's algorithm which finds the sequence of edges which achieves the desired output.
 
 A typical call may look like:
 
@@ -123,17 +125,17 @@ A typical call may look like:
    >>> graph.evaluator(container.describe(), {"x": Desc("(N,)", "display"), "y": Desc("(N,)", "display")})
    SequenceEdge(...)
 
-Internally, the :class:`Graph` is able to have separate subgraphs for keys that are not interconnected (e.g. often many individual keys have a linear subgraph that does not depend on other data from the data container). This is done for efficiency, but does not actually affect the result.
+For efficiency, the :class:`Graph` is able to identify separate subgraphs for keys that are not interconnected (e.g. often many individual keys have a linear subgraph that does not depend on other data from the data container).
 
 
 Edges
 ^^^^^
 
 An :class:`Edge`, generically, takes a set of inputs, which are a dictionary of string keys to :class:`Desc` objects, and produces a set of outputs (a similar dictionary).
-Edges are in theory incredibly flixible and generalize the transformation from
+In the initial implementation, the edges represent a minimal set of the Matplotlib spatial transform stack.
+These are the transforms which allow for coordinate changes between "data", "axes", and "figure" space, which will be expanded in the future.
+Edges are in theory incredibly flexible and generalize the transformation from
 user data to rendering beyond the spatial transformations, size scaling in
 :class:`SizedCollection` and and color mapping via :class:`ColorMappable`.
 For example, this will enable mapping of user data to marker shape and allow
 every artist that supports color to be colormappable.
-However, in the initial implementation, the edges represent a minimal set of the Matplotlib spatial transform stack.
-These are the transforms which allow for coordinate changes between "data", "axes", and "figure" space, which will be expanded in the future.
