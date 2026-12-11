@@ -205,7 +205,7 @@ _hatch_types = [
     LargeCircles,
     SmallFilledCircles,
     Stars,
-    Dashes
+    Dashes,
     ]
 
 
