@@ -19,40 +19,6 @@ Matplotlib also provides an option to offload text rendering to a TeX engine
 (``usetex=True``), see :ref:`Text rendering with LaTeX
 <usetex>`.
 
-Using additional fonts
-----------------------
-
-Matplotlib searches for fonts in platform-specific system and user directories:
-
-.. tab-set::
-
-   .. tab-item:: Linux
-
-      The user font directories include ``$XDG_DATA_HOME/fonts`` (which
-      defaults to ``~/.local/share/fonts``) and ``~/.fonts``.
-
-   .. tab-item:: macOS
-
-      Matplotlib discovers fonts through CoreText and searches the user font
-      directory ``~/Library/Fonts``.
-
-   .. tab-item:: Windows
-
-      Matplotlib uses the Windows registry to find installed fonts. The user
-      font locations it checks include
-      ``%LOCALAPPDATA%\Microsoft\Windows\Fonts`` and
-      ``%APPDATA%\Microsoft\Windows\Fonts``; the system font directory
-      is usually ``%WINDIR%\Fonts``.
-Matplotlib caches the fonts it has discovered. If you add a font and Matplotlib
-does not find it, remove the ``fontlist-v*.json`` file from the directory
-returned by :func:`matplotlib.get_cachedir`. Matplotlib will recreate the font
-cache the next time it is imported.
-
-For a font that cannot be installed in a system or user font directory, use
-:meth:`matplotlib.font_manager.FontManager.addfont`. Fonts added this way are
-not persisted in the cache, so call ``addfont`` each time Matplotlib is
-imported. See the `.FontManager` documentation for an example.
-
 Fonts in PDF and PostScript
 ---------------------------
 
@@ -217,4 +183,39 @@ contains that glyph.
 
 A majority of this work was done by Aitik Gupta supported by Google Summer of
 Code 2021.
+
+
+Using additional fonts
+----------------------
+
+Matplotlib searches for fonts in platform-specific system and user directories:
+
+.. tab-set::
+
+   .. tab-item:: Linux
+
+      The user font directories include ``$XDG_DATA_HOME/fonts`` (which
+      defaults to ``~/.local/share/fonts``) and ``~/.fonts``.
+
+   .. tab-item:: macOS
+
+      Matplotlib discovers fonts through CoreText and searches the user font
+      directory ``~/Library/Fonts``.
+
+   .. tab-item:: Windows
+
+      Matplotlib uses the Windows registry to find installed fonts. The user
+      font locations it checks include
+      ``%LOCALAPPDATA%\Microsoft\Windows\Fonts`` and
+      ``%APPDATA%\Microsoft\Windows\Fonts``; the system font directory
+      is usually ``%WINDIR%\Fonts``.
+Matplotlib caches the fonts it has discovered. If you add a font and Matplotlib
+does not find it, remove the ``fontlist-v*.json`` file from the directory
+returned by :func:`matplotlib.get_cachedir`. Matplotlib will recreate the font
+cache the next time it is imported.
+
+For a font that cannot be installed in a system or user font directory, use
+:meth:`matplotlib.font_manager.FontManager.addfont`. Fonts added this way are
+not persisted in the cache, so call ``addfont`` each time Matplotlib is
+imported. See the `.FontManager` documentation for an example.
 """  # noqa: E501
