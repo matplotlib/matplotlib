@@ -377,7 +377,9 @@ class QuiverKey(martist.Artist):
     def _init(self):
         if False:  # self._dpi_at_last_init == self.axes.get_figure().dpi
             return
-        if self.Q._dpi_at_last_init != self.Q.axes.get_figure(root=True).dpi:
+        # The quiver transform can change with the Axes size at the same dpi.
+        if (self.Q._dpi_at_last_init != self.Q.axes.get_figure(root=True).dpi
+                or self.Q._trans_scale != self.Q._dots_per_unit(self.Q.units)):
             self.Q._init()
         self._set_transform()
         with cbook._setattr_cm(self.Q, pivot=self.pivot[self.labelpos],
@@ -396,6 +398,8 @@ class QuiverKey(martist.Artist):
         if self.color is not None:
             self.vector.set_color(self.color)
         self._dpi_at_last_init = self.Q.axes.get_figure(root=True).dpi
+        pos = self.get_transform().transform((self.X, self.Y))
+        self.text.set_position(pos + self._text_shift())
 
     def _text_shift(self):
         return {
@@ -409,10 +413,31 @@ class QuiverKey(martist.Artist):
     def draw(self, renderer):
         self._init()
         self.vector.draw(renderer)
-        pos = self.get_transform().transform((self.X, self.Y))
-        self.text.set_position(pos + self._text_shift())
         self.text.draw(renderer)
         self.stale = False
+
+    def get_window_extent(self, renderer=None):
+        # docstring inherited
+        self._init()
+
+        bboxes = []
+        vector = self.vector
+        if vector.get_visible():
+            # The collection's get_window_extent uses autoscaling limits.
+            transform, offset_transform, offsets, paths = vector._prepare_points()
+            if len(sizes := vector.get_sizes()):
+                vector.set_sizes(sizes, self.get_figure(root=True).dpi)
+                transform = transforms.Affine2D(vector.get_transforms()[0]) + transform
+            offset, = offset_transform.transform(offsets)
+            arrow_bbox = paths[0].get_extents(transform).translated(*offset)
+            if np.isfinite(arrow_bbox.extents).all():
+                bboxes.append(arrow_bbox)
+        if self.text.get_visible() and self.text.get_text():
+            if renderer is None:
+                renderer = self.get_figure(root=True)._get_renderer()
+            bboxes.append(self.text.get_window_extent(renderer))
+        return (transforms.Bbox.union(bboxes) if bboxes
+                else super().get_window_extent(renderer))
 
     def _set_transform(self):
         fig = self.Q.axes.get_figure(root=False)
