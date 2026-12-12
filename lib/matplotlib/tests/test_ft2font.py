@@ -3,6 +3,7 @@ import io
 import os
 from pathlib import Path
 from typing import cast
+import sys
 
 import numpy as np
 import pytest
@@ -1008,6 +1009,13 @@ def test_ft2font_get_path():
     expected_codes[0] = mpath.Path.MOVETO
     expected_codes[-1] = mpath.Path.CLOSEPOLY
     np.testing.assert_array_equal(codes, expected_codes)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS Helvetica only")
+def test_fallback_to_auto_hinter():
+    fig = plt.figure(figsize=(2, 1))
+    fig.text(0.1, 0.5, "yield", fontfamily="Helvetica", fontsize=5)
+    fig.savefig(io.BytesIO(), format="png")
 
 
 @pytest.mark.parametrize('fmt', ['pdf', 'png', 'ps', 'raw', 'svg'])
