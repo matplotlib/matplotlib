@@ -146,6 +146,37 @@ def test_imshow_zoom(fig_test, fig_ref):
     ax.set_ylim(10, 20)
 
 
+@pytest.mark.parametrize("extents, limits", [
+    ([(0, 2, 0, 2), (1, 3, 1, 3)], (0, 3)),
+    ([(2, 0, 2, 0), (3, 1, 3, 1)], (3, 0)),
+])
+def test_imshow_autoscale_includes_earlier_images(extents, limits):
+    ax = plt.figure().subplots()
+    image = np.zeros((2, 2))
+    for extent in extents:
+        ax.imshow(image, extent=extent)
+    assert ax.get_xlim() == limits
+    assert ax.get_ylim() == limits
+
+
+def test_imshow_shared_x_limits():
+    fig, (ax1, ax2) = plt.subplots(2, sharex=True)
+    image = np.zeros((2, 2))
+    ax1.imshow(image, extent=(0, 2, 0, 2))
+    assert ax1.get_xlim() == (0, 2)
+    ax2.imshow(image, extent=(1, 3, 1, 3))
+    assert ax2.get_xlim() == (0, 3)
+    assert ax2.get_ylim() == (1, 3)
+
+
+@mpl.rc_context({"axes.autolimit_mode": "round_numbers"})
+def test_imshow_tight_limits():
+    ax = plt.figure().subplots()
+    ax.imshow(np.zeros((2, 2)), extent=(0.1, 2.3, 0.2, 2.7))
+    assert ax.get_xlim() == (0.1, 2.3)
+    assert ax.get_ylim() == (0.2, 2.7)
+
+
 @check_figures_equal()
 def test_imshow_pil(fig_test, fig_ref):
     style.use("default")

@@ -6459,11 +6459,12 @@ or pandas.DataFrame
         im._scale_norm(norm, vmin, vmax)
         im.set_url(url)
 
-        # update ax.dataLim, and, if autoscaling, set viewLim
-        # to tightly fit the image, regardless of dataLim.
         im.set_extent(im.get_extent())
-
         self.add_image(im)
+        # Fit all data without rounding image edges to ticks or changing
+        # the autoscaling mode for subsequent plots.
+        with cbook._setattr_cm(self, _tight=True):
+            self.autoscale_view()
         return im
 
     def _pcolorargs(self, funcname, *args, shading='auto', **kwargs):
