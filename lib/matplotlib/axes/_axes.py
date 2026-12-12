@@ -6459,12 +6459,12 @@ or pandas.DataFrame
         im._scale_norm(norm, vmin, vmax)
         im.set_url(url)
 
-        had_data = self.has_data()
         im.set_extent(im.get_extent())
         self.add_image(im)
-        if had_data:
-            # Include data already on the Axes when autoscaling a new image.
-            self._request_autoscale_view()
+        # Fit all data without rounding image edges to ticks or changing
+        # the autoscaling mode for subsequent plots.
+        with cbook._setattr_cm(self, _tight=True):
+            self.autoscale_view()
         return im
 
     def _pcolorargs(self, funcname, *args, shading='auto', **kwargs):
