@@ -39,11 +39,11 @@ const char *Direction__doc__ = R"""(
     Paragraph directions for `.FT2Font.set_text`.
 
     ``DEFAULT`` detects the direction from the first character with a strong
-    direction, which is wrong for, e.g., right-to-left text starting with a Latin
+    direction. This may be wrong for, e.g., right-to-left text starting with a Latin
     word.
 
     For more information, see `the libraqm documentation
-    <https://host-oman.github.io/libraqm/raqm-Raqm.html#raqm-direction-t>`_.
+    <https://host-oman.github.io/libraqm/raqm-Raqm.html#raqm-set-par-direction>`_.
 
     .. versionadded:: 3.12
 )""";
