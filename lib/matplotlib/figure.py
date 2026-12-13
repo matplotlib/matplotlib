@@ -1454,7 +1454,7 @@ default: %(va)s
             Defaults to the Axes that contains the mappable used to create the
             colorbar.
 
-        use_gridspec : bool, optional
+        use_gridspec : bool, default: True
             If *cax* is ``None``, a new *cax* is created as an instance of
             Axes.  If *ax* is positioned with a subplotspec and *use_gridspec*
             is ``True``, then *cax* is also positioned with a subplotspec.

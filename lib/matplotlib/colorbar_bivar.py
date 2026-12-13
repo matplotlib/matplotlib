@@ -199,38 +199,24 @@ class BivarColorbar:
                 rasterized=n * m > self._n_rasterize,
                 edgecolors='none', shading='flat')
         # Apply norm scaling (supports LogNorm etc.)
-        if getattr(self._colorizer.norm.norms[0], '_scale', None):
-            # use the norm's scale (if it exists and is not None):
-            self.ax.set_yscale(self._colorizer.norm.norms[0]._scale)
+        # The first variate is on the y-axis, the second on the x-axis.
+        y_norm, x_norm = self._colorizer.norm.norms
+        if y_norm._scale is not None:
+            # use the norm's scale
+            self.ax.set_yscale(y_norm._scale)
         else:
             # fallback for custom norms, or NoNorm()
-            self.ax.set_yscale(
-                'function',
-                functions=(
-                    self._colorizer.norm.norms[0],
-                    self._colorizer.norm.norms[0].inverse
-                )
-            )
+            self.ax.set_yscale('function', functions=(y_norm, y_norm.inverse))
 
-        if getattr(self._colorizer.norm.norms[1], '_scale', None):
-            # use the norm's scale (if it exists and is not None):
-            self.ax.set_xscale(self._colorizer.norm.norms[1]._scale)
+        if x_norm._scale is not None:
+            # use the norm's scale
+            self.ax.set_xscale(x_norm._scale)
         else:
             # fallback for custom norms, or NoNorm()
-            self.ax.set_xscale(
-                'function',
-                functions=(
-                    self._colorizer.norm.norms[1],
-                    self._colorizer.norm.norms[1].inverse
-                )
-            )
+            self.ax.set_xscale('function', functions=(x_norm, x_norm.inverse))
+
         # Manually set limits (image is in Axes coordinates)
-        extent = [
-            self._colorizer.norm.norms[1].vmin,
-            self._colorizer.norm.norms[1].vmax,
-            self._colorizer.norm.norms[0].vmin,
-            self._colorizer.norm.norms[0].vmax,
-        ]
+        extent = [x_norm.vmin, x_norm.vmax, y_norm.vmin, y_norm.vmax]
         self.ax.set_ylim(extent[2:4])
         self.ax.set_xlim(extent[0:2])
 
