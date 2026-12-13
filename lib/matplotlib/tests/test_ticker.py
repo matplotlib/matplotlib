@@ -760,6 +760,16 @@ class TestAsinhLocator:
         lctr.axis.set_view_interval(1, 1.1)
         assert_almost_equal(lctr(), [1, 1.05, 1.1])
 
+    def test_symmetric_limits_give_symmetric_ticks(self):
+        # Regression test: floating-point rounding used to put the
+        # negative and positive counterparts of a tick on opposite sides
+        # of a rounding boundary, e.g. [-1, -0.1, 0, 1] for limits
+        # (-7, 7) with numticks=4, leaving -0.1 without a mirror image.
+        lctr = mticker.AsinhLocator(linear_width=1, numticks=4)
+        ticks = lctr.tick_values(-7, 7)
+        assert_almost_equal(ticks, [-1, -0.1, 0, 0.1, 1])
+        assert set(ticks) == set(-ticks)
+
     def test_base_rounding(self):
         lctr10 = mticker.AsinhLocator(linear_width=1, numticks=8,
                                       base=10, subs=(1, 3, 5))

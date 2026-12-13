@@ -2916,6 +2916,15 @@ class AsinhLocator(Locator):
                 pows = np.where(zero_xs, 1, 10**np.floor(np.log10(abs(xs))))
                 qs = pows * np.round(xs / pows)
         ticks = np.array(sorted(set(qs)))
+        if vmin == -vmax:
+            # The view interval is symmetric about zero (this is also the
+            # case __call__ reduces near-symmetric intervals to), so the
+            # ticks must be symmetric as well.  Floating-point rounding in
+            # the linspace/sinh pipeline can otherwise put the negative
+            # and positive counterparts of a tick on opposite sides of a
+            # rounding boundary (e.g. -0.1 vs 1.0 for limits (-7, 7) with
+            # numticks=4), leaving a tick without its mirror image.
+            ticks = np.array(sorted(set(ticks) | set(-ticks)))
 
         return ticks if len(ticks) >= 2 else np.linspace(vmin, vmax, self.numticks)
 
