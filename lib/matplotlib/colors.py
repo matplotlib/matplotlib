@@ -2323,6 +2323,7 @@ class Norm(ABC):
 
     def __init__(self):
         self.callbacks = cbook.CallbackRegistry(signals=["changed"])
+        self._scale = None
 
     @property
     @abstractmethod
@@ -2456,7 +2457,6 @@ class Normalize(Norm):
         self._vmin = _sanitize_extrema(vmin)
         self._vmax = _sanitize_extrema(vmax)
         self._clip = clip
-        self._scale = None
 
     @property
     def vmin(self):

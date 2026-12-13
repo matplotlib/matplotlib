@@ -25,7 +25,7 @@ class Colorbar:
     ax: Axes
     alpha: float | None
     cmap: colors.Colormap
-    norm: colors.Normalize
+    norm: colors.Norm
     values: Sequence[float] | None
     boundaries: Sequence[float] | None
     extend: Literal["neither", "both", "min", "max"]
