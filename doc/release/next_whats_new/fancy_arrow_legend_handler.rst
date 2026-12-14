@@ -18,14 +18,14 @@ the instance in the legend by default.
 
    fwd = mpatches.FancyArrowPatch(
        u, v, connectionstyle="arc3,rad=0.2", color="b", linestyle="-",
-       arrowstyle="-|>", label="fwd", **fap_opts
+       arrowstyle="-|>", label="forward", **fap_opts
    )
    rev = mpatches.FancyArrowPatch(
        v, u, connectionstyle="arc3,rad=0.2", color="g", linestyle="--",
-       arrowstyle="->", label="rev", **fap_opts
+       arrowstyle="->", label="reverse", **fap_opts
    )
    bidir = mpatches.FancyArrowPatch(
-       u + 0.1, v - 0.1, color="r", arrowstyle="<->", label="bidir", **fap_opts
+       u + 0.1, v - 0.1, color="r", arrowstyle="<->", label="bidirectional", **fap_opts
    )
 
    for p in (fwd, rev, bidir):
