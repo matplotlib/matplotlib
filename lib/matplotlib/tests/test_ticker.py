@@ -591,6 +591,11 @@ class TestFixedLocator:
         fixed.set_params(nbins=7)
         assert fixed.nbins == 7
 
+    def test_subsampling_retains_zero_for_int8_minimum(self):
+        locations = np.array([-128, 0, 1], dtype=np.int8)
+        ticks = mticker.FixedLocator(locations, nbins=2).tick_values(None, None)
+        assert 0 in ticks
+
     @pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
     def test_nonfinite_locations(self, value):
         with pytest.raises(
