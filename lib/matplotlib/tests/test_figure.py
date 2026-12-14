@@ -353,6 +353,76 @@ def test_suptitle_subfigures():
     assert sf2.get_facecolor() == (1.0, 1.0, 1.0, 1.0)
 
 
+def _bbox_center(artist):
+    bbox = artist.get_window_extent()
+    return (bbox.x0 + bbox.x1) / 2, (bbox.y0 + bbox.y1) / 2
+
+
+@pytest.mark.parametrize('layout', [None, 'constrained', 'tight'])
+def test_suplabels_relative_to_axes(layout):
+    fig = plt.figure(layout=layout)
+    if layout is None:
+        # Asymmetric Axes layout, so that figure and Axes centers differ.
+        fig.subplots_adjust(left=0.3, right=0.95, bottom=0.25, top=0.9)
+    axs = fig.subplots(2, 2)
+    # With layout engines, large left/bottom decorations cause the asymmetry.
+    axs[0, 0].set_ylabel('ylabel', fontsize=60)
+    axs[1, 0].set_xlabel('xlabel', fontsize=60)
+    title = fig.suptitle('title', relative_to='axes')
+    xlabel = fig.supxlabel('xlabel', relative_to='axes')
+    ylabel = fig.supylabel('ylabel', relative_to='axes')
+    fig.draw_without_rendering()
+
+    bbox = mtransforms.Bbox.union([ax.bbox for ax in axs.flat])
+    xcenter = (bbox.x0 + bbox.x1) / 2
+    ycenter = (bbox.y0 + bbox.y1) / 2
+    assert abs(xcenter - fig.bbox.width / 2) > 20  # test is meaningful
+    assert abs(ycenter - fig.bbox.height / 2) > 20
+    assert _bbox_center(title)[0] == pytest.approx(xcenter)
+    assert _bbox_center(xlabel)[0] == pytest.approx(xcenter)
+    assert _bbox_center(ylabel)[1] == pytest.approx(ycenter)
+    # The other coordinate is still in figure coordinates.
+    if layout is None:
+        assert ylabel.get_window_extent().x0 == pytest.approx(
+            0.02 * fig.bbox.width)
+
+
+def test_suplabels_relative_to_axes_includes_colorbar_and_skips_invisible():
+    fig, axs = plt.subplots(1, 3)
+    cbar = fig.colorbar(axs[0].imshow([[0, 1]]), ax=axs[0])
+    axs[2].set_visible(False)
+    label = fig.supxlabel('xlabel', relative_to='axes')
+    fig.draw_without_rendering()
+    assert _bbox_center(label)[0] == pytest.approx(
+        (axs[0].bbox.x0 + max(axs[1].bbox.x1, cbar.ax.bbox.x1)) / 2)
+
+
+def test_suplabels_relative_to_axes_x_fraction_and_reset():
+    fig, ax = plt.subplots()
+    fig.subplots_adjust(left=0.4, right=0.8)
+    label = fig.supxlabel('xlabel', relative_to='axes', x=0, ha='left')
+    fig.draw_without_rendering()
+    assert label.get_window_extent().x0 == pytest.approx(ax.bbox.x0)
+    # Calling again without relative_to reverts to figure coordinates.
+    fig.supxlabel('xlabel', x=0, ha='left')
+    fig.draw_without_rendering()
+    assert label.get_window_extent().x0 == pytest.approx(0)
+
+
+def test_suplabels_relative_to_axes_no_axes():
+    # in case of no Axes fall back to figure
+    fig = plt.figure()
+    label = fig.supxlabel('xlabel', relative_to='axes')
+    fig.draw_without_rendering()
+    assert _bbox_center(label)[0] == pytest.approx(fig.bbox.width / 2)
+
+
+def test_suplabels_relative_to_invalid():
+    fig = plt.figure()
+    with pytest.raises(ValueError, match="'foo' is not a valid value"):
+        fig.supxlabel('xlabel', relative_to='foo')
+
+
 def test_get_suptitle_supxlabel_supylabel():
     fig, ax = plt.subplots()
     assert fig.get_suptitle() == ""

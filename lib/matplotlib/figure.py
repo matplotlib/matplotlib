@@ -58,7 +58,9 @@ import matplotlib.legend as mlegend
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
 from matplotlib.text import Text
-from matplotlib.transforms import (Affine2D, Bbox, BboxTransformTo, TransformedBbox)
+from matplotlib.transforms import (
+    Affine2D, Affine2DBase, Bbox, BboxTransformTo, TransformedBbox,
+    blended_transform_factory)
 
 _log = logging.getLogger(__name__)
 
@@ -66,6 +68,43 @@ _log = logging.getLogger(__name__)
 def _stale_figure_callback(self, val):
     if (fig := self.get_figure(root=False)) is not None:
         fig.stale = val
+
+
+class _SuplabelAxesTransform(Affine2DBase):
+    """
+    Transform for super labels positioned relative to the Axes frames.
+
+    Along the direction *axis* ('x' or 'y'), coordinates are fractions of the
+    union of the frames of the (sub)figure's Axes. In the other direction,
+    coordinates are (sub)figure coordinates.
+
+    The Axes positions can change at any time (e.g. through a layout engine or
+    `~.Axes.apply_aspect`) without notifying this transform. Therefore, the
+    matrix is evaluated anew on each request and never cached.
+    """
+
+    def __init__(self, fig, axis):
+        super().__init__()
+        self._fig = fig
+        self._axis = axis
+
+    def _get_axes_bbox(self):
+        """Return the union of the Axes frames in display coordinates."""
+        bboxes = [ax.bbox for ax in self._fig.axes if ax.get_visible()]
+        return Bbox.union(bboxes) if bboxes else self._fig.bbox
+
+    def get_matrix(self):
+        bbox_trans = BboxTransformTo(self._get_axes_bbox())
+        fig_trans = self._fig.transSubfigure
+        if self._axis == 'x':
+            trans = blended_transform_factory(bbox_trans, fig_trans)
+        else:
+            trans = blended_transform_factory(fig_trans, bbox_trans)
+        return trans.get_matrix()
+
+    def inverted(self):
+        # The base class caches the inverse; we must not.
+        return Affine2D(np.linalg.inv(self.get_matrix()))
 
 
 class _AxesStack:
@@ -392,7 +431,7 @@ class FigureBase(Artist):
         # docstring inherited
         return self.bbox
 
-    def _suplabels(self, t, info, **kwargs):
+    def _suplabels(self, t, info, *, relative_to='figure', **kwargs):
         """
         Add a centered %(name)s to the figure.
 
@@ -404,6 +443,18 @@ class FigureBase(Artist):
             The x location of the text in figure coordinates.
         y : float, default: %(y0)s
             The y location of the text in figure coordinates.
+        relative_to : {'figure', 'axes'}, default: 'figure'
+            The reference box for *%(along)s*:
+
+            - 'figure': *%(along)s* is given in figure coordinates.
+            - 'axes': *%(along)s* is given as a fraction of the bounding box of
+              the frames of all visible Axes in the figure, including
+              colorbars. E.g. with the default *%(along)s* = 0.5, the %(name)s
+              is centered on the Axes. The bounding box is evaluated at draw
+              time and thus follows changes of the Axes positions, e.g. by a
+              layout engine.
+
+            *%(other)s* is always given in figure coordinates.
         horizontalalignment, ha : {'center', 'left', 'right'}, default: %(ha)s
             The horizontal alignment of the text relative to (*x*, *y*).
         verticalalignment, va : {'top', 'center', 'bottom', 'baseline'}, \
@@ -433,6 +484,7 @@ default: %(va)s
             Additional kwargs are `matplotlib.text.Text` properties.
         """
 
+        _api.check_in_list(['figure', 'axes'], relative_to=relative_to)
         x = kwargs.pop('x', None)
         y = kwargs.pop('y', None)
         if info['name'] in ['_supxlabel', '_suptitle']:
@@ -452,6 +504,11 @@ default: %(va)s
         if 'fontproperties' not in kwargs:
             kwargs.setdefault('fontsize', mpl.rcParams[info['size']])
             kwargs.setdefault('fontweight', mpl.rcParams[info['weight']])
+
+        if 'transform' not in kwargs:
+            kwargs['transform'] = (
+                _SuplabelAxesTransform(self, info['along'])
+                if relative_to == 'axes' else self.transSubfigure)
 
         suplab = getattr(self, info['name'])
         if suplab is not None:
@@ -473,14 +530,14 @@ default: %(va)s
         setattr(self, name, None)
 
     @_docstring.Substitution(x0=0.5, y0=0.98, name='super title', ha='center',
-                             va='top', rc='title')
+                             va='top', rc='title', along='x', other='y')
     @_docstring.copy(_suplabels)
-    def suptitle(self, t, **kwargs):
+    def suptitle(self, t, *, relative_to='figure', **kwargs):
         # docstring from _suplabels...
-        info = {'name': '_suptitle', 'x0': 0.5, 'y0': 0.98,
+        info = {'name': '_suptitle', 'x0': 0.5, 'y0': 0.98, 'along': 'x',
                 'ha': 'center', 'va': 'top', 'rotation': 0,
                 'size': 'figure.titlesize', 'weight': 'figure.titleweight'}
-        return self._suplabels(t, info, **kwargs)
+        return self._suplabels(t, info, relative_to=relative_to, **kwargs)
 
     def get_suptitle(self):
         """Return the suptitle as string or an empty string if not set."""
@@ -488,14 +545,14 @@ default: %(va)s
         return "" if text_obj is None else text_obj.get_text()
 
     @_docstring.Substitution(x0=0.5, y0=0.01, name='super xlabel', ha='center',
-                             va='bottom', rc='label')
+                             va='bottom', rc='label', along='x', other='y')
     @_docstring.copy(_suplabels)
-    def supxlabel(self, t, **kwargs):
+    def supxlabel(self, t, *, relative_to='figure', **kwargs):
         # docstring from _suplabels...
-        info = {'name': '_supxlabel', 'x0': 0.5, 'y0': 0.01,
+        info = {'name': '_supxlabel', 'x0': 0.5, 'y0': 0.01, 'along': 'x',
                 'ha': 'center', 'va': 'bottom', 'rotation': 0,
                 'size': 'figure.labelsize', 'weight': 'figure.labelweight'}
-        return self._suplabels(t, info, **kwargs)
+        return self._suplabels(t, info, relative_to=relative_to, **kwargs)
 
     def get_supxlabel(self):
         """Return the supxlabel as string or an empty string if not set."""
@@ -503,15 +560,15 @@ default: %(va)s
         return "" if text_obj is None else text_obj.get_text()
 
     @_docstring.Substitution(x0=0.02, y0=0.5, name='super ylabel', ha='left',
-                             va='center', rc='label')
+                             va='center', rc='label', along='y', other='x')
     @_docstring.copy(_suplabels)
-    def supylabel(self, t, **kwargs):
+    def supylabel(self, t, *, relative_to='figure', **kwargs):
         # docstring from _suplabels...
-        info = {'name': '_supylabel', 'x0': 0.02, 'y0': 0.5,
+        info = {'name': '_supylabel', 'x0': 0.02, 'y0': 0.5, 'along': 'y',
                 'ha': 'left', 'va': 'center', 'rotation': 'vertical',
                 'rotation_mode': 'anchor', 'size': 'figure.labelsize',
                 'weight': 'figure.labelweight'}
-        return self._suplabels(t, info, **kwargs)
+        return self._suplabels(t, info, relative_to=relative_to, **kwargs)
 
     def get_supylabel(self):
         """Return the supylabel as string or an empty string if not set."""
