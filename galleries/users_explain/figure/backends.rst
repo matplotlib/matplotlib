@@ -99,6 +99,13 @@ Here is a detailed description of the configuration methods:
    use a different backend.  Therefore, you should avoid explicitly calling
    `~matplotlib.use` unless absolutely necessary.
 
+.. note::
+
+   On WSL 2 with WSLg, Matplotlib should be able to use an interactive backend
+   without a separate X server. If it instead selects ``Agg``, check that
+   WSLg is available and that ``DISPLAY`` and ``WAYLAND_DISPLAY`` are set;
+   for example, run ``echo "$DISPLAY"`` and ``echo "$WAYLAND_DISPLAY"``.
+
 .. _the-builtin-backends:
 
 The built-in backends
