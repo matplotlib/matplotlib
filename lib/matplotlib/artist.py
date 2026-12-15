@@ -1627,7 +1627,7 @@ class _CompoundArtist(Artist):
             return
         group_name = type(self).__name__.lower()
         renderer.open_group(group_name, gid=self.get_gid())
-        for child in self.get_children():
+        for child in sorted(self.get_children(), key=operator.attrgetter("zorder")):
             child.draw(renderer)
         renderer.close_group(group_name)
         self.stale = False

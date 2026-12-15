@@ -740,3 +740,18 @@ def test_compound_artist_adopt_child():
         assert c.get_figure(root=False) is fig
     assert child.get_transform() is ax.transData
     assert child_with_transform.get_transform() is ax.transAxes
+
+
+def test_compound_artist_draws_children_in_zorder_order():
+    children = [mlines.Line2D([0, 1], [0, 1], gid="high", zorder=3),
+                mlines.Line2D([0, 1], [0, 1], gid="low", zorder=1),
+                mlines.Line2D([0, 1], [0, 1], gid="low-second", zorder=1)]
+    group = _Group(children)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    svg = buf.getvalue()
+    # Sorted by zorder; children with equal zorder keep get_children() order.
+    assert (svg.index('id="low"') < svg.index('id="low-second"')
+            < svg.index('id="high"'))
