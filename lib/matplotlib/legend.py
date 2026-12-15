@@ -1293,8 +1293,8 @@ def _get_legend_handles(axs, legend_handler_map=None):
         for a in ax._children:
             if isinstance(a, (Line2D, Patch, Collection, Text)):
                 handles.append(a)
-            elif hasattr(a, 'get_legend_handles'):
-                handles.extend(a.get_legend_handles())
+            elif hasattr(a, '_get_legend_handles'):
+                handles.extend(a._get_legend_handles())
         handles += ax.containers
         return handles
 

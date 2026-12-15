@@ -99,6 +99,6 @@ class Pie(_CompoundArtist):
         """Return the Artists contained by the pie."""
         return [*self._shadows, *self.wedges, *cbook.flatten(self._texts)]
 
-    def get_legend_handles(self):
+    def _get_legend_handles(self):
         """Return the artists to be used as legend handles."""
         return list(self.wedges)

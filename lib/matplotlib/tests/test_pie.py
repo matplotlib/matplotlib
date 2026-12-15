@@ -4,6 +4,7 @@ import warnings
 import numpy as np
 import pytest
 
+import matplotlib.legend as mlegend
 import matplotlib.pyplot as plt
 from matplotlib import MatplotlibDeprecationWarning
 from matplotlib.patches import Patch, Shadow, Wedge
@@ -81,6 +82,17 @@ def test_pie_alpha(color, wedge_alpha, expected):
     # Pure blue over white: red = 255 * (1 - alpha).
     assert 1 - red / 255 == pytest.approx(expected, abs=0.01)
     assert pie.wedges[0].get_alpha() == wedge_alpha
+
+
+def test_pie_legend_entries_are_wedges():
+    fig, ax = plt.subplots()
+    pie = ax.pie([1, 2], labels=["a", "b"], labeldistance=None, shadow=True)
+    line, = ax.plot([0, 1], label="line")
+    handles, labels = mlegend._get_legend_handles_labels([ax])
+    assert handles == [*pie.wedges, line]
+    assert labels == ["a", "b", "line"]
+    # The hook Legend uses is private until compound artists are public.
+    assert not hasattr(pie, "get_legend_handles")
 
 
 _SUBLIST_WARNING = "Pie artist returned by Axes.pie"
