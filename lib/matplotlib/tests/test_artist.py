@@ -725,3 +725,18 @@ def test_compound_artist_tightbbox_is_union_of_children():
         [child.get_tightbbox(renderer) for child in children])
     np.testing.assert_array_equal(group.get_tightbbox(renderer).bounds, expected.bounds)
     assert _Group([]).get_tightbbox(renderer) is None
+
+
+def test_compound_artist_adopt_child():
+    group = _Group([])
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    child = mtext.Text(0, 0, "a")
+    child_with_transform = mtext.Text(0, 0, "b", transform=ax.transAxes)
+    for c in [child, child_with_transform]:
+        group.get_children().append(c)
+        group._adopt_child(c)
+        assert c.axes is ax
+        assert c.get_figure(root=False) is fig
+    assert child.get_transform() is ax.transData
+    assert child_with_transform.get_transform() is ax.transAxes

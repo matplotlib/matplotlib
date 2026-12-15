@@ -1609,6 +1609,18 @@ class _CompoundArtist(Artist):
         for child in self.get_children():
             child.set_transform(t)
 
+    def _adopt_child(self, child):
+        """
+        Pass this artist's figure, Axes and transform to *child*.
+
+        Subclasses call this for a child added after this artist was set up.  A
+        transform already set on *child* is kept.
+        """
+        child.set_figure(self.get_figure(root=False))
+        child.axes = self.axes
+        if not child.is_transform_set():
+            child.set_transform(self.get_transform())
+
     def draw(self, renderer):
         # docstring inherited
         if not self.get_visible():

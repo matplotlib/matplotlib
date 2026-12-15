@@ -70,12 +70,8 @@ class Pie(_CompoundArtist):
     def add_texts(self, texts):
         """Add a list of `~matplotlib.text.Text` objects to the pie artist."""
         self._texts.append(texts)
-        fig = self.get_figure(root=False)
         for t in texts:
-            t.set_figure(fig)
-            t.axes = self.axes
-            if not t.is_transform_set():
-                t.set_transform(self.get_transform())
+            self._adopt_child(t)
 
     def remove(self):
         super().remove()
