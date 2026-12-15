@@ -54,7 +54,7 @@ import logging
 import sys
 import threading
 import time
-from typing import IO, TYPE_CHECKING, cast, overload, Literal
+from typing import IO, TYPE_CHECKING, TextIO, cast, overload, Literal
 
 from cycler import cycler  # noqa: F401
 import matplotlib
@@ -822,18 +822,23 @@ def rcdefaults() -> None:
 
 
 @_copy_docstring_and_deprecators(matplotlib.artist.getp)
-def getp(obj, *args, **kwargs):
-    return matplotlib.artist.getp(obj, *args, **kwargs)
+def getp(obj: Artist, property: str | None = None) -> Any:
+    return matplotlib.artist.getp(obj, property)
 
 
 @_copy_docstring_and_deprecators(matplotlib.artist.get)
-def get(obj, *args, **kwargs):
-    return matplotlib.artist.get(obj, *args, **kwargs)
+def get(obj: Artist, property: str | None = None) -> Any:
+    return matplotlib.artist.get(obj, property)
 
 
 @_copy_docstring_and_deprecators(matplotlib.artist.setp)
-def setp(obj, *args, **kwargs):
-    return matplotlib.artist.setp(obj, *args, **kwargs)
+def setp(
+    obj: Artist | Iterable[Artist],
+    *args: Any,
+    file: TextIO | None = None,
+    **kwargs: Any,
+) -> list[Any] | None:
+    return matplotlib.artist.setp(obj, *args, file=file, **kwargs)
 
 
 def xkcd(
