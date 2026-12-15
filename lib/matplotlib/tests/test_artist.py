@@ -716,7 +716,7 @@ def test_compound_artist_draws_children_in_a_group():
 
 
 def test_compound_artist_tightbbox_is_union_of_children():
-    children = [mlines.Line2D([0, 1], [0, 1]), mtext.Text(5, 5, "a")]
+    children = [mlines.Line2D([0, 0.5], [0, 0.5]), mtext.Text(0.8, 0.8, "a")]
     group = _Group(children)
     fig, ax = plt.subplots()
     ax.add_artist(group)
@@ -755,3 +755,24 @@ def test_compound_artist_draws_children_in_zorder_order():
     # Sorted by zorder; children with equal zorder keep get_children() order.
     assert (svg.index('id="low"') < svg.index('id="low-second"')
             < svg.index('id="high"'))
+
+
+def test_compound_artist_passes_clip_region_to_children():
+    children = [mtext.Text(0, 0, "a"), mlines.Line2D([0, 1], [0, 1])]
+    group = _Group(children)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    late_child = mtext.Text(0, 0, "b")
+    group.get_children().append(late_child)
+    group._adopt_child(late_child)
+    for child in [*children, late_child]:
+        np.testing.assert_allclose(child.get_clip_box().bounds, ax.bbox.bounds)
+        assert child.get_clip_on() is True  # Children keep their own flag.
+
+    clip_path = mtransforms.TransformedPath(mpath.Path.unit_circle(), ax.transData)
+    group.set_clip_path(clip_path)
+    clip_box = mtransforms.Bbox([[0, 0], [10, 10]])
+    group.set_clip_box(clip_box)
+    for child in [*children, late_child]:
+        assert child.get_clip_path() is clip_path
+        assert child.get_clip_box() is clip_box

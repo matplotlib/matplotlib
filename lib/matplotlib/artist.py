@@ -1582,8 +1582,9 @@ class _CompoundArtist(Artist):
     Base class for an artist that owns other artists.
 
     The children are not added to the Axes or Figure themselves; the compound
-    artist is.  It passes the context it lives in (the figure, the Axes and the
-    transform) down to its children.
+    artist is.  It passes the context it lives in (the figure, the Axes, the
+    transform and the clip region) down to its children.  Each child keeps its
+    own clip_on flag.
 
     Subclasses must override `get_children` to return the child artists.
 
@@ -1609,17 +1610,33 @@ class _CompoundArtist(Artist):
         for child in self.get_children():
             child.set_transform(t)
 
+    def set_clip_box(self, clipbox):
+        # docstring inherited
+        super().set_clip_box(clipbox)
+        for child in self.get_children():
+            child.set_clip_box(clipbox)
+
+    def set_clip_path(self, path, transform=None):
+        # docstring inherited
+        super().set_clip_path(path, transform)
+        for child in self.get_children():
+            child.set_clip_path(path, transform)
+
     def _adopt_child(self, child):
         """
-        Pass this artist's figure, Axes and transform to *child*.
+        Pass this artist's figure, Axes, transform and clip region to *child*.
 
         Subclasses call this for a child added after this artist was set up.  A
-        transform already set on *child* is kept.
+        transform, clip box or clip path already set on *child* is kept.
         """
         child.set_figure(self.get_figure(root=False))
         child.axes = self.axes
         if not child.is_transform_set():
             child.set_transform(self.get_transform())
+        if child.get_clip_box() is None and self.get_clip_box() is not None:
+            child.set_clip_box(self.get_clip_box())
+        if child.get_clip_path() is None and self.get_clip_path() is not None:
+            child.set_clip_path(self.get_clip_path())
 
     def draw(self, renderer):
         # docstring inherited
