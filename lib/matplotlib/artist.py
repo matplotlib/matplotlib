@@ -1577,6 +1577,117 @@ Supported properties are
         return self._blend_mode
 
 
+@contextlib.contextmanager
+def _compounded_alpha(artist, alpha):
+    """
+    Temporarily multiply *artist*'s alpha by *alpha*.
+
+    The artist is neither marked stale nor reported as changed, neither when its
+    alpha is set nor when it is restored.
+    """
+    own_alpha = artist.get_alpha()
+    with cbook._setattr_cm(artist, stale_callback=None, pchanged=lambda: None):
+        artist.set_alpha(alpha * (1 if own_alpha is None else own_alpha))
+        try:
+            yield
+        finally:
+            artist.set_alpha(own_alpha)
+            artist.stale = False
+
+
+class _CompoundArtist(Artist):
+    """
+    Base class for an artist that owns other artists.
+
+    The children are not added to the Axes or Figure themselves; the compound
+    artist is.  It passes the context it lives in (the figure, the Axes, the
+    transform and the clip region) down to its children.  Each child keeps its
+    own clip_on flag.
+
+    At draw time, the artist's alpha is multiplied with each child's alpha; a
+    child without alpha gets the artist's alpha.  As with `.Artist.set_alpha`,
+    this replaces any alpha in the child's colors.
+
+    Subclasses must override `get_children` to return the child artists.
+
+    This class is private until a second plot type confirms the design; `.Pie` is
+    its only user.
+    """
+
+    @Artist.axes.setter
+    def axes(self, new_axes):
+        Artist.axes.fset(self, new_axes)
+        for child in self.get_children():
+            child.axes = new_axes
+
+    def set_figure(self, fig):
+        # docstring inherited
+        super().set_figure(fig)
+        for child in self.get_children():
+            child.set_figure(fig)
+
+    def set_transform(self, t):
+        # docstring inherited
+        super().set_transform(t)
+        for child in self.get_children():
+            child.set_transform(t)
+
+    def set_clip_box(self, clipbox):
+        # docstring inherited
+        super().set_clip_box(clipbox)
+        for child in self.get_children():
+            child.set_clip_box(clipbox)
+
+    def set_clip_path(self, path, transform=None):
+        # docstring inherited
+        super().set_clip_path(path, transform)
+        for child in self.get_children():
+            child.set_clip_path(path, transform)
+
+    def _adopt_child(self, child):
+        """
+        Pass this artist's figure, Axes, transform and clip region to *child*.
+
+        Subclasses call this for a child added after this artist was set up.  A
+        transform, clip box or clip path already set on *child* is kept.
+        """
+        child.set_figure(self.get_figure(root=False))
+        child.axes = self.axes
+        if not child.is_transform_set():
+            child.set_transform(self.get_transform())
+        if child.get_clip_box() is None and self.get_clip_box() is not None:
+            child.set_clip_box(self.get_clip_box())
+        if child.get_clip_path() is None and self.get_clip_path() is not None:
+            child.set_clip_path(self.get_clip_path())
+
+    def draw(self, renderer):
+        # docstring inherited
+        if not self.get_visible():
+            return
+        group_name = type(self).__name__.lower()
+        renderer.open_group(group_name, gid=self.get_gid())
+        alpha = self.get_alpha()
+        for child in sorted(self.get_children(), key=operator.attrgetter("zorder")):
+            if alpha is None:
+                child.draw(renderer)
+            else:
+                with _compounded_alpha(child, alpha):
+                    child.draw(renderer)
+        renderer.close_group(group_name)
+        self.stale = False
+
+    def get_tightbbox(self, renderer=None):
+        # docstring inherited
+        if renderer is None:
+            renderer = self.get_figure(root=True)._get_renderer()
+        bboxes = [
+            bbox
+            for child in self.get_children()
+            if (bbox := child.get_tightbbox(renderer)) is not None and bbox._is_finite()
+        ]
+        return Bbox.union(bboxes) if bboxes else None
+
+
 def _get_tightbbox_for_layout_only(obj, *args, **kwargs):
     """
     Matplotlib's `.Axes.get_tightbbox` and `.Axis.get_tightbbox` support a
@@ -1931,18 +2042,38 @@ class ArtistList(Sequence):
         parent_type = self._parent.__class__.__name__
         return f'<{parent_type}.ArtistList of {len(self)} {self._prop_name}>'
 
+    def _artists(self):
+        children = self._parent._children
+        owners = getattr(self._parent, "_deprecated_sublist_owners", None)
+        if not owners:  # Common case: same as before the deprecation.
+            return [artist for artist in children if self._type_check(artist)]
+        artists = []
+        included_parts = False
+        for artist in children:
+            if self._type_check(artist):
+                artists.append(artist)
+            if artist in owners:
+                parts = [part for part in artist._get_deprecated_axes_sublist_children()
+                         if self._type_check(part)]
+                artists.extend(parts)
+                included_parts = included_parts or bool(parts)
+        if included_parts:
+            _api.warn_deprecated("3.12", message=(
+                f"The wedges, shadows and labels of a pie chart are included in "
+                f"Axes.{self._prop_name} for backward compatibility. This is "
+                f"deprecated since %(since)s and they will no longer be included "
+                f"in %(removal)s. Access them via the Pie artist returned by "
+                f"Axes.pie() instead."))
+        return artists
+
     def __len__(self):
-        return sum(self._type_check(artist) for artist in self._parent._children)
+        return len(self._artists())
 
     def __iter__(self):
-        for artist in list(self._parent._children):
-            if self._type_check(artist):
-                yield artist
+        yield from self._artists()
 
     def __getitem__(self, key):
-        return [artist
-                for artist in self._parent._children
-                if self._type_check(artist)][key]
+        return self._artists()[key]
 
     def __add__(self, other):
         if isinstance(other, (list, ArtistList)):

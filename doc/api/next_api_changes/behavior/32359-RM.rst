@@ -1,0 +1,8 @@
+Axes.pie returns a Pie artist
+-----------------------------
+
+`~.Axes.pie` now returns a `.Pie` artist instead of a
+``matplotlib.container.PieContainer``.  The wedge patches, shadows and labels
+are children of the returned `.Pie` instead of the Axes; use ``Pie.wedges`` and
+`.Pie.texts` to access them.  They are still listed in ``Axes.patches`` and
+``Axes.texts``, but this is deprecated.

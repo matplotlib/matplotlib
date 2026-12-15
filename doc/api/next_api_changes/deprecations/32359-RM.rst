@@ -1,0 +1,13 @@
+matplotlib.container.PieContainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``matplotlib.container.PieContainer`` is deprecated.  `~.Axes.pie` now returns
+a `.Pie` artist, which collects the wedge patches, shadows and labels as child
+artists.  Use `.Pie` with its ``wedges`` and `.Pie.texts` attributes instead.
+
+Pie parts in ``Axes.patches`` and ``Axes.texts``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The wedges, shadows and labels of a pie created by `~.Axes.pie` are still listed
+in ``Axes.patches`` and ``Axes.texts``, but reading them from there is
+deprecated.  Access them via the `.Pie` returned by `~.Axes.pie` instead.

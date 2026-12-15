@@ -1,4 +1,5 @@
 import io
+import re
 from itertools import chain
 
 import numpy as np
@@ -12,6 +13,7 @@ import matplotlib.lines as mlines
 import matplotlib.path as mpath
 import matplotlib.transforms as mtransforms
 import matplotlib.collections as mcollections
+import matplotlib.text as mtext
 import matplotlib.artist as martist
 import matplotlib.backend_bases as mbackend_bases
 import matplotlib as mpl
@@ -659,3 +661,149 @@ def test_get_figure():
     assert ax.figure is sfig2
     assert fig.figure is fig
     assert sfig2.figure is fig
+
+
+class _Group(martist._CompoundArtist):
+    """A minimal compound artist, to test the base class without a pie."""
+
+    def __init__(self, children):
+        self._group_children = children
+        super().__init__()
+
+    def get_children(self):
+        return self._group_children
+
+
+def test_compound_artist_passes_context_to_children():
+    children = [mtext.Text(0, 0, "a"), mlines.Line2D([0, 1], [0, 1])]
+    group = _Group(children)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    for child in children:
+        assert child.axes is ax
+        assert child.get_figure(root=False) is fig
+        assert child.get_transform() is ax.transData
+
+    group.set_transform(ax.transAxes)
+    for child in children:
+        assert child.get_transform() is ax.transAxes
+
+    group.remove()
+    for child in children:
+        assert child.axes is None
+
+
+def test_compound_artist_draws_children_in_a_group():
+    children = [mlines.Line2D([0, 1], [0, 1], gid="line"),
+                mtext.Text(0, 0, "a", gid="text")]
+    group = _Group(children)
+    group.set_gid("group")
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    svg = buf.getvalue()
+    assert svg.index('<g id="group">') < svg.index('id="line"') < svg.index('id="text"')
+    assert not group.stale
+
+    group.set_visible(False)
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    svg = buf.getvalue()
+    assert 'id="group"' not in svg
+    assert 'id="line"' not in svg
+    assert 'id="text"' not in svg
+
+
+def test_compound_artist_tightbbox_is_union_of_children():
+    children = [mlines.Line2D([0, 0.5], [0, 0.5]), mtext.Text(0.8, 0.8, "a")]
+    group = _Group(children)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    renderer = fig.canvas.get_renderer()
+    expected = mtransforms.Bbox.union(
+        [child.get_tightbbox(renderer) for child in children])
+    np.testing.assert_array_equal(group.get_tightbbox(renderer).bounds, expected.bounds)
+    assert _Group([]).get_tightbbox(renderer) is None
+
+
+def test_compound_artist_adopt_child():
+    group = _Group([])
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    child = mtext.Text(0, 0, "a")
+    child_with_transform = mtext.Text(0, 0, "b", transform=ax.transAxes)
+    for c in [child, child_with_transform]:
+        group.get_children().append(c)
+        group._adopt_child(c)
+        assert c.axes is ax
+        assert c.get_figure(root=False) is fig
+    assert child.get_transform() is ax.transData
+    assert child_with_transform.get_transform() is ax.transAxes
+
+
+def test_compound_artist_draws_children_in_zorder_order():
+    children = [mlines.Line2D([0, 1], [0, 1], gid="high", zorder=3),
+                mlines.Line2D([0, 1], [0, 1], gid="low", zorder=1),
+                mlines.Line2D([0, 1], [0, 1], gid="low-second", zorder=1)]
+    group = _Group(children)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    svg = buf.getvalue()
+    # Sorted by zorder; children with equal zorder keep get_children() order.
+    assert (svg.index('id="low"') < svg.index('id="low-second"')
+            < svg.index('id="high"'))
+
+
+def test_compound_artist_passes_clip_region_to_children():
+    children = [mtext.Text(0, 0, "a"), mlines.Line2D([0, 1], [0, 1])]
+    group = _Group(children)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    late_child = mtext.Text(0, 0, "b")
+    group.get_children().append(late_child)
+    group._adopt_child(late_child)
+    for child in [*children, late_child]:
+        np.testing.assert_allclose(child.get_clip_box().bounds, ax.bbox.bounds)
+        assert child.get_clip_on() is True  # Children keep their own flag.
+
+    clip_path = mtransforms.TransformedPath(mpath.Path.unit_circle(), ax.transData)
+    group.set_clip_path(clip_path)
+    clip_box = mtransforms.Bbox([[0, 0], [10, 10]])
+    group.set_clip_box(clip_box)
+    for child in [*children, late_child]:
+        assert child.get_clip_path() is clip_path
+        assert child.get_clip_box() is clip_box
+
+
+def test_compound_artist_compounds_alpha():
+    with_alpha = mlines.Line2D([0, 1], [0, 1], alpha=0.4, gid="with-alpha")
+    without_alpha = mlines.Line2D([0, 1], [1, 0], gid="without-alpha")
+    group = _Group([with_alpha, without_alpha])
+    group.set_alpha(0.5)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    pchanged_calls = []
+    stale_calls = []
+    for child in [with_alpha, without_alpha]:
+        child.add_callback(lambda artist: pchanged_calls.append(artist))
+        child.stale_callback = lambda artist, val: stale_calls.append(artist)
+
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    svg = buf.getvalue()
+
+    def stroke_opacity(gid):
+        match = re.search(rf'id="{gid}">\s*<path [^>]*stroke-opacity: ([0-9.]+)', svg)
+        return float(match.group(1))
+
+    assert stroke_opacity("with-alpha") == pytest.approx(0.5 * 0.4)
+    assert stroke_opacity("without-alpha") == pytest.approx(0.5)
+    # Drawing leaves the children as they were, without side effects.
+    assert with_alpha.get_alpha() == 0.4
+    assert without_alpha.get_alpha() is None
+    assert pchanged_calls == []
+    assert stale_calls == []
