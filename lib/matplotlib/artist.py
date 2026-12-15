@@ -1620,6 +1620,17 @@ class _CompoundArtist(Artist):
         renderer.close_group(group_name)
         self.stale = False
 
+    def get_tightbbox(self, renderer=None):
+        # docstring inherited
+        if renderer is None:
+            renderer = self.get_figure(root=True)._get_renderer()
+        bboxes = [
+            bbox
+            for child in self.get_children()
+            if (bbox := child.get_tightbbox(renderer)) is not None and bbox._is_finite()
+        ]
+        return Bbox.union(bboxes) if bboxes else None
+
 
 def _get_tightbbox_for_layout_only(obj, *args, **kwargs):
     """

@@ -713,3 +713,15 @@ def test_compound_artist_draws_children_in_a_group():
     assert 'id="group"' not in svg
     assert 'id="line"' not in svg
     assert 'id="text"' not in svg
+
+
+def test_compound_artist_tightbbox_is_union_of_children():
+    children = [mlines.Line2D([0, 1], [0, 1]), mtext.Text(5, 5, "a")]
+    group = _Group(children)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    renderer = fig.canvas.get_renderer()
+    expected = mtransforms.Bbox.union(
+        [child.get_tightbbox(renderer) for child in children])
+    np.testing.assert_array_equal(group.get_tightbbox(renderer).bounds, expected.bounds)
+    assert _Group([]).get_tightbbox(renderer) is None

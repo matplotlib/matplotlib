@@ -1,6 +1,5 @@
 from matplotlib import cbook
 from .artist import _CompoundArtist
-from .transforms import Bbox
 
 
 class Pie(_CompoundArtist):
@@ -93,14 +92,3 @@ class Pie(_CompoundArtist):
     def get_legend_handles(self):
         """Return the artists to be used as legend handles."""
         return list(self.wedges)
-
-    def get_tightbbox(self, renderer=None):
-        # docstring inherited
-        if renderer is None:
-            renderer = self.get_figure(root=True)._get_renderer()
-        bboxes = [
-            bbox
-            for child in self.get_children()
-            if (bbox := child.get_tightbbox(renderer)) is not None and bbox._is_finite()
-        ]
-        return Bbox.union(bboxes) if bboxes else None
