@@ -1,4 +1,4 @@
-from .artist import Artist
+from .artist import Artist, _CompoundArtist
 from .backend_bases import RendererBase
 from .patches import Shadow, Wedge
 from .text import Text
@@ -8,7 +8,7 @@ from typing import Any
 
 from numpy import ndarray
 
-class Pie(Artist):
+class Pie(_CompoundArtist):
     wedges: list[Wedge]
     def __init__(
         self,

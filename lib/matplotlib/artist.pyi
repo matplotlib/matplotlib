@@ -160,6 +160,9 @@ class Artist:
     def set_blend_mode(self, blend_mode: BlendModeType) -> None: ...
     def get_blend_mode(self) -> str: ...
 
+class _CompoundArtist(Artist):
+    def _adopt_child(self, child: Artist) -> None: ...
+
 class ArtistInspector:
     oorig: Artist | type[Artist]
     o: type[Artist]
