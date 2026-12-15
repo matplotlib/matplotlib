@@ -1,21 +1,28 @@
+import collections
+import warnings
+
 import numpy as np
 import pytest
 
 import matplotlib.pyplot as plt
+from matplotlib import MatplotlibDeprecationWarning
+from matplotlib.patches import Patch, Shadow, Wedge
+from matplotlib.pie import Pie
+from matplotlib.text import Text
 
 
 def test_pie_remove():
     fig, ax = plt.subplots()
     pie = ax.pie([2, 3], wedge_labels=["foo", "bar"], autopct="%1.0f%%")
     ax.pie_label(pie, ["baz", "qux"])
-
-    assert len(ax.patches) == 0
-    assert len(ax.texts) == 0
     assert pie in ax._children
 
     pie.remove()
     assert pie not in ax._children
-    assert not ax.texts
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert not ax.patches
+        assert not ax.texts
 
 
 def test_pie_unpack_backcompat():
@@ -74,3 +81,104 @@ def test_pie_alpha(color, wedge_alpha, expected):
     # Pure blue over white: red = 255 * (1 - alpha).
     assert 1 - red / 255 == pytest.approx(expected, abs=0.01)
     assert pie.wedges[0].get_alpha() == wedge_alpha
+
+
+_SUBLIST_WARNING = "Pie artist returned by Axes.pie"
+
+
+def test_pie_parts_in_axes_sublists_deprecated():
+    fig, ax = plt.subplots()
+    pie = ax.pie([1, 2], labels=["a", "b"], labeldistance=1.1, autopct="%1.0f%%",
+                 shadow=True)
+    line, = ax.plot([0, 1])
+    shadows = [child for child in pie.get_children() if isinstance(child, Shadow)]
+    assert [shadow.patch for shadow in shadows] == pie.wedges
+
+    # Same order as when Axes.pie added the parts to the Axes directly: each
+    # wedge followed by its shadow, then the labels.
+    with pytest.warns(MatplotlibDeprecationWarning, match=_SUBLIST_WARNING):
+        assert list(ax.patches) == [pie.wedges[0], shadows[0],
+                                    pie.wedges[1], shadows[1]]
+    with pytest.warns(MatplotlibDeprecationWarning, match=_SUBLIST_WARNING):
+        assert [text.get_text() for text in ax.texts] == ["a", "b", "33%", "67%"]
+    with pytest.warns(MatplotlibDeprecationWarning, match=_SUBLIST_WARNING):
+        assert len(ax.patches) == 4
+    with pytest.warns(MatplotlibDeprecationWarning, match=_SUBLIST_WARNING):
+        assert ax.texts[-1].get_text() == "67%"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert list(ax.lines) == [line]  # No pie parts, so no warning.
+        assert list(ax.artists) == [pie]
+
+
+def test_pie_label_texts_in_axes_texts_deprecated():
+    fig, ax = plt.subplots()
+    pie = ax.pie([1, 2], wedge_labels=["x", "y"])
+    ax.pie_label(pie, ["p", "q"], distance=1.2)
+    with pytest.warns(MatplotlibDeprecationWarning, match=_SUBLIST_WARNING):
+        assert [text.get_text() for text in ax.texts] == ["x", "y", "", "", "p", "q"]
+
+
+def test_axes_sublists_without_pie_parts_do_not_warn():
+    fig, ax = plt.subplots()
+    patch = ax.add_patch(Wedge((0, 0), 1, 0, 90))
+    pie = ax.add_artist(Pie([Wedge((0, 0), 1, 90, 180)], np.array([1.0]), True))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        # A Pie that was not made by Axes.pie was never in the sublists.
+        assert list(ax.patches) == [patch]
+        assert list(ax.artists) == [pie]
+
+
+@pytest.mark.parametrize("remove", [lambda ax, pie: pie.remove(),
+                                    lambda ax, pie: ax.cla()])
+def test_removed_pie_parts_leave_axes_sublists(remove):
+    fig, ax = plt.subplots()
+    pie = ax.pie([1, 2], labels=["a", "b"], labeldistance=1.1)
+    remove(ax, pie)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert not ax.patches
+        assert not ax.texts
+
+
+def _make_pie_for_draw_count():
+    fig, ax = plt.subplots()
+    pie = ax.pie([1, 2, 3], labels=["a", "b", "c"], labeldistance=1.1,
+                 autopct="%1.0f%%", shadow=True)
+    return fig, ax, pie
+
+
+def _read_sublists(ax):
+    with pytest.warns(MatplotlibDeprecationWarning, match=_SUBLIST_WARNING):
+        list(ax.patches), list(ax.texts), len(ax.patches), ax.texts[0]
+
+
+@pytest.mark.parametrize("read_sublists", [False, True])
+def test_pie_parts_drawn_once(monkeypatch, read_sublists):
+    fig, ax, pie = _make_pie_for_draw_count()
+    if read_sublists:
+        _read_sublists(ax)
+    counts = collections.Counter()
+    for cls in (Patch, Text):
+        def draw(self, renderer, _orig=cls.draw):
+            counts[id(self)] += 1
+            return _orig(self, renderer)
+        monkeypatch.setattr(cls, "draw", draw)
+    fig.canvas.draw()
+    monkeypatch.undo()
+    parts = pie.get_children()  # Shadows, wedges and all labels.
+    assert len(parts) == 3 + 3 + 6
+    assert {id(part): counts[id(part)] for part in parts} == {
+        id(part): 1 for part in parts}
+
+
+def test_reading_axes_sublists_does_not_change_rendering():
+    images = []
+    for read_sublists in [False, True]:
+        fig, ax, pie = _make_pie_for_draw_count()
+        if read_sublists:
+            _read_sublists(ax)
+        fig.canvas.draw()
+        images.append(np.asarray(fig.canvas.buffer_rgba()).copy())
+    np.testing.assert_array_equal(images[0], images[1])

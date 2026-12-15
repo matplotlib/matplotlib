@@ -3802,6 +3802,9 @@ or pandas.DataFrame
 
         pie = Pie(slices, x, normalize, shadows)
         self.add_artist(pie)
+        # Deprecated since 3.12: keep listing the pie's parts in Axes.patches and
+        # Axes.texts, where Axes.pie used to put them (see `.ArtistList`).
+        self._deprecated_sublist_owners.add(pie)
         for w in slices:
             self._update_patch_limits(w)
 

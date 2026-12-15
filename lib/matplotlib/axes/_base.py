@@ -1391,6 +1391,7 @@ class _AxesBase(martist.Artist):
             chld.axes = None
         # Use list.clear to break the `artist._remove_method` reference cycle
         old_children.clear()
+        self._deprecated_sublist_owners = set()  # Pies from Axes.pie; see ArtistList.
         self._mouseover_set = _OrderedSet()
         self.child_axes = []
         self._current_image = None  # strictly for pyplot via _sci, _gci

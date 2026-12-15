@@ -74,7 +74,21 @@ class Pie(_CompoundArtist):
             self._adopt_child(t)
 
     def remove(self):
+        # docstring inherited
+        if self.axes is not None:
+            self.axes._deprecated_sublist_owners.discard(self)
         super().remove()
+
+    def _get_deprecated_axes_sublist_children(self):
+        # Before 3.12, Axes.pie added these artists to the Axes directly, so they
+        # appeared in Axes.patches and Axes.texts.  `.ArtistList` still includes
+        # them, with a deprecation warning.  The order matches the old one: each
+        # wedge followed by its shadow, then the labels.
+        if self._shadows:
+            patches = [p for pair in zip(self.wedges, self._shadows) for p in pair]
+        else:
+            patches = list(self.wedges)
+        return [*patches, *cbook.flatten(self._texts)]
 
     def __getitem__(self, key):
         # needed to support unpacking into a tuple for backward compatibility of the

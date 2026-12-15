@@ -2042,18 +2042,38 @@ class ArtistList(Sequence):
         parent_type = self._parent.__class__.__name__
         return f'<{parent_type}.ArtistList of {len(self)} {self._prop_name}>'
 
+    def _artists(self):
+        children = self._parent._children
+        owners = getattr(self._parent, "_deprecated_sublist_owners", None)
+        if not owners:  # Common case: same as before the deprecation.
+            return [artist for artist in children if self._type_check(artist)]
+        artists = []
+        included_parts = False
+        for artist in children:
+            if self._type_check(artist):
+                artists.append(artist)
+            if artist in owners:
+                parts = [part for part in artist._get_deprecated_axes_sublist_children()
+                         if self._type_check(part)]
+                artists.extend(parts)
+                included_parts = included_parts or bool(parts)
+        if included_parts:
+            _api.warn_deprecated("3.12", message=(
+                f"The wedges, shadows and labels of a pie chart are included in "
+                f"Axes.{self._prop_name} for backward compatibility. This is "
+                f"deprecated since %(since)s and they will no longer be included "
+                f"in %(removal)s. Access them via the Pie artist returned by "
+                f"Axes.pie() instead."))
+        return artists
+
     def __len__(self):
-        return sum(self._type_check(artist) for artist in self._parent._children)
+        return len(self._artists())
 
     def __iter__(self):
-        for artist in list(self._parent._children):
-            if self._type_check(artist):
-                yield artist
+        yield from self._artists()
 
     def __getitem__(self, key):
-        return [artist
-                for artist in self._parent._children
-                if self._type_check(artist)][key]
+        return self._artists()[key]
 
     def __add__(self, other):
         if isinstance(other, (list, ArtistList)):
