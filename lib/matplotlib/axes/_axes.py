@@ -3686,8 +3686,9 @@ or pandas.DataFrame
         .. versionchanged:: 3.12
            The returned `.Pie` artist replaces the deprecated
            ``matplotlib.container.PieContainer``.  The wedges, shadows and
-           labels are now children of the returned artist instead of being
-           added to the Axes directly.
+           labels are now children of the returned artist.  They are still
+           listed in ``Axes.patches`` and ``Axes.texts``, but this is
+           deprecated.
 
         Notes
         -----
