@@ -690,3 +690,26 @@ def test_compound_artist_passes_context_to_children():
     group.remove()
     for child in children:
         assert child.axes is None
+
+
+def test_compound_artist_draws_children_in_a_group():
+    children = [mlines.Line2D([0, 1], [0, 1], gid="line"),
+                mtext.Text(0, 0, "a", gid="text")]
+    group = _Group(children)
+    group.set_gid("group")
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    svg = buf.getvalue()
+    assert svg.index('<g id="group">') < svg.index('id="line"') < svg.index('id="text"')
+    assert not group.stale
+
+    group.set_visible(False)
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    svg = buf.getvalue()
+    assert 'id="group"' not in svg
+    assert 'id="line"' not in svg
+    assert 'id="text"' not in svg

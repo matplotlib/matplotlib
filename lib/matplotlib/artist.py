@@ -1609,6 +1609,17 @@ class _CompoundArtist(Artist):
         for child in self.get_children():
             child.set_transform(t)
 
+    def draw(self, renderer):
+        # docstring inherited
+        if not self.get_visible():
+            return
+        group_name = type(self).__name__.lower()
+        renderer.open_group(group_name, gid=self.get_gid())
+        for child in self.get_children():
+            child.draw(renderer)
+        renderer.close_group(group_name)
+        self.stale = False
+
 
 def _get_tightbbox_for_layout_only(obj, *args, **kwargs):
     """

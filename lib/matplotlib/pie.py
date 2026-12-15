@@ -86,20 +86,6 @@ class Pie(_CompoundArtist):
         # Axes.pie return value
         return (self.wedges, *self._texts)[key]
 
-    def draw(self, renderer):
-        if not self.get_visible():
-            return
-        renderer.open_group("pie", gid=self.get_gid())
-        for s in self._shadows:
-            s.draw(renderer)
-        for w in self.wedges:
-            w.draw(renderer)
-        for t_list in self._texts:
-            for t in t_list:
-                t.draw(renderer)
-        renderer.close_group("pie")
-        self.stale = False
-
     def get_children(self):
         """Return the Artists contained by the pie."""
         return [*self._shadows, *self.wedges, *cbook.flatten(self._texts)]
