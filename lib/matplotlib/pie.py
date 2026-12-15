@@ -1,9 +1,9 @@
 from matplotlib import cbook
-from .artist import Artist
+from .artist import _CompoundArtist
 from .transforms import Bbox
 
 
-class Pie(Artist):
+class Pie(_CompoundArtist):
     """
     Compound Artist representing a pie chart.
 
@@ -118,34 +118,3 @@ class Pie(Artist):
             if (bbox := child.get_tightbbox(renderer)) is not None and bbox._is_finite()
         ]
         return Bbox.union(bboxes) if bboxes else None
-
-    @Artist.axes.setter
-    def axes(self, new_axes):
-        Artist.axes.fset(self, new_axes)
-        for s in self._shadows:
-            s.axes = new_axes
-        for w in self.wedges:
-            w.axes = new_axes
-        for t_list in self._texts:
-            for t in t_list:
-                t.axes = new_axes
-
-    def set_transform(self, t):
-        super().set_transform(t)
-        for s in self._shadows:
-            s.set_transform(t)
-        for w in self.wedges:
-            w.set_transform(t)
-        for t_list in self._texts:
-            for txt in t_list:
-                txt.set_transform(t)
-
-    def set_figure(self, fig):
-        super().set_figure(fig)
-        for s in self._shadows:
-            s.set_figure(fig)
-        for w in self.wedges:
-            w.set_figure(fig)
-        for t_list in self._texts:
-            for t in t_list:
-                t.set_figure(fig)

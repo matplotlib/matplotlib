@@ -12,6 +12,7 @@ import matplotlib.lines as mlines
 import matplotlib.path as mpath
 import matplotlib.transforms as mtransforms
 import matplotlib.collections as mcollections
+import matplotlib.text as mtext
 import matplotlib.artist as martist
 import matplotlib.backend_bases as mbackend_bases
 import matplotlib as mpl
@@ -659,3 +660,33 @@ def test_get_figure():
     assert ax.figure is sfig2
     assert fig.figure is fig
     assert sfig2.figure is fig
+
+
+class _Group(martist._CompoundArtist):
+    """A minimal compound artist, to test the base class without a pie."""
+
+    def __init__(self, children):
+        self._group_children = children
+        super().__init__()
+
+    def get_children(self):
+        return self._group_children
+
+
+def test_compound_artist_passes_context_to_children():
+    children = [mtext.Text(0, 0, "a"), mlines.Line2D([0, 1], [0, 1])]
+    group = _Group(children)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    for child in children:
+        assert child.axes is ax
+        assert child.get_figure(root=False) is fig
+        assert child.get_transform() is ax.transData
+
+    group.set_transform(ax.transAxes)
+    for child in children:
+        assert child.get_transform() is ax.transAxes
+
+    group.remove()
+    for child in children:
+        assert child.axes is None

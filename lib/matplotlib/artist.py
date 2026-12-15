@@ -1577,6 +1577,39 @@ Supported properties are
         return self._blend_mode
 
 
+class _CompoundArtist(Artist):
+    """
+    Base class for an artist that owns other artists.
+
+    The children are not added to the Axes or Figure themselves; the compound
+    artist is.  It passes the context it lives in (the figure, the Axes and the
+    transform) down to its children.
+
+    Subclasses must override `get_children` to return the child artists.
+
+    This class is private until a second plot type confirms the design; `.Pie` is
+    its only user.
+    """
+
+    @Artist.axes.setter
+    def axes(self, new_axes):
+        Artist.axes.fset(self, new_axes)
+        for child in self.get_children():
+            child.axes = new_axes
+
+    def set_figure(self, fig):
+        # docstring inherited
+        super().set_figure(fig)
+        for child in self.get_children():
+            child.set_figure(fig)
+
+    def set_transform(self, t):
+        # docstring inherited
+        super().set_transform(t)
+        for child in self.get_children():
+            child.set_transform(t)
+
+
 def _get_tightbbox_for_layout_only(obj, *args, **kwargs):
     """
     Matplotlib's `.Axes.get_tightbbox` and `.Axis.get_tightbbox` support a
