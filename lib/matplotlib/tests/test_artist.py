@@ -1,4 +1,5 @@
 import io
+import re
 from itertools import chain
 
 import numpy as np
@@ -776,3 +777,33 @@ def test_compound_artist_passes_clip_region_to_children():
     for child in [*children, late_child]:
         assert child.get_clip_path() is clip_path
         assert child.get_clip_box() is clip_box
+
+
+def test_compound_artist_compounds_alpha():
+    with_alpha = mlines.Line2D([0, 1], [0, 1], alpha=0.4, gid="with-alpha")
+    without_alpha = mlines.Line2D([0, 1], [1, 0], gid="without-alpha")
+    group = _Group([with_alpha, without_alpha])
+    group.set_alpha(0.5)
+    fig, ax = plt.subplots()
+    ax.add_artist(group)
+    pchanged_calls = []
+    stale_calls = []
+    for child in [with_alpha, without_alpha]:
+        child.add_callback(lambda artist: pchanged_calls.append(artist))
+        child.stale_callback = lambda artist, val: stale_calls.append(artist)
+
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    svg = buf.getvalue()
+
+    def stroke_opacity(gid):
+        match = re.search(rf'id="{gid}">\s*<path [^>]*stroke-opacity: ([0-9.]+)', svg)
+        return float(match.group(1))
+
+    assert stroke_opacity("with-alpha") == pytest.approx(0.5 * 0.4)
+    assert stroke_opacity("without-alpha") == pytest.approx(0.5)
+    # Drawing leaves the children as they were, without side effects.
+    assert with_alpha.get_alpha() == 0.4
+    assert without_alpha.get_alpha() is None
+    assert pchanged_calls == []
+    assert stale_calls == []

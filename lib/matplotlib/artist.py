@@ -1577,6 +1577,24 @@ Supported properties are
         return self._blend_mode
 
 
+@contextlib.contextmanager
+def _compounded_alpha(artist, alpha):
+    """
+    Temporarily multiply *artist*'s alpha by *alpha*.
+
+    The artist is neither marked stale nor reported as changed, neither when its
+    alpha is set nor when it is restored.
+    """
+    own_alpha = artist.get_alpha()
+    with cbook._setattr_cm(artist, stale_callback=None, pchanged=lambda: None):
+        artist.set_alpha(alpha * (1 if own_alpha is None else own_alpha))
+        try:
+            yield
+        finally:
+            artist.set_alpha(own_alpha)
+            artist.stale = False
+
+
 class _CompoundArtist(Artist):
     """
     Base class for an artist that owns other artists.
@@ -1585,6 +1603,10 @@ class _CompoundArtist(Artist):
     artist is.  It passes the context it lives in (the figure, the Axes, the
     transform and the clip region) down to its children.  Each child keeps its
     own clip_on flag.
+
+    At draw time, the artist's alpha is multiplied with each child's alpha; a
+    child without alpha gets the artist's alpha.  As with `.Artist.set_alpha`,
+    this replaces any alpha in the child's colors.
 
     Subclasses must override `get_children` to return the child artists.
 
@@ -1644,8 +1666,13 @@ class _CompoundArtist(Artist):
             return
         group_name = type(self).__name__.lower()
         renderer.open_group(group_name, gid=self.get_gid())
+        alpha = self.get_alpha()
         for child in sorted(self.get_children(), key=operator.attrgetter("zorder")):
-            child.draw(renderer)
+            if alpha is None:
+                child.draw(renderer)
+            else:
+                with _compounded_alpha(child, alpha):
+                    child.draw(renderer)
         renderer.close_group(group_name)
         self.stale = False
 
