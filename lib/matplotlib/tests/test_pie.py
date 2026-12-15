@@ -7,6 +7,7 @@ import pytest
 import matplotlib.legend as mlegend
 import matplotlib.pyplot as plt
 from matplotlib import MatplotlibDeprecationWarning
+from matplotlib.backend_bases import MouseEvent
 from matplotlib.patches import Patch, Shadow, Wedge
 from matplotlib.pie import Pie
 from matplotlib.text import Text
@@ -93,6 +94,29 @@ def test_pie_legend_entries_are_wedges():
     assert labels == ["a", "b", "line"]
     # The hook Legend uses is private until compound artists are public.
     assert not hasattr(pie, "get_legend_handles")
+
+
+def test_pie_parts_picked_individually():
+    fig, ax = plt.subplots()
+    pie = ax.pie([1, 1], startangle=90)  # Wedge 0 is the left half.
+    left, right = ax.pie_label(pie, ["left", "right"], distance=1.3)
+    for part in pie.get_children():
+        part.set_picker(True)
+    fig.canvas.draw()
+    picked = []
+    fig.canvas.mpl_connect("pick_event", lambda event: picked.append(event.artist))
+
+    def click(x, y):
+        picked.clear()
+        MouseEvent("button_press_event", fig.canvas, x, y, 1)._process()
+        return picked
+
+    assert click(*ax.transData.transform((-0.5, 0))) == [pie.wedges[0]]
+    assert click(*ax.transData.transform((0.5, 0))) == [pie.wedges[1]]
+    for label in [left, right]:
+        center = label.get_window_extent().get_points().mean(axis=0)
+        assert click(*center) == [label]
+    assert click(*ax.transData.transform((0, 1.2))) == []
 
 
 _SUBLIST_WARNING = "Pie artist returned by Axes.pie"
