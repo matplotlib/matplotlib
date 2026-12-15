@@ -12,6 +12,7 @@ import matplotlib.lines as mlines
 import matplotlib.path as mpath
 import matplotlib.transforms as mtransforms
 import matplotlib.collections as mcollections
+import matplotlib.hatch as mhatch
 import matplotlib.artist as martist
 import matplotlib.backend_bases as mbackend_bases
 import matplotlib as mpl
@@ -184,6 +185,42 @@ def test_hatching():
 
     ax.set_xlim(0, 7)
     ax.set_ylim(0, 9)
+
+
+def test_dashed_hatch_is_valid():
+    # '_' must be accepted without the invalid-hatch deprecation warning
+    # (warnings are errors in the test suite).
+    rect = mpatches.Rectangle((0, 0), 1, 1, hatch='_')
+    assert rect.get_hatch() == '_'
+    coll = mcollections.PatchCollection([], hatch='_')
+    assert coll.get_hatch() == '_'
+
+
+def test_dashed_hatch_path():
+    path = mhatch.get_path('_', density=6)
+    assert len(path.vertices) > 0
+    # Repeating the character increases density, as for other hatches.
+    assert len(mhatch.get_path('__', density=6).vertices) > len(path.vertices)
+    # Dashes are horizontal: each dash is drawn as 4 vertices (out and back),
+    # and all 4 share the same y value.
+    ys = path.vertices[:, 1].reshape(-1, 4)
+    assert np.all(ys == ys[:, :1])
+    assert mhatch.Dashes('_', 6).num_rows == 6
+
+
+@image_comparison(['dashed_hatch.png'], remove_text=True, style='mpl20')
+def test_dashed_hatch():
+    fig, ax = plt.subplots()
+    # Single, double density, and combined with another hatch.
+    for i, hatch in enumerate(['_', '__', '_|']):
+        ax.add_patch(mpatches.Rectangle((i * 1.2, 0), 1, 1,
+                                        hatch=hatch, fill=False))
+    # Also through a Collection.
+    ax.add_collection(mcollections.RegularPolyCollection(
+        4, sizes=[8000], offsets=[(4.3, 0.5)],
+        offset_transform=ax.transData, hatch='_', facecolor='none'))
+    ax.set_xlim(-0.1, 5.0)
+    ax.set_ylim(-0.1, 1.1)
 
 
 def test_remove():
