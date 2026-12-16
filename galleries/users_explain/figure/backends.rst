@@ -220,7 +220,7 @@ wxAgg     Agg rendering to a wxWidgets_ canvas (requires wxPython_ 4).
 .. _`Qt for Python`: https://doc.qt.io/qtforpython/
 .. _Qt: https://qt.io/
 .. _GTK: https://www.gtk.org/
-.. _Tk: https://www.tcl.tk/
+.. _Tk: https://www.tcl-lang.org/
 .. _wxWidgets: https://www.wxwidgets.org/
 .. _ipympl: https://www.matplotlib.org/ipympl
 
