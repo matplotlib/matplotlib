@@ -626,6 +626,13 @@ class FigureManagerTk(FigureManagerBase):
         # but it leaks if no tk event loop is running. Therefore we explicitly
         # check for an event loop and choose our best guess.
         def delayed_destroy():
+            # The blit command keeps the Tcl interpreter alive unless it
+            # is deleted explicitly. Fixed in 3.13.15, 3.14.7 and 3.15.0:
+            # https://github.com/python/cpython/pull/152294
+            if (sys.version_info < (3, 15)
+                    and self.window.tk.call("info", "commands", _blit_tcl_name)):
+                self.window.tk.deletecommand(_blit_tcl_name)
+
             self.window.destroy()
 
             if self._owns_mainloop and not Gcf.get_num_fig_managers():
