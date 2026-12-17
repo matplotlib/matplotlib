@@ -555,6 +555,10 @@ class Quiver(mcollections.PolyCollection):
         self.set_UVC(U, V, C)
         self._dpi_at_last_init = None
 
+    def _default_width(self, span):
+        sn = np.clip(math.sqrt(self.N), 8, 25)
+        return 0.06 * span / sn
+
     def _init(self):
         """
         Initialization delayed until first draw;
@@ -566,8 +570,7 @@ class Quiver(mcollections.PolyCollection):
             trans = self._set_transform()
             self.span = trans.inverted().transform_bbox(self.axes.bbox).width
             if self.width is None:
-                sn = np.clip(math.sqrt(self.N), 8, 25)
-                self.width = 0.06 * self.span / sn
+                self.width = self._default_width(self.span)
 
             # _make_verts sets self.scale if not already specified
             if (self._dpi_at_last_init != self.axes.get_figure(root=True).dpi
@@ -655,9 +658,20 @@ class Quiver(mcollections.PolyCollection):
         lengths = np.hypot(*dxy.T) / eps
         return angles, lengths
 
-    # XY is stacked [X, Y].
-    # See quiver() doc for meaning of X, Y, U, V, angles.
-    def _make_verts(self, XY, U, V, angles):
+    def _resolve_arrows(
+        self, XY, U, V, angles, *, trans_scale=None, span=None, width=None
+    ):
+        """
+        Compute resolved arrow lengths (in arrow-width units), display angles
+        (in radians, counter-clockwise from the positive display x-axis), and
+        the resolved scale without mutating *self*.
+        """
+        if trans_scale is None:
+            trans_scale = self._trans_scale
+        if span is None:
+            span = self.span
+        if width is None:
+            width = self.width
         uv = (U + V * 1j)
         str_angles = angles if isinstance(angles, str) else ''
         if str_angles == 'xy' and self.scale_units == 'xy':
@@ -677,7 +691,8 @@ class Quiver(mcollections.PolyCollection):
         else:
             a = np.abs(uv)
 
-        if self.scale is None:
+        scale = self.scale
+        if scale is None:
             sn = max(10, math.sqrt(self.N))
             if self.Umask is not ma.nomask:
                 amean = a[~self.Umask].mean()
@@ -685,28 +700,87 @@ class Quiver(mcollections.PolyCollection):
                 amean = a.mean()
             # crude auto-scaling
             # scale is typical arrow length as a multiple of the arrow width
-            scale = 1.8 * amean * sn / self.span
+            auto_scale = 1.8 * amean * sn / span
 
         if self.scale_units is None:
-            if self.scale is None:
-                self.scale = scale
+            if scale is None:
+                scale = auto_scale
             widthu_per_lenu = 1.0
         else:
             if self.scale_units == 'xy':
                 dx = 1
             else:
                 dx = self._dots_per_unit(self.scale_units)
-            widthu_per_lenu = dx / self._trans_scale
-            if self.scale is None:
-                self.scale = scale * widthu_per_lenu
-        length = a * (widthu_per_lenu / (self.scale * self.width))
-        X, Y = self._h_arrows(length)
+            widthu_per_lenu = dx / trans_scale
+            if scale is None:
+                scale = auto_scale * widthu_per_lenu
+        length = a * (widthu_per_lenu / (scale * width))
         if str_angles == 'xy':
             theta = angles
         elif str_angles == 'uv':
             theta = np.angle(uv)
         else:
             theta = ma.masked_invalid(np.deg2rad(angles)).filled(0)
+        return length, theta, scale
+
+    def get_lengths_and_angles(self):
+        """
+        Return the resolved arrow lengths and angles in display coordinates.
+
+        Values are computed as a snapshot for the current figure DPI, axes
+        size, and axes limits without mutating the artist; resizing the figure,
+        changing limits, or saving at a different DPI will change them.
+
+        The returned lengths are the unclipped vector lengths before draw-time
+        substitution: when drawn, arrows longer than ``2**16`` arrow-width
+        units are capped at that maximum, and vectors shorter than
+        ``minlength`` arrow-width units are drawn as dots rather than arrows.
+
+        Returns
+        -------
+        lengths : (N,) `numpy.ndarray` of float
+            Unclipped arrow length in display coordinates (pixels) for each
+            vector, after applying *units*, *scale*, and *scale_units*.
+            Masked entries are ``nan``.
+        angles : (N,) `numpy.ndarray` of float
+            Resolved arrow angle in radians, measured counter-clockwise from
+            the positive display x-axis.  Masked entries are ``nan``.
+        """
+        if self.axes is None:
+            raise RuntimeError(
+                "Quiver must be added to an Axes before getting lengths and angles."
+            )
+        if self.N == 0:
+            return np.empty(0, dtype=float), np.empty(0, dtype=float)
+        trans_scale = self._dots_per_unit(self.units)
+        span = self.axes.bbox.width / trans_scale
+        width = self.width if self.width is not None else self._default_width(span)
+        length, theta, _ = self._resolve_arrows(
+            self.XY, self.U, self.V, self.angles,
+            trans_scale=trans_scale, span=span, width=width,
+        )
+        lengths = np.broadcast_to(
+            np.ravel(np.asarray(length, dtype=float)) * (width * trans_scale),
+            (self.N,),
+        ).copy()
+        angles = np.broadcast_to(
+            np.ravel(np.asarray(theta, dtype=float)),
+            (self.N,),
+        ).copy()
+        if self.Umask is not ma.nomask:
+            mask = np.broadcast_to(self.Umask, (self.N,))
+            lengths[mask] = np.nan
+            angles[mask] = np.nan
+        return lengths, angles
+
+    # XY is stacked [X, Y].
+    # See quiver() doc for meaning of X, Y, U, V, angles.
+    def _make_verts(self, XY, U, V, angles):
+        """Return arrow polygon vertices in arrow-width units."""
+        length, theta, scale = self._resolve_arrows(XY, U, V, angles)
+        if self.scale is None:
+            self.scale = scale
+        X, Y = self._h_arrows(length)
         theta = theta.reshape((-1, 1))  # for broadcasting
         xy = (X + Y * 1j) * np.exp(1j * theta) * self.width
         XY = np.stack((xy.real, xy.imag), axis=2)
