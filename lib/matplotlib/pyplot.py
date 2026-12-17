@@ -782,6 +782,13 @@ def pause(interval: float) -> None:
 
     If there is no active figure, sleep for *interval* seconds instead.
 
+    Parameters
+    ----------
+    interval : float
+        The time to run the GUI event loop, in seconds. If 0 or negative, the event loop
+        runs forever, or until interrupted by some other means (e.g., pressing
+        :kbd:`Control+C` on the interactive prompt.)
+
     See Also
     --------
     matplotlib.animation : Proper animations
