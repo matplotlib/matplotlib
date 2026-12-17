@@ -81,6 +81,16 @@ _blit_args = {}
 _blit_tcl_name = "mpl_blit_" + uuid.uuid4().hex
 
 
+def _tcl_command_exists(tkapp, name):
+    """
+    Return whether the Tcl interpreter *tkapp* has a command called *name*.
+
+    ``info commands <pattern>`` returns the matching command names given as
+    a tuple, or an empty string if the command does not exist.
+    """
+    return bool(tkapp.call("info", "commands", name))
+
+
 def _blit(argsid):
     """
     Thin wrapper to blit called via tkapp.call.
@@ -89,7 +99,7 @@ def _blit(argsid):
     the ``_blit_args`` dict, since arguments cannot be passed directly.
     """
     photoimage, data, offsets, bbox, comp_rule = _blit_args.pop(argsid)
-    if not photoimage.tk.call("info", "commands", photoimage):
+    if not _tcl_command_exists(photoimage.tk, str(photoimage)):
         return
     _tkagg.blit(photoimage.tk.interpaddr(), str(photoimage), data, comp_rule, offsets,
                 bbox)
@@ -638,6 +648,13 @@ class FigureManagerTk(FigureManagerBase):
         # but it leaks if no tk event loop is running. Therefore we explicitly
         # check for an event loop and choose our best guess.
         def delayed_destroy():
+            # The blit command keeps the Tcl interpreter alive unless it
+            # is deleted explicitly. Fixed in 3.13.15, 3.14.7 and 3.15.0:
+            # https://github.com/python/cpython/pull/152294
+            if (sys.version_info < (3, 15)
+                    and _tcl_command_exists(self.window.tk, _blit_tcl_name)):
+                self.window.tk.deletecommand(_blit_tcl_name)
+
             self.window.destroy()
 
             if self._owns_mainloop and not Gcf.get_num_fig_managers():
