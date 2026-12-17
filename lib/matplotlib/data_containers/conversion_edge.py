@@ -40,11 +40,11 @@ class Edge:
     weight: float = 1
     invertable: bool = True
 
-    def evaluate(self, input: dict[str, Any]) -> dict[str, Any]:
+    def evaluate(self, input):
         return input
 
     @property
-    def inverse(self) -> "Edge":
+    def inverse(self):
         if type(self) is Edge and self.invertable:
             return Edge(self.name + "_r", self.output, self.input, self.weight)
         raise NotImplementedError
@@ -77,10 +77,10 @@ class SequenceEdge(Edge):
     @classmethod
     def from_edges(
         cls,
-        name: str,
-        edges: Sequence[Edge],
-        output: dict[str, Desc],
-        weight: float | None = None,
+        name,
+        edges,
+        output,
+        weight=None,
     ):
         """Constructor helper method for sequence edges.
 
@@ -115,13 +115,13 @@ class SequenceEdge(Edge):
 
         return cls(name, input, output, weight, invertable, edges)
 
-    def evaluate(self, input: dict[str, Any]) -> dict[str, Any]:
+    def evaluate(self, input):
         for edge in self.edges:
             input |= edge.evaluate({k: input[k] for k in edge.input})
         return {k: input[k] for k in self.output}
 
     @property
-    def inverse(self) -> "SequenceEdge":
+    def inverse(self):
         return SequenceEdge.from_edges(
             self.name + "_r",
             [e.inverse for e in self.edges[::-1]],
@@ -136,7 +136,7 @@ class CoordinateEdge(Edge):
 
     @classmethod
     def from_coords(
-        cls, name: str, input: dict[str, Desc | str], output: str, weight: float = 1
+        cls, name, input, output, weight=1
     ):
         """Constructor helper method for coordinate edges.
 
@@ -164,7 +164,7 @@ class CoordinateEdge(Edge):
         return cls(name, inp, outp, weight)
 
     @property
-    def inverse(self) -> Edge:
+    def inverse(self):
         return CoordinateEdge(f"{self.name}_r", self.output, self.input, self.weight)
 
 
@@ -190,17 +190,17 @@ class DefaultValueEdge(Edge):
         The default value
     """
     weight = 1e6
-    value: Any = None
+    value = None
 
     @classmethod
     def from_default_value(
         cls,
-        name: str,
-        key: str,
-        output: Desc,
-        value: Any,
-        weight: float = 1e6,
-    ) -> "DefaultValueEdge":
+        name,
+        key,
+        output,
+        value,
+        weight=1e6,
+    ):
         """Constructor helper method for defaults a given value
 
         Parameters
@@ -222,7 +222,7 @@ class DefaultValueEdge(Edge):
 
     @classmethod
     def from_rc(
-        cls, rc_name: RcKeyType, key: str | None = None, coordinates: str = "display"
+        cls, rc_name, key=None, coordinates="display"
     ):
         """Constructor helper method for defaults from rcParams
 
@@ -243,7 +243,7 @@ class DefaultValueEdge(Edge):
         scalar = Desc((), coordinates)
         return cls.from_default_value(f"{rc_name}_rc", key, scalar, rcParams[rc_name])
 
-    def evaluate(self, input: dict[str, Any]) -> dict[str, Any]:
+    def evaluate(self, input):
         return {k: self.value for k in self.output}
 
 
@@ -276,12 +276,12 @@ class FuncEdge(Edge):
     @classmethod
     def from_func(
         cls,
-        name: str,
-        func: Callable,
-        input: str | dict[str, Desc],
-        output: str | dict[str, Desc],
-        weight: float = 1,
-        inverse: Callable | None = None,
+        name,
+        func,
+        input,
+        output,
+        weight=1,
+        inverse=None,
     ):
         """Constructor helper method for FuncEdge
 
@@ -318,7 +318,7 @@ class FuncEdge(Edge):
 
         return cls(name, input, output, weight, inverse is not None, func, inverse)
 
-    def evaluate(self, input: dict[str, Any]) -> dict[str, Any]:
+    def evaluate(self, input):
         res = self.func(**{k: input[k] for k in self.input})
 
         if isinstance(res, dict):
@@ -339,7 +339,7 @@ class FuncEdge(Edge):
         raise RuntimeError("Output of function does not match expected output")
 
     @property
-    def inverse(self) -> "FuncEdge":
+    def inverse(self):
         if self.inverse_func is None:
             raise RuntimeError("Trying to invert a non-invertable edge")
 
@@ -380,7 +380,7 @@ class TransformEdge(Edge):
 
     # TODO: helper for common cases/validation?
 
-    def evaluate(self, input: dict[str, Any]) -> dict[str, Any]:
+    def evaluate(self, input):
         # TODO: ensure ordering?
         # Stacking and unstacking at every step seems inefficient,
         # especially if initially given as stacked
@@ -393,7 +393,7 @@ class TransformEdge(Edge):
         return {k: v for k, v in zip(self.output, outp.T)}
 
     @property
-    def inverse(self) -> "TransformEdge":
+    def inverse(self):
         if isinstance(self.transform, Callable):   # type: ignore[arg-type]
             return TransformEdge(
                 self.name + "_r",
@@ -482,7 +482,7 @@ class Graph:
                     self._subgraphs.pop(n)
                 self._subgraphs.append((keys, edges_combined))
 
-    def _resolve_alias(self, coord: str) -> str:
+    def _resolve_alias(self, coord):
         while True:
             for coa, cob in self._aliases:
                 if coord == coa:
@@ -492,7 +492,7 @@ class Graph:
                 break
         return coord
 
-    def evaluator(self, input: dict[str, Desc], output: dict[str, Desc]) -> Edge:
+    def evaluator(self, input, output):
         """Comput an edge which, given the input, will provide the desired output.
 
         This is an implementation of Djikstra's algorithm which finds the lowest weight
@@ -570,7 +570,7 @@ class Graph:
             return out_edges[0]
         return SequenceEdge.from_edges("eval", out_edges, output)
 
-    def __add__(self, other: Graph) -> Graph:
+    def __add__(self, other):
         """Return a graph which combines two subgraphs"""
         aself = {k: v for k, v in self._aliases}
         aother = {k: v for k, v in other._aliases}
