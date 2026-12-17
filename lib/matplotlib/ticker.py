@@ -2895,6 +2895,11 @@ class AsinhLocator(Locator):
         ymin, ymax = self.linear_width * np.arcsinh(np.array([vmin, vmax])
                                                     / self.linear_width)
         ys = np.linspace(ymin, ymax, self.numticks)
+        if vmin == -vmax:
+            # np.linspace computes start + i * step, which is not exactly
+            # antisymmetric even when ymin == -ymax.  Average each sample
+            # with its mirror image so symmetric limits give symmetric ticks.
+            ys = (ys - ys[::-1]) / 2
         zero_dev = abs(ys / (ymax - ymin))
         if ymin * ymax < 0:
             # Ensure that the zero tick-mark is included, if the axis straddles zero.
