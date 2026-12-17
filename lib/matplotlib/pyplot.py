@@ -4257,8 +4257,8 @@ def stackplot(
     labels: Iterable[str] = (),
     colors: Iterable[ColorType] | None = None,
     baseline: Literal["zero", "sym", "wiggle", "weighted_wiggle"] = "zero",
-    data=None,
-    **kwargs,
+    data: DataParamType = None,
+    **kwargs: Any,
 ) -> list[PolyCollection]:
     return gca().stackplot(
         x,
@@ -4340,7 +4340,7 @@ def streamplot(
     integration_max_step_scale: float = 1.0,
     integration_max_error_scale: float = 1.0,
     num_arrows: int = 1,
-    data=None,
+    data: DataParamType = None,
 ) -> StreamplotSet:
     __ret = gca().streamplot(
         x,

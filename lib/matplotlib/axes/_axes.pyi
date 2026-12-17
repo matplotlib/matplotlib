@@ -28,15 +28,14 @@ from matplotlib.legend import Legend
 from matplotlib.legend_handler import HandlerBase
 from matplotlib.lines import Line2D, AxLine
 from matplotlib.mlab import GaussianKDE
-from matplotlib.patches import Rectangle, FancyArrow, Polygon, StepPatch
+from matplotlib.patches import Rectangle, FancyArrow, Polygon, StepPatch, ArrowStyle
 from matplotlib.quiver import Quiver, QuiverKey, Barbs
+from matplotlib.streamplot import StreamplotSet
 from matplotlib.text import Annotation, Text
 from matplotlib.transforms import Transform
 from matplotlib.typing import CoordsType
 import matplotlib.tri as mtri
 import matplotlib.table as mtable
-import matplotlib.stackplot as mstack
-import matplotlib.streamplot as mstream
 from matplotlib._api import _Unset
 
 import PIL.Image
@@ -805,10 +804,45 @@ class Axes(_AxesBase):
         facecolor: Sequence[ColorType] | ColorType | None = ...,
         linecolor: Sequence[ColorType] | ColorType | None = ...,
     ) -> dict[str, Collection]: ...
+    def stackplot(
+        axes,
+        x: ArrayLike,
+        *args: ArrayLike,
+        labels: Iterable[str] = ...,
+        colors: Iterable[ColorType] | None = ...,
+        hatch: Iterable[str] | str | None = ...,
+        baseline: Literal["zero", "sym", "wiggle", "weighted_wiggle"] = ...,
+        data: DataParamType = ...,
+        **kwargs: Any,
+    ) -> list[PolyCollection]: ...
+    def streamplot(
+        axes,
+        x: ArrayLike,
+        y: ArrayLike,
+        u: ArrayLike,
+        v: ArrayLike,
+        density: float | tuple[float, float] = ...,
+        linewidth: float | ArrayLike | None = ...,
+        color: ColorType | ArrayLike | None = ...,
+        cmap: str | Colormap | None = ...,
+        norm: str | Normalize | None = ...,
+        arrowsize: float = ...,
+        arrowstyle: str | ArrowStyle = ...,
+        minlength: float = ...,
+        transform: Transform | None = ...,
+        zorder: float | None = ...,
+        start_points: ArrayLike | None = ...,
+        maxlength: float = ...,
+        integration_direction: Literal["forward", "backward", "both"] = ...,
+        broken_streamlines: bool = ...,
+        *,
+        integration_max_step_scale: float = ...,
+        integration_max_error_scale: float = ...,
+        num_arrows: int = ...,
+        data: DataParamType = ...,
+    ) -> StreamplotSet: ...
 
     table = mtable.table
-    stackplot = mstack.stackplot
-    streamplot = mstream.streamplot
     tricontour = mtri.tricontour
     tricontourf = mtri.tricontourf
     tripcolor = mtri.tripcolor
