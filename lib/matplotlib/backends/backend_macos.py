@@ -50,7 +50,7 @@ class FigureCanvasMac(_macos.FigureCanvas, FigureCanvasBase):
 
     def _handle_display_layer(self, needs_draw):
         with self._idle_draw_cntx():
-            if needs_draw:
+            if needs_draw or self.figure.stale:
                 self.draw()
             self._update_layer_contents(self.get_renderer().buffer_rgba())
 

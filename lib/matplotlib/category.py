@@ -196,6 +196,20 @@ class UnitData:
                 return False
         return True
 
+    def __getstate__(self):
+        return {
+            **vars(self),
+            # itertools.count objects cannot be pickled on Python 3.14+;
+            # the next value of the counter is the number of mapped values,
+            # as update() advances it exactly once per new value.
+            "_counter": len(self._mapping),
+        }
+
+    def __setstate__(self, state):
+        next_counter = state.pop("_counter")
+        vars(self).update(state)
+        self._counter = itertools.count(next_counter)
+
     def update(self, data):
         """
         Map new values to integer identifiers.

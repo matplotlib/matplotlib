@@ -7,8 +7,8 @@
 Placing colorbars
 =================
 
-Colorbars indicate the quantitative extent of image data.  Placing in
-a figure is non-trivial because room needs to be made for them.
+Colorbars indicate the quantitative extent of image data.  Placing colorbars
+in a figure is non-trivial because space needs to be made for them.
 
 Automatic placement of colorbars
 ================================
@@ -96,8 +96,8 @@ for ax, pad in zip(axs, [0.025, 0.05, 0.1]):
 fig.suptitle("layout='constrained'")
 
 # %%
-# Note that if you do not use constrained layout, the pad command makes the
-# parent Axes shrink:
+# Note that if you do not use constrained layout, the pad parameter causes the
+# parent Axes to shrink:
 
 fig, axs = plt.subplots(3, 1, figsize=(5, 5))
 for ax, pad in zip(axs, [0.025, 0.05, 0.1]):

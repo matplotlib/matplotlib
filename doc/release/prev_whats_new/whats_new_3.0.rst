@@ -9,7 +9,7 @@ Improved default backend selection
 ----------------------------------
 
 The default backend no longer must be set as part of the build
-process.  Instead, at run time, the builtin backends are tried in
+process.  Instead, at run time, the built-in backends are tried in
 sequence until one of them imports.
 
 Headless Linux servers (identified by the DISPLAY environment variable not

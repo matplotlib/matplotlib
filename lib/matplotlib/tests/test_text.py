@@ -2,6 +2,7 @@ from datetime import datetime
 import gc
 import inspect
 import io
+from pathlib import Path
 import warnings
 
 import numpy as np
@@ -1385,6 +1386,22 @@ def _test_text_language(fig):
 def test_text_language():
     fig = plt.figure(figsize=(5, 3))
     _test_text_language(fig)
+
+
+@mpl.style.context('mpl20')
+def test_text_skips_bitmaps():
+    # This font contains a bitmap strike at 25px = 18pt @ 100dpi. As we don't support
+    # bitmap strikes, they would previously appear empty (though actually rendered at
+    # the wrong scale and location.)
+    font = Path('lib/matplotlib/tests/data/mpltest.ttf')
+    fig = plt.figure(figsize=(2, 1))
+    fig.text(0.5, 0.5, 'ABCDE',
+             horizontalalignment='center', verticalalignment='center',
+             font=font, fontsize=18)
+    fig.canvas.draw()
+    buf = np.array(fig.canvas.buffer_rgba())
+    # If the text is rendered correctly, there should be some fully black pixels.
+    assert np.any(buf[..., :3] == 0)
 
 
 @image_comparison(['draw_text_fallback.png'], style='mpl20')

@@ -10,9 +10,11 @@ import pytest
 from matplotlib import (
     collections, patheffects, pyplot as plt, transforms as mtransforms,
     rcParams, rc_context)
-from matplotlib.backends.backend_agg import RendererAgg
+from matplotlib.backends.backend_agg import FigureCanvasAgg, RendererAgg
+from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 from matplotlib.image import imread
+from matplotlib.lines import Line2D
 from matplotlib.patches import PathPatch, Polygon
 from matplotlib.path import Path
 from matplotlib.testing.decorators import check_figures_equal, image_comparison
@@ -229,6 +231,23 @@ def test_chunksize():
     fig.canvas.draw()
 
 
+def test_chunksize_does_not_modify_path():
+    # Drawing a chunked path must not write into the codes of the input path.
+    n = 300
+    vertices = np.column_stack([np.linspace(0, 1, n),
+                                np.sin(np.linspace(0, 6 * np.pi, n))])
+    codes = np.full(n, Path.LINETO, dtype=Path.code_type)
+    codes[0] = Path.MOVETO
+    path = Path(vertices.copy(), codes.copy())
+    fig, ax = plt.subplots()
+    ax.add_patch(PathPatch(path, fill=False))
+    ax.set(xlim=(0, 1), ylim=(-1, 1))
+    with rc_context({'agg.path.chunksize': 120}):
+        fig.canvas.draw()
+    np.testing.assert_array_equal(path.codes, codes)
+    np.testing.assert_array_equal(path.vertices, vertices)
+
+
 @pytest.mark.backend('Agg')
 def test_jpeg_dpi():
     # Check that dpi is set correctly in jpg files.
@@ -432,3 +451,44 @@ def test_path_autosnap(fig_test, fig_ref):
 
     axt.autoscale_view()
     axr.autoscale_view()
+
+
+def test_draw_text_images_bounds():
+    # Positions must describe bitmaps inside the buffer, as the renderer indexes
+    # into it without checking.
+    fig = plt.figure(figsize=(1, 1), dpi=40)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    gc = renderer.new_gc()
+    buffer = np.zeros(16, dtype=np.uint8)
+
+    for positions in [[[1 << 20, 4, 4, 5, 20]],  # Offset past the end.
+                      [[0, 400, 400, 5, 39]],  # Larger than the buffer.
+                      [[0, -4, 4, 5, 20]]]:  # Negative size.
+        with pytest.raises(ValueError, match='outside of buffer'):
+            renderer._renderer.draw_text_images(
+                buffer, np.array(positions, dtype=np.intp), gc)
+
+    renderer._renderer.draw_text_images(
+        buffer, np.array([[0, 2, 2, 1, 3]], dtype=np.intp), gc)
+
+
+@pytest.mark.parametrize("collection", [False, True])
+def test_stroke_centered_outside_canvas(collection):
+    # Each line is centred 3 px outside the 100x100 px canvas, but its 20pt
+    # (~28 px) stroke overlaps the canvas, so the edge must still be painted.
+    fig = Figure(figsize=(1, 1), dpi=100)
+    lines = [[(103, 0), (103, 100)], [(-3, 0), (-3, 100)],
+             [(0, 103), (100, 103)], [(0, -3), (100, -3)]]
+    kw = dict(linewidth=20, color="k", antialiased=False,
+              transform=IdentityTransform())
+    if collection:
+        fig.add_artist(LineCollection(lines, **kw))
+    else:
+        for line in lines:
+            fig.add_artist(Line2D(*zip(*line), **kw))
+    canvas = FigureCanvasAgg(fig)
+    canvas.draw()
+    rgb = np.asarray(canvas.buffer_rgba())[..., :3]
+    for edge in [rgb[:, -5:], rgb[:, :5], rgb[-5:, :], rgb[:5, :]]:
+        assert (edge == 0).all()
