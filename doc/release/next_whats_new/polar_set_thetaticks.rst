@@ -1,7 +1,8 @@
-An intuitive way to set angular ticks in polar plots
-----------------------------------------------------
+Consistent API for setting angular ticks in polar plots
+-------------------------------------------------------
 
-It was already possible to set radial ticks in a polar plot using
-`.PolarAxes.set_rticks`, but to set angular ticks `.set_xticks` had to
-be used. Angular ticks can now also be set more intuitively using
-`.PolarAxes.set_thetaticks`.
+Previously, angular ticks in a polar plot could be set only using
+`~.Axes.set_xticks`, whose name refers to the Cartesian x-coordinate,
+while radial ticks had the dedicated method `~.PolarAxes.set_rticks`.
+Angular ticks can now also be set with the new method
+`~.PolarAxes.set_thetaticks`, which mirrors `~.PolarAxes.set_rticks`.
