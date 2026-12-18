@@ -109,6 +109,24 @@ ax.set(ylabel='speed in MPH', title='Running speeds', ylim=(0, 80))
 ax.bar_label(bar_container, fmt=lambda x: f'{x * 1.61:.1f} km/h')
 
 # %%
+# Align labels inside the bars
+# ----------------------------
+# For positive bars, use *va* to align the top of each label with the top
+# of a vertical bar, or *ha* to align its right edge with the end of a
+# horizontal bar. Negative *padding* moves the labels slightly inward.
+
+fig, (ax1, ax2) = plt.subplots(1, 2, layout='constrained')
+fig.suptitle('Running speeds (mph)')
+
+bars = ax1.bar(animal_names, mph_speed, color='midnightblue')
+ax1.bar_label(bars, va='top', padding=-4, color='white')
+
+bars = ax2.barh(animal_names, mph_speed, color='midnightblue')
+ax2.bar_label(bars, ha='right', padding=-4, color='white')
+
+plt.show()
+
+# %%
 #
 # .. admonition:: References
 #

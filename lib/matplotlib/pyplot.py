@@ -3206,6 +3206,8 @@ def bar_label(
     fmt: str | Callable[[float], str] = "%g",
     label_type: Literal["center", "edge"] = "edge",
     padding: float | ArrayLike = 0,
+    ha: str | None = None,
+    va: str | None = None,
     **kwargs,
 ) -> list[Annotation]:
     return gca().bar_label(
@@ -3214,6 +3216,8 @@ def bar_label(
         fmt=fmt,
         label_type=label_type,
         padding=padding,
+        ha=ha,
+        va=va,
         **kwargs,
     )
 

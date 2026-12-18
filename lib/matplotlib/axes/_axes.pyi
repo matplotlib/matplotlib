@@ -273,6 +273,8 @@ class Axes(_AxesBase):
         fmt: str | Callable[[float], str] = ...,
         label_type: Literal["center", "edge"] = ...,
         padding: float | ArrayLike = ...,
+        ha: str | None = ...,
+        va: str | None = ...,
         **kwargs
     ) -> list[Annotation]: ...
     def broken_barh(

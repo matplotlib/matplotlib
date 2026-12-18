@@ -9661,6 +9661,20 @@ def test_bar_label_padding():
         ax.bar_label(rects, padding=[1, 2, 3])
 
 
+@pytest.mark.parametrize("method, label_type, kwargs, expected", [
+    ("bar", "edge", {"ha": "left"}, [("left", "bottom"), ("left", "top")]),
+    ("barh", "edge", {"va": "top"}, [("left", "top"), ("right", "top")]),
+    ("bar", "center", {"ha": "right", "va": "top"}, [("right", "top")] * 2),
+    ("barh", "center", {"horizontalalignment": "left",
+                        "verticalalignment": "bottom"}, [("left", "bottom")] * 2),
+])
+def test_bar_label_ha_va(method, label_type, kwargs, expected):
+    ax = plt.gca()
+    bars = getattr(ax, method)([1, 2], [3, -4])
+    labels = ax.bar_label(bars, label_type=label_type, **kwargs)
+    assert [(label.get_ha(), label.get_va()) for label in labels] == expected
+
+
 def test_nan_barlabels():
     fig, ax = plt.subplots()
     bars = ax.bar([1, 2, 3], [np.nan, 1, 2], yerr=[0.2, 0.4, 0.6])

@@ -2793,7 +2793,7 @@ class Axes(_AxesBase):
         return patches
 
     def bar_label(self, container, labels=None, *, fmt="%g", label_type="edge",
-                  padding=0, **kwargs):
+                  padding=0, ha=None, va=None, **kwargs):
         """
         Label a bar plot.
 
@@ -2833,24 +2833,40 @@ class Axes(_AxesBase):
             Distance of label from the end of the bar, in points.
             If an array-like is provided, the padding values are applied
             to each label individually. Must have the same length as container.
+
             .. versionadded:: 3.11
+
+        ha : {'center', 'left', 'right'}, optional
+            Horizontal alignment of the labels. If omitted, the alignment
+            is determined automatically for each bar. The alias
+            *horizontalalignment* is also accepted.
+
+            .. versionadded:: 3.12
+
+        va : str, optional
+            Vertical alignment of the labels. If omitted, the alignment
+            is determined automatically for each bar. The alias
+            *verticalalignment* is also accepted. See
+            `.Text.set_verticalalignment` for valid values.
+
+            .. versionadded:: 3.12
 
         **kwargs
             Any remaining keyword arguments are passed through to
-            `.Axes.annotate`. The alignment parameters (
-            *horizontalalignment* / *ha*, *verticalalignment* / *va*) are
-            not supported because the labels are automatically aligned to
-            the bars.
+            `.Axes.annotate`.
 
         Returns
         -------
         list of `.Annotation`
             A list of `.Annotation` instances for the labels.
         """
-        for key in ['horizontalalignment', 'ha', 'verticalalignment', 'va']:
-            if key in kwargs:
-                raise ValueError(
-                    f"Passing {key!r} to bar_label() is not supported.")
+        if ha is not None:
+            kwargs['ha'] = ha
+        if va is not None:
+            kwargs['va'] = va
+        kwargs = cbook.normalize_kwargs(kwargs, Text)
+        user_ha = kwargs.pop('horizontalalignment', None)
+        user_va = kwargs.pop('verticalalignment', None)
 
         a, b = self.yaxis.get_view_interval()
         y_inverted = a > b
@@ -2958,9 +2974,10 @@ class Axes(_AxesBase):
                     lbl = fmt(dat)
                 else:
                     raise TypeError("fmt must be a str or callable")
-            annotation = self.annotate(lbl,
-                                       xy, xytext, textcoords="offset points",
-                                       ha=ha, va=va, **kwargs)
+            annotation = self.annotate(
+                lbl, xy, xytext, textcoords="offset points",
+                ha=ha if user_ha is None else user_ha,
+                va=va if user_va is None else user_va, **kwargs)
             annotations.append(annotation)
 
         return annotations
