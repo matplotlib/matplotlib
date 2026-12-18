@@ -99,10 +99,10 @@ class SequenceEdge(Edge):
             A new weight to assign, if not provided, uses the sum of the constituent
             edges
         """
-        input: dict[str, Desc] = {}
-        intermediates: dict[str, Desc] = {}
+        input = {}
+        intermediates = {}
         invertable = True
-        edge_sum: float = 0
+        edge_sum = 0
         for edge in edges:
             edge_sum += edge.weight
             input |= {k: v for k, v in edge.input.items() if k not in intermediates}
@@ -520,10 +520,10 @@ class Graph:
 
             output_subset = {k: v for k, v in output.items() if k in sub_keys}
             sub_edges = sorted(sub_edges, key=lambda x: x.weight)
-            q: PriorityQueue[_ExecutionGraphNode] = PriorityQueue()
+            q = PriorityQueue()
             q.put(_ExecutionGraphNode(0, input))
 
-            best: _ExecutionGraphNode = _ExecutionGraphNode(np.inf, {})
+            best = _ExecutionGraphNode(np.inf, {})
             while not q.empty():
                 n = q.get()
                 if n.weight > best.weight:
@@ -545,7 +545,7 @@ class Graph:
                     "This may be possible, but is not a simple case already considered"
                 )
 
-            edges: list[Edge] = []
+            edges = []
             n = best
             while n.prev_node is not None:
                 if n.edge is not None:
