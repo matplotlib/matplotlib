@@ -44,10 +44,10 @@ class Colorizer:
 
     Parameters
     ----------
-    cmap: colorbar.Colorbar or str or None, default: None
+    cmap : colorbar.Colorbar or str or None, default: None
         The colormap used to color data.
 
-    norm: colors.Normalize or str or None, default: None
+    norm : colors.Normalize or str or None, default: None
         The normalization used to normalize the data
     """
     def __init__(self, cmap=None, norm=None):
@@ -378,7 +378,7 @@ class _ColorizerInterface:
         if self._colorizer.norm.n_components > 1:
             raise RuntimeError("get_clim() cannot be used with a multi-component "
                                "colormap. Use .colorizer.get_clim() instead")
-        return self.colorizer.norm.vmin, self.colorizer.norm.vmax
+        return self._colorizer.norm.vmin, self._colorizer.norm.vmax
 
     def set_clim(self, vmin=None, vmax=None):
         """
@@ -805,7 +805,8 @@ def _ensure_norm(norm, n_components=1):
             _api.check_isinstance((colors.MultiNorm, None, tuple), norm=norm)
         if norm is None:
             norm = colors.MultiNorm(['linear']*n_components)
-        else:  # iterable, i.e. multiple strings or Normalize objects
+        elif not isinstance(norm, colors.MultiNorm):
+            # iterable, i.e. multiple strings or Normalize objects
             norm = colors.MultiNorm(norm)
         if isinstance(norm, colors.MultiNorm) and norm.n_components == n_components:
             return norm

@@ -59,7 +59,7 @@ jobs:
             and fill it out as completely as possible, especially the summary and AI Disclosure sections.
 
             - Make sure your PR conforms to our [PR
-            checklist](https://matplotlib.org/devdocs/devel/pr_guide.html#summary-for-pull-request-authors).
+            checklist](https://matplotlib.org/devdocs/devel/pr_guide_authors.html#summary-for-pull-request-authors).
 
 
             As the author, you are responsible for driving this PR, which entails doing

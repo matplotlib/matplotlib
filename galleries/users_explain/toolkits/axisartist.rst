@@ -8,7 +8,7 @@ The axisartist toolkit
 
 .. warning::
    *axisartist* uses a custom Axes class
-   (derived from the Matplotlib's original Axes class).
+   (derived from Matplotlib's original Axes class).
    As a side effect, some commands (mostly tick-related) do not work.
 
 The *axisartist* contains a custom Axes class that is meant to support
@@ -31,7 +31,7 @@ axisartist
 ==========
 
 The *axisartist* module provides a custom (and very experimental) Axes
-class, where each axis (left, right, top, and bottom) have a separate
+class, where each axis (left, right, top, and bottom) has a separate
 associated artist which is responsible for drawing the axis-line, ticks,
 ticklabels, and labels.  You can also create your own axis, which can pass
 through a fixed position in the axes coordinate, or a fixed position
@@ -249,13 +249,13 @@ example, to turn ticklabels of "top" and "right" axis on, ::
       ax.axis["top", "right"].toggle(ticklabels=True)
 
 Note that ``ax.axis["top", "right"]`` returns a simple proxy object that
-translate above code to something like below. ::
+translates the above code into something like the following. ::
 
       for n in ["top", "right"]:
           ax.axis[n].toggle(ticklabels=True)
 
 So, any return values in the for loop are ignored. And you should not
-use it anything more than a simple method.
+use it for anything more than a simple method.
 
 Like the list indexing ":" means all items, i.e., ::
 
@@ -441,7 +441,7 @@ So, in summary,
 Adjusting ticklabels alignment
 ------------------------------
 
-Alignment of TickLabels are treated specially. See below
+The alignment of TickLabels is handled specially. See below
 
 .. figure:: /gallery/axisartist/images/sphx_glr_demo_ticklabel_alignment_001.png
    :target: /gallery/axisartist/demo_ticklabel_alignment.html
@@ -566,16 +566,19 @@ way is to add it as an item of Axes's axis attribute.::
 
 See the first example of this page.
 
-Current limitations and TODO's
+Current limitations and TODOs
 ==============================
 
-The code need more refinement. Here is an incomplete list of issues and TODO's
+The toolkit still requires further refinement. The following is an incomplete
+list of known limitations and areas for future improvement.
 
-* No easy way to support a user customized tick location (for
-  curvilinear grid). A new Locator class needs to be created.
+* There is currently no straightforward way to support user-defined tick
+  locations for curvilinear grids. A new ``Locator`` class would be required.
 
-* FloatingAxis may have coordinate limits, e.g., a floating axis of x = 0,
-  but y only spans from 0 to 1.
+* ``FloatingAxis`` cannot currently define coordinate limits. For example, a
+  floating axis at ``x = 0`` cannot easily be restricted to span only
+  ``y = 0`` to ``1``.
 
-* The location of axislabel of FloatingAxis needs to be optionally
-  given as a coordinate value. ex, a floating axis of x=0 with label at y=1
+* The location of a ``FloatingAxis`` axis label should optionally be
+  specifiable using a coordinate value, for example placing the label of
+  ``x = 0`` at ``y = 1``.

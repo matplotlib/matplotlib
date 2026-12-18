@@ -252,6 +252,7 @@ class BivarColormapFromImage(BivarColormap):
 
 class Norm(ABC):
     callbacks: cbook.CallbackRegistry
+    _scale: scale.ScaleBase | None
     def __init__(self) -> None: ...
     @property
     @abstractmethod
