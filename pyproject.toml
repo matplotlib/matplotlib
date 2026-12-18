@@ -6,19 +6,18 @@ authors = [
 ]
 description = "Python plotting package"
 readme = "README.md"
-license = { file = "LICENSE/LICENSE" }
-dynamic = ["version"]
+dynamic = ["version", "license", "license-files"]
 classifiers=[
     "Development Status :: 5 - Production/Stable",
     "Framework :: Matplotlib",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Education",
-    "License :: OSI Approved :: Python Software Foundation License",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Visualization",
 ]
 
@@ -35,7 +34,7 @@ dependencies = [
     "fonttools >= 4.28.2",
     "kiwisolver >= 1.3.1",
     "numpy >= 2.0",
-    "packaging >= 20.0",
+    "packaging >= 23.2",
     "pillow >= 9",
     "pyparsing >= 3",
     "python-dateutil >= 2.7",
@@ -56,9 +55,7 @@ requires-python = ">=3.12"
 build-backend = "mesonpy"
 # Also keep in sync with dependency groups below.
 requires = [
-    # meson-python 0.17.x breaks symlinks in sdists. You can remove this pin if
-    # you really need it and aren't using an sdist.
-    "meson-python>=0.13.2,!=0.17.*",
+    "meson-python>=0.18.0",
     "pybind11>=3",
     # setuptools_scm 10 breaks versioning in editable installs. You can remove this pin
     # if you're a downstream distributor just building wheels or your equivalent.
@@ -79,7 +76,7 @@ build = [
     "python-dateutil >= 2.7",
 
     # Should be the same as `[build-system] requires` above.
-    "meson-python>=0.13.1,!=0.17.*",
+    "meson-python>=0.18.0",
     "pybind11>=3",
     "setuptools_scm>=7,<10",
     # Not required by us but setuptools_scm without a version, so _if_
@@ -94,7 +91,7 @@ dev = [
     {include-group = "doc"},
     {include-group = "test"},
     {include-group = "test-extra"},
-    "pre-commit",
+    "prek",
 ]
 # Requirements for building docs
 #
@@ -127,7 +124,7 @@ doc = [
 test = [
     "black<27",
     "certifi",
-    "coverage!=6.3",
+    "coverage>=7.10",
     "psutil; sys_platform != 'cygwin'",
     "pytest!=4.6.0,!=5.4.0,!=8.1.0",
     "pytest-cov",
@@ -135,6 +132,7 @@ test = [
     "pytest-timeout",
     "pytest-xdist",
     "pytest-xvfb",
+    "resvg-py",
     "tornado",
 ]
 
@@ -142,7 +140,7 @@ test = [
 test-extra = [
     "ipykernel",
     # jupyter/nbconvert#1970 for the 7.3 series exclusions
-    "nbconvert[execute]!=6.0.0,!=6.0.1,!=7.3.0,!=7.3.1",
+    "nbconvert>=7.4",
     "nbformat!=5.0.0,!=5.0.1",
     "pandas!=0.25.0",
     "pikepdf",
@@ -170,13 +168,6 @@ version_scheme = "release-branch-semver"
 local_scheme = "node-and-date"
 parentdir_prefix_version = "matplotlib-"
 fallback_version = "0.0+UNKNOWN"
-
-[tool.isort]
-known_pydata = "numpy, matplotlib.pyplot"
-known_firstparty = "matplotlib,mpl_toolkits"
-sections = "FUTURE,STDLIB,THIRDPARTY,PYDATA,FIRSTPARTY,LOCALFOLDER"
-force_sort_within_sections = true
-line_length = 88
 
 [tool.ruff]
 extend-exclude = [
@@ -277,6 +268,21 @@ external = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
+
+[tool.ruff.lint.isort]
+known-first-party = ["matplotlib", "mpl_toolkits"]
+section-order = [
+    "future",
+    "standard-library",
+    "third-party",
+    "pydata",
+    "first-party",
+    "local-folder",
+]
+force-sort-within-sections = true
+
+[tool.ruff.lint.isort.sections]
+pydata = ["numpy", "matplotlib.pyplot"]
 
 [tool.ruff.lint.per-file-ignores]
 "*.pyi" = ["E501"]
@@ -435,12 +441,11 @@ addopts = [
 ]
 
 [tool.cibuildwheel]
-skip = "*-musllinux_aarch64"
 manylinux-x86_64-image = "manylinux2014"
 
 before-build = "rm -rf {package}/build"
 test-command = [
-    # "python {package}/ci/check_wheel_licenses.py {wheel}",
+    "python {package}/ci/check_wheel_licenses.py {wheel}",
     "python {package}/ci/check_version_number.py",
 ]
 test-environment = "PIP_PREFER_BINARY=true"
@@ -493,5 +498,5 @@ setup-args = [
 ]
 
 [[tool.cibuildwheel.overrides]]
-select = "cp314*"
+select = ["cp314*", "cp315*"]
 manylinux-x86_64-image = "manylinux_2_28"

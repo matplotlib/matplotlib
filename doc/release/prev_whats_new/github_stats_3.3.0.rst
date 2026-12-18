@@ -1161,7 +1161,7 @@ Pull Requests (1066):
 * :ghpull:`15571`: Cleanup following using Pillow as universal image reader
 * :ghpull:`15476`: Default to local_freetype builds.
 * :ghpull:`15557`: Skip failing pgf test when sfmath.sty is not present.
-* :ghpull:`15555`: Add pgf to list of builtin backends in docs.
+* :ghpull:`15555`: Add pgf to list of built-in backends in docs.
 * :ghpull:`15534`: BLD: update pillow dependency
 * :ghpull:`15427`: Separate plots using #### in demo_fixed_size_axes.py
 * :ghpull:`15505`: Cleanup axisartist tutorial.

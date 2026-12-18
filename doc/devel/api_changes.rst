@@ -67,7 +67,7 @@ them. While the decision is case-by-case, evaluation criteria include:
 - usability and accessibility: Are colors of sequences sufficiently distinct? Has
   colorblindness been considered?
 - evidence of wide spread usage: for example academic papers, industry blogs and
-  whitepapers, or inclusion in other visualization libraries or domain specific tools
+  whitepapers, or inclusion in other visualization libraries or domain-specific tools
 - open license: colormaps, sequences, and styles must have a BSD compatible license
   (see :ref:`license-discussion`)
 
