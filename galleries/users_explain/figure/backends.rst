@@ -55,6 +55,36 @@ is a non-interactive backend that can only write to files.  It is used on
 Linux, if Matplotlib cannot connect to either an X display or a Wayland
 display.
 
+WSL
+^^^
+
+On systems with WSLg enabled, Linux GUI applications can display
+windows on the Windows desktop. Matplotlib can use an interactive
+backend such as ``QtAgg`` when a supported Qt binding is installed.
+
+WSLg normally configures the display environment variables for GUI
+applications. Check whether they are set by running:
+
+.. code-block:: bash
+
+   echo "$DISPLAY"
+   echo "$WAYLAND_DISPLAY"
+
+If Matplotlib selects the non-interactive ``Agg`` backend when you
+expect an interactive window, check that WSLg is available, the display
+environment variables are set, and a supported GUI toolkit is installed.
+
+You can explicitly select the Qt backend for a single command:
+
+.. code-block:: bash
+
+   MPLBACKEND=QtAgg python simple_plot.py
+
+In headless environments without an available graphical display,
+Matplotlib can use ``Agg`` to generate figures without opening
+interactive windows.
+
+
 Here is a detailed description of the configuration methods:
 
 #. Setting :rc:`backend` in your :file:`matplotlibrc` file::
