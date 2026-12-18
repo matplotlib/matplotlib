@@ -92,12 +92,12 @@ description = "Build the documentation"
 [tasks.test-core]
 # for users: don't use for CI
 cmd = "pytest -n logical --pyargs matplotlib"
-description = "Run Matplotlib tests (no toolboxes)"
+description = "Run Matplotlib tests (no toolkits)"
 
 [tasks.test]
 # for users: don't use for CI
 cmd = "pytest -n logical --pyargs matplotlib mpl_toolkits.axes_grid1 mpl_toolkits.axisartist mpl_toolkits.mplot3d"
-description = "Run Matplotlib tests (including all toolboxes)"
+description = "Run Matplotlib tests (including all toolkits)"
 
 [feature.py312.dependencies]
 python = "3.12.*"
