@@ -2837,21 +2837,15 @@ class Axes(_AxesBase):
 
         **kwargs
             Any remaining keyword arguments are passed through to
-            `.Axes.annotate`. The alignment parameters (
-            *horizontalalignment* / *ha*, *verticalalignment* / *va*) are
-            not supported because the labels are automatically aligned to
-            the bars.
+            `.Axes.annotate`. The alignment parameters
+            (*horizontalalignment* / *ha*, *verticalalignment* / *va*)
+            override the default automatic alignment when provided.
 
         Returns
         -------
         list of `.Annotation`
             A list of `.Annotation` instances for the labels.
         """
-        for key in ['horizontalalignment', 'ha', 'verticalalignment', 'va']:
-            if key in kwargs:
-                raise ValueError(
-                    f"Passing {key!r} to bar_label() is not supported.")
-
         a, b = self.yaxis.get_view_interval()
         y_inverted = a > b
         c, d = self.xaxis.get_view_interval()
@@ -2958,9 +2952,14 @@ class Axes(_AxesBase):
                     lbl = fmt(dat)
                 else:
                     raise TypeError("fmt must be a str or callable")
+            ann_kwargs = dict(kwargs)
+            if 'ha' not in ann_kwargs and 'horizontalalignment' not in ann_kwargs:
+                ann_kwargs['ha'] = ha
+            if 'va' not in ann_kwargs and 'verticalalignment' not in ann_kwargs:
+                ann_kwargs['va'] = va
             annotation = self.annotate(lbl,
                                        xy, xytext, textcoords="offset points",
-                                       ha=ha, va=va, **kwargs)
+                                       **ann_kwargs)
             annotations.append(annotation)
 
         return annotations

@@ -9688,6 +9688,52 @@ def test_int_fmt_bar_label():
     assert [l.get_text() for l in labels] == ['5', '7']
 
 
+@pytest.mark.parametrize('orientation', ['vertical', 'horizontal'])
+@pytest.mark.parametrize('label_type', ['edge', 'center'])
+def test_bar_label_alignment_override(orientation, label_type):
+    fig, ax = plt.subplots()
+    if orientation == 'vertical':
+        bars = ax.bar([1, 2], [3, -4])
+        default_ha = ['center', 'center']
+        default_va = ['bottom', 'top'] if label_type == 'edge' else ['center', 'center']
+    else:
+        bars = ax.barh([1, 2], [3, -4])
+        default_ha = ['left', 'right'] if label_type == 'edge' else ['center', 'center']
+        default_va = ['center', 'center']
+
+    labels_ha = ax.bar_label(bars, label_type=label_type, ha='right')
+    assert [l.get_horizontalalignment() for l in labels_ha] == ['right', 'right']
+    assert [l.get_verticalalignment() for l in labels_ha] == default_va
+
+    labels_va = ax.bar_label(bars, label_type=label_type, va='top')
+    assert [l.get_horizontalalignment() for l in labels_va] == default_ha
+    assert [l.get_verticalalignment() for l in labels_va] == ['top', 'top']
+
+    labels_ha_long = ax.bar_label(
+        bars, label_type=label_type, horizontalalignment='right')
+    assert [l.get_horizontalalignment() for l in labels_ha_long] == ['right', 'right']
+    assert [l.get_verticalalignment() for l in labels_ha_long] == default_va
+
+    labels_va_long = ax.bar_label(
+        bars, label_type=label_type, verticalalignment='top')
+    assert [l.get_horizontalalignment() for l in labels_va_long] == default_ha
+    assert [l.get_verticalalignment() for l in labels_va_long] == ['top', 'top']
+
+    labels_both = ax.bar_label(
+        bars, label_type=label_type,
+        horizontalalignment='left', verticalalignment='bottom')
+    assert [l.get_horizontalalignment() for l in labels_both] == ['left', 'left']
+    assert [l.get_verticalalignment() for l in labels_both] == ['bottom', 'bottom']
+
+
+def test_pyplot_bar_label_alignment():
+    fig, ax = plt.subplots()
+    bars = ax.bar(['A', 'B', 'C'], [3, 5, 4])
+    labels = plt.bar_label(bars, ha='left', va='top')
+    assert all(l.get_horizontalalignment() == 'left' for l in labels)
+    assert all(l.get_verticalalignment() == 'top' for l in labels)
+
+
 def test_patch_bounds():  # PR 19078
     fig, ax = plt.subplots()
     ax.add_patch(mpatches.Wedge((0, -1), 1.05, 60, 120, width=0.1))
