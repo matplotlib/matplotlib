@@ -52,4 +52,4 @@ plt.show()
 # .. tags::
 #
 #    component: axes
-#    level: advances
+#    level: advanced
