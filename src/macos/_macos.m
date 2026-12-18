@@ -544,6 +544,7 @@ static PyObject *
 FigureManager__close_and_clear_window(FigureManager *self)
 {
     BEGIN_OBJC_ENTRY
+    [self->object close];
     FigureManager__close_and_clear_window_impl(self);
     END_OBJC_ENTRY
     RETURN_NULL_OR_NONE

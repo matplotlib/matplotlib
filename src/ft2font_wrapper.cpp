@@ -10,9 +10,14 @@
 #include "ft2font.h"
 #include "mplutils.h"
 
+#include <cmath>
 #include <set>
 #include <sstream>
 #include <unordered_map>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846264338328
+#endif
 
 namespace py = pybind11;
 using namespace pybind11::literals;
@@ -28,6 +33,19 @@ const char *Kerning__doc__ = R"""(
     <https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html#ft_kerning_mode>`_.
 
     .. versionadded:: 3.10
+)""";
+
+const char *Direction__doc__ = R"""(
+    Paragraph directions for `.FT2Font.set_text`.
+
+    ``DEFAULT`` detects the direction from the first character with a strong
+    direction. This may be wrong for, e.g., right-to-left text starting with a Latin
+    word.
+
+    For more information, see `the libraqm documentation
+    <https://host-oman.github.io/libraqm/raqm-Raqm.html#raqm-set-par-direction>`_.
+
+    .. versionadded:: 3.12
 )""";
 
 const char *FaceFlags__doc__ = R"""(
@@ -173,47 +191,6 @@ const char *PyFT2Image_draw_rect_filled__doc__ = R"""(
     x0, y0, x1, y1 : float
         The bounds of the rectangle from (x0, y0) to (x1, y1).
 )""";
-
-/**********************************************************************
- * Positioned Bitmap; owns the FT_Bitmap!
- * */
-
-struct PyPositionedBitmap {
-    FT_Library _ft2Library;
-    FT_Int left, top;
-    bool owning;
-    FT_Bitmap bitmap;
-
-    PyPositionedBitmap(FT_Library ft2Library, FT_GlyphSlot slot) :
-        _ft2Library{ft2Library}, left{slot->bitmap_left}, top{slot->bitmap_top}, owning{true}
-    {
-        FT_Bitmap_Init(&bitmap);
-        FT_CHECK(FT_Bitmap_Convert, _ft2Library, &slot->bitmap, &bitmap, 1);
-    }
-
-    PyPositionedBitmap(FT_Library ft2Library, FT_BitmapGlyph bg) :
-        _ft2Library{ft2Library}, left{bg->left}, top{bg->top}, owning{true}
-    {
-        FT_Bitmap_Init(&bitmap);
-        FT_CHECK(FT_Bitmap_Convert, _ft2Library, &bg->bitmap, &bitmap, 1);
-    }
-
-    PyPositionedBitmap(PyPositionedBitmap& other) = delete;  // Non-copyable.
-
-    PyPositionedBitmap(PyPositionedBitmap&& other) :
-        _ft2Library{other._ft2Library}, left{other.left}, top{other.top}, owning{true},
-        bitmap{other.bitmap}
-    {
-        other.owning = false;  // Prevent double deletion.
-    }
-
-    ~PyPositionedBitmap()
-    {
-        if (owning) {
-            FT_Bitmap_Done(_ft2Library, &bitmap);
-        }
-    }
-};
 
 /**********************************************************************
  * Glyph
@@ -647,6 +624,10 @@ const char *PyFT2Font_set_text__doc__ = R"""(
         https://learn.microsoft.com/en-us/typography/opentype/spec/featurelist
 
         .. versionadded:: 3.11
+    direction : Direction, default: `.Direction.DEFAULT`
+        The paragraph direction of the text.
+
+        .. versionadded:: 3.12
 
     Returns
     -------
@@ -658,7 +639,8 @@ static py::array_t<double>
 PyFT2Font_set_text(PyFT2Font *self, std::u32string_view text, double angle = 0.0,
                    LoadFlags flags = LoadFlags::FORCE_AUTOHINT,
                    std::optional<std::vector<std::string>> features = std::nullopt,
-                   std::variant<FT2Font::LanguageType, std::string> languages_or_str = nullptr)
+                   std::variant<FT2Font::LanguageType, std::string> languages_or_str = nullptr,
+                   raqm_direction_t direction = RAQM_DIRECTION_DEFAULT)
 {
     std::vector<double> xys;
     FT2Font::LanguageType languages = std::visit(overloaded {
@@ -671,7 +653,8 @@ PyFT2Font_set_text(PyFT2Font *self, std::u32string_view text, double angle = 0.0
         }
     }, languages_or_str);
 
-    self->set_text(text, angle, static_cast<FT_Int32>(flags), features, languages, xys);
+    self->set_text(text, angle, static_cast<FT_Int32>(flags), features, languages,
+                   direction, xys);
 
     py::ssize_t dims[] = { static_cast<py::ssize_t>(xys.size()) / 2, 2 };
     py::array_t<double> result(dims);
@@ -1366,6 +1349,8 @@ const char *PyFT2Font_layout__doc__ = R"""(
     language : str, optional
         The language of the text in a format accepted by libraqm, namely `a BCP47
         language code <https://www.w3.org/International/articles/language-tags/>`_.
+    direction : Direction, default: `.Direction.DEFAULT`
+        The paragraph direction of the text.
 
     Returns
     -------
@@ -1375,7 +1360,8 @@ const char *PyFT2Font_layout__doc__ = R"""(
 static auto
 PyFT2Font_layout(PyFT2Font *self, std::u32string text, LoadFlags flags,
                  std::optional<std::vector<std::string>> features = std::nullopt,
-                 std::variant<FT2Font::LanguageType, std::string> languages_or_str = nullptr)
+                 std::variant<FT2Font::LanguageType, std::string> languages_or_str = nullptr,
+                 raqm_direction_t direction = RAQM_DIRECTION_DEFAULT)
 {
     const auto load_flags = static_cast<FT_Int32>(flags);
 
@@ -1390,7 +1376,8 @@ PyFT2Font_layout(PyFT2Font *self, std::u32string text, LoadFlags flags,
     }, languages_or_str);
 
     std::set<FT_String*> glyph_seen_fonts;
-    auto glyphs = self->layout(text, load_flags, features, languages, glyph_seen_fonts);
+    auto glyphs = self->layout(text, load_flags, features, languages, direction,
+                               glyph_seen_fonts);
 
     std::set<decltype(raqm_glyph_t::cluster)> clusters;
     for (auto &glyph : glyphs) {
@@ -1406,7 +1393,8 @@ PyFT2Font_layout(PyFT2Font *self, std::u32string text, LoadFlags flags,
     for (auto &glyph : glyphs) {
         auto ft_object = static_cast<PyFT2Font *>(glyph.ftface->generic.data);
 
-        ft_object->load_glyph(glyph.index, load_flags);
+        FT_Fixed linear_hori_advance = 0;
+        ft_object->load_glyph_cached(glyph.index, load_flags, linear_hori_advance);
 
         double prev_kern = 0.0;
         if (prev_advance) {
@@ -1425,11 +1413,123 @@ PyFT2Font_layout(PyFT2Font *self, std::u32string text, LoadFlags flags,
         x += glyph.x_advance;
         y += glyph.y_advance;
         // Note, linearHoriAdvance is a 16.16 instead of 26.6 fixed-point value.
-        prev_advance = ft_object->get_face()->glyph->linearHoriAdvance / 1024.0;
+        prev_advance = linear_hori_advance / 1024.0;
     }
 
     return items;
 }
+
+const char *PyFT2Font_render_glyph_run__doc__ = R"""(
+    Render a run of glyphs, packed for a single blit by the renderer.
+
+    Every glyph in the run is positioned and rasterized here, so that drawing
+    text does not cross into Python once per glyph.
+
+    Parameters
+    ----------
+    glyphs : list of (FT2Font, float, int, float, float, float, float)
+        The font, size, glyph index, slant, extend and offsets of each glyph,
+        as produced by `.FT2Font._layout` or the mathtext parser.
+    dpi : float
+        The resolution to size the fonts at.
+    x, y : float
+        Where to place the run.  *y* is downwards.
+    angle : float
+        The rotation of the run, in degrees.
+    height : float
+        The height of the target canvas, as *y* is measured from its top.
+    flags : LoadFlags
+        The flags to load the glyphs with.
+    render_mode : RenderMode
+        The mode to rasterize the glyphs with.
+
+    Returns
+    -------
+    buffer : np.ndarray of uint8
+        The coverage bitmaps of every glyph, packed end to end.
+    positions : np.ndarray of int
+        One row per glyph, holding its offset into *buffer*, its number of rows
+        and columns, and the x and y to blit it at.
+)""";
+
+static py::tuple
+PyFT2Font_render_glyph_run(
+    FT_Library ft2Library, py::sequence glyphs, double dpi, double x, double y,
+    double angle, double height, LoadFlags flags, FT_Render_Mode render_mode)
+{
+    auto load_flags = static_cast<FT_Int32>(flags);
+    auto cos = std::cos(angle * (M_PI / 180.0));
+    auto sin = std::sin(angle * (M_PI / 180.0));
+    auto round = [](double value) { return (FT_Fixed)std::nearbyint(value); };
+
+    auto done_bitmap = [ft2Library](FT_Bitmap *b) { FT_Bitmap_Done(ft2Library, b); };
+
+    std::vector<uint8_t> buffer;
+    std::vector<py::ssize_t> positions;
+    PyFT2Font *sized_font = nullptr;
+    double sized_size = 0;
+
+    for (auto const& item : glyphs) {
+        auto const& glyph = item.cast<py::tuple>();
+        auto font = glyph[0].cast<PyFT2Font *>();
+        auto const& size = glyph[1].cast<double>();
+        auto const& glyph_index = glyph[2].cast<FT_UInt>();
+        auto const& slant = glyph[3].cast<double>();
+        auto const& extend = glyph[4].cast<double>();
+        auto const& dx = glyph[5].cast<double>();
+        auto const& dy = glyph[6].cast<double>();  // Upwards.
+
+        // set_size recurses into the fallbacks, so only call it on a change.
+        if (font != sized_font || size != sized_size) {
+            font->set_size(size, dpi);
+            sized_font = font;
+            sized_size = size;
+        }
+        font->_set_transform(
+            {{{round(0x10000 * extend * cos),
+               round(0x10000 * (extend * slant * cos - sin))},
+              {round(0x10000 * extend * sin),
+               round(0x10000 * (extend * slant * sin + cos))}}},
+            {round(0x40 * (x + dx * cos - dy * sin)),
+             // FreeType's y is upwards.
+             round(0x40 * (height - y + dx * sin + dy * cos))});
+
+        auto rendered = font->render_glyph(glyph_index, load_flags, render_mode);
+        auto bitmap_glyph = reinterpret_cast<FT_BitmapGlyph>(rendered.get());
+        FT_Bitmap bitmap;
+        FT_Bitmap_Init(&bitmap);
+        std::unique_ptr<FT_Bitmap, decltype(done_bitmap)> converted{&bitmap, done_bitmap};
+        FT_CHECK(FT_Bitmap_Convert, ft2Library, &bitmap_glyph->bitmap, &bitmap, 1);
+        auto rows = static_cast<py::ssize_t>(bitmap.rows);
+        auto cols = static_cast<py::ssize_t>(bitmap.width);
+
+        positions.push_back(static_cast<py::ssize_t>(buffer.size()));
+        positions.push_back(rows);
+        positions.push_back(cols);
+        positions.push_back(bitmap_glyph->left);
+        positions.push_back(static_cast<py::ssize_t>(height) - bitmap_glyph->top + rows);
+        for (auto row = 0; row < rows; row++) {
+            auto start = bitmap.buffer + row * bitmap.pitch;
+            buffer.insert(buffer.end(), start, start + cols);
+        }
+        if (render_mode == FT_RENDER_MODE_MONO) {
+            // Monochrome bitmaps convert to 0 and 1, but are blitted as coverage.
+            for (auto i = buffer.size() - rows * cols; i < buffer.size(); i++) {
+                buffer[i] *= 0xff;
+            }
+        }
+    }
+
+    auto n = static_cast<py::ssize_t>(positions.size() / 5);
+    return py::make_tuple(
+        py::array_t<uint8_t>{static_cast<py::ssize_t>(buffer.size()), buffer.data()},
+        py::array_t<py::ssize_t>{{n, static_cast<py::ssize_t>(5)}, positions.data()});
+}
+
+/**********************************************************************
+ * Deprecations
+ * */
+
 
 #ifdef PYBIND11_HAS_SUBINTERPRETER_SUPPORT
 PYBIND11_MODULE(ft2font, m,
@@ -1452,6 +1552,13 @@ PYBIND11_MODULE(ft2font, m, py::mod_gil_not_used())
         .value("DEFAULT", FT_KERNING_DEFAULT)
         .value("UNFITTED", FT_KERNING_UNFITTED)
         .value("UNSCALED", FT_KERNING_UNSCALED)
+        .finalize();
+
+    py::native_enum<raqm_direction_t>(m, "Direction", "enum.Enum", Direction__doc__)
+        .value("DEFAULT", RAQM_DIRECTION_DEFAULT)
+        .value("LTR", RAQM_DIRECTION_LTR)
+        .value("RTL", RAQM_DIRECTION_RTL)
+        .value("TTB", RAQM_DIRECTION_TTB)
         .finalize();
 
     py::native_enum<LoadFlags>(m, "LoadFlags", "enum.Flag", LoadFlags__doc__)
@@ -1540,17 +1647,6 @@ PYBIND11_MODULE(ft2font, m, py::mod_gil_not_used())
             return py::buffer_info(self.get_buffer(), shape, strides);
         });
 
-    py::classh<PyPositionedBitmap>(m, "_PositionedBitmap", py::is_final())
-        .def_readonly("left", &PyPositionedBitmap::left)
-        .def_readonly("top", &PyPositionedBitmap::top)
-        .def_property_readonly(
-          "buffer", [](PyPositionedBitmap &self) -> py::array {
-            return {{self.bitmap.rows, self.bitmap.width},
-                    {self.bitmap.pitch, 1},
-                    self.bitmap.buffer};
-        })
-        ;
-
     py::classh<PyGlyph>(m, "Glyph", py::is_final(), PyGlyph__doc__)
         .def(py::init<>([]() -> PyGlyph {
             // Glyph is not useful from Python, so mark it as not constructible.
@@ -1594,9 +1690,9 @@ PYBIND11_MODULE(ft2font, m, py::mod_gil_not_used())
                       "The kerning between this item and the previous one.")
         .def("__str__",
             [](const LayoutItem& item) {
-                return
-                    "LayoutItem(ft_object={}, char={!r}, glyph_index={}, "_s
-                    "x={}, y={}, prev_kern={})"_s.format(
+                return py::str(
+                    "LayoutItem(ft_object={}, char={!r}, glyph_index={}, "
+                    "x={}, y={}, prev_kern={})").format(
                         PyFT2Font_fname(item.ft_object), item.character,
                         item.glyph_index, item.x, item.y, item.prev_kern);
                 });
@@ -1632,10 +1728,12 @@ PYBIND11_MODULE(ft2font, m, py::mod_gil_not_used())
              PyFT2Font_get_kerning__doc__)
         .def("_layout", &PyFT2Font_layout, "string"_a, "flags"_a, py::kw_only(),
              "features"_a=nullptr, "language"_a=nullptr,
+             "direction"_a=RAQM_DIRECTION_DEFAULT,
              PyFT2Font_layout__doc__)
         .def("set_text", &PyFT2Font_set_text,
              "string"_a, "angle"_a=0.0, "flags"_a=LoadFlags::FORCE_AUTOHINT, py::kw_only(),
              "features"_a=nullptr, "language"_a=nullptr,
+             "direction"_a=RAQM_DIRECTION_DEFAULT,
              PyFT2Font_set_text__doc__)
         .def("get_num_glyphs", &PyFT2Font::get_num_glyphs,
              PyFT2Font_get_num_glyphs__doc__)
@@ -1779,18 +1877,16 @@ PYBIND11_MODULE(ft2font, m, py::mod_gil_not_used())
 
         .def_buffer([](PyFT2Font &self) -> py::buffer_info {
             return self.get_image().request();
-        })
+        });
 
-        .def("_render_glyph",
-            [ft2Library](PyFT2Font *self, FT_UInt idx, LoadFlags flags,
-                         FT_Render_Mode render_mode)
-            {
-                auto face = self->get_face();
-                FT_CHECK(FT_Load_Glyph, face, idx, static_cast<FT_Int32>(flags));
-                FT_CHECK(FT_Render_Glyph, face->glyph, render_mode);
-                return PyPositionedBitmap{ft2Library, face->glyph};
-            })
-        ;
+    m.def("_render_glyph_run",
+          [ft2Library](py::sequence glyphs, double dpi, double x, double y, double angle,
+                       double height, LoadFlags flags, FT_Render_Mode render_mode) {
+              return PyFT2Font_render_glyph_run(ft2Library, glyphs, dpi, x, y, angle,
+                                                height, flags, render_mode);
+          },
+          "glyphs"_a, "dpi"_a, "x"_a, "y"_a, "angle"_a, "height"_a, "flags"_a,
+          "render_mode"_a, PyFT2Font_render_glyph_run__doc__);
 
     // Ensure FreeType library is closed after all instances of FT2Font are gone by
     // tying a weak ref to the class itself.

@@ -27,7 +27,7 @@ The strategy is
 
   - Draw the figure, but exclude all artists that you want to animate by
     marking them as *animated* (see `.Artist.set_animated`).
-  - Save a copy of the RBGA buffer.
+  - Save a copy of the RGBA buffer.
 
 - Render the individual images:
 

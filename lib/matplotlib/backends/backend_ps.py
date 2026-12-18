@@ -565,18 +565,18 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
             clip.append(f"{_nums_to_str(*rect.p0, *rect.size)} rectclip\n")
         path, trf = gc.get_clip_path()
         if path is not None:
-            key = (path, id(trf))
-            custom_clip_cmd = self._clip_paths.get(key)
+            path_str = self._convert_path(path, trf, simplify=False)
+            custom_clip_cmd = self._clip_paths.get(path_str)
             if custom_clip_cmd is None:
                 custom_clip_cmd = "c%d" % len(self._clip_paths)
                 self._pswriter.write(f"""\
 /{custom_clip_cmd} {{
-{self._convert_path(path, trf, simplify=False)}
+{path_str}
 clip
 newpath
 }} bind def
 """)
-                self._clip_paths[key] = custom_clip_cmd
+                self._clip_paths[path_str] = custom_clip_cmd
             clip.append(f"{custom_clip_cmd}\n")
         return "".join(clip)
 
@@ -924,6 +924,7 @@ grestore
         if self._is_transparent(rgbFace):
             fill = False
         hatch = gc.get_hatch()
+        fill_op = "eofill" if gc.get_fill_rule() == "evenodd" else "fill"
 
         if mightstroke:
             self.set_linewidth(gc.get_linewidth())
@@ -943,7 +944,7 @@ grestore
             if stroke or hatch:
                 write("gsave\n")
             self.set_color(*rgbFace[:3], store=False)
-            write("fill\n")
+            write(f"{fill_op}\n")
             if stroke or hatch:
                 write("grestore\n")
 
@@ -951,7 +952,7 @@ grestore
             hatch_name = self.create_hatch(hatch, gc.get_hatch_linewidth())
             write("gsave\n")
             write(_nums_to_str(*gc.get_hatch_color()[:3]))
-            write(f" {hatch_name} setpattern fill grestore\n")
+            write(f" {hatch_name} setpattern {fill_op} grestore\n")
 
         if stroke:
             write("stroke\n")

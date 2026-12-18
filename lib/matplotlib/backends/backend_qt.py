@@ -2,6 +2,7 @@ import functools
 import os
 import sys
 import traceback
+import weakref
 
 import matplotlib as mpl
 from matplotlib import _api, backend_tools, cbook
@@ -94,6 +95,20 @@ def _create_WindowIcon():
     return icon
 
 
+# Set in _create_qApp()
+_qt_version = None
+
+
+# AA_UseHighDpiPixmaps on Qt6 is deprecated and will always return True.
+# PySide6 will log or throw a DeprecationWarning when we try to access it.
+def _test_app_attribute_UseHighDpiPixmaps():
+    if _qt_version == 5:
+        app = QtWidgets.QApplication.instance()
+        return app.testAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
+    else:
+        return True
+
+
 # lru_cache keeps a reference to the QApplication instance, keeping it from
 # being GC'd.
 @functools.lru_cache(1)
@@ -110,12 +125,14 @@ def _create_qApp():
 
         # Check to make sure a QApplication from a different major version
         # of Qt is not instantiated in the process
+        global _qt_version
+
         if QT_API in {'PyQt6', 'PySide6'}:
             other_bindings = ('PyQt5',)
-            qt_version = 6
+            _qt_version = 6
         elif QT_API == 'PyQt5':
             other_bindings = ('PyQt6', 'PySide6')
-            qt_version = 5
+            _qt_version = 5
         else:
             raise RuntimeError("Should never be here")
 
@@ -131,7 +148,7 @@ def _create_qApp():
                     'versions may not work as expected.'
                 )
                 break
-        if qt_version == 5:
+        if _qt_version == 5:
             try:
                 QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling)
             except AttributeError:  # Only for Qt>=5.6, <6.
@@ -146,7 +163,7 @@ def _create_qApp():
             app.setWindowIcon(_create_WindowIcon())
         app.setQuitOnLastWindowClosed(True)
         cbook._setup_new_guiapp()
-        if qt_version == 5:
+        if _qt_version == 5:
             app.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
 
     return app
@@ -700,9 +717,15 @@ class _IconEngine(QtGui.QIconEngine):
     def __init__(self, image_path, toolbar=None):
         super().__init__()
         self.image_path = image_path
-        self.toolbar = toolbar
+        self._toolbar = weakref.ref(toolbar) if toolbar is not None else None
+
+    @property
+    def toolbar(self):
+        return self._toolbar() if self._toolbar is not None else None
 
     def _is_dark_mode(self):
+        if self.toolbar is None:
+            return False
         return self.toolbar.palette().color(self.toolbar.backgroundRole()).value() < 128
 
     def paint(self, painter, rect, mode, state):
@@ -726,12 +749,8 @@ class _IconEngine(QtGui.QIconEngine):
 
     def _devicePixelRatio(self):
         """Return the current device pixel ratio for the toolbar, defaulting to 1."""
-        use_high_dpi_pixmaps = True
-        if hasattr(QtCore.Qt.ApplicationAttribute, "AA_UseHighDpiPixmaps"):
-            app = QtWidgets.QApplication.instance()
-            use_high_dpi_pixmaps = app.testAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
         toolbar_dpr = (self.toolbar.devicePixelRatioF() or 1) if self.toolbar else 1
-        return toolbar_dpr if use_high_dpi_pixmaps else 1
+        return toolbar_dpr if _test_app_attribute_UseHighDpiPixmaps() else 1
 
     def _create_pixmap_from_svg(self, svg_path, size):
         """Create a pixmap from SVG with proper scaling and dark mode support."""
@@ -830,13 +849,8 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
             if text is None:
                 self.addSeparator()
             else:
-                slot = getattr(self, callback)
-                # https://bugreports.qt.io/browse/PYSIDE-2512
-                slot = functools.wraps(slot)(functools.partial(slot))
-                slot = QtCore.Slot()(slot)
-
                 a = self.addAction(self._icon(image_file + '.png'),
-                                   text, slot)
+                                   text, getattr(self, callback))
                 self._actions[callback] = a
                 if callback in ['zoom', 'pan']:
                     a.setCheckable(True)
@@ -875,6 +889,19 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         engine = _IconEngine(path_regular, self)
         return QtGui.QIcon(engine)
 
+    @QtCore.Slot()
+    def home(self, *args):
+        super().home(*args)
+
+    @QtCore.Slot()
+    def back(self, *args):
+        super().back(*args)
+
+    @QtCore.Slot()
+    def forward(self, *args):
+        super().forward(*args)
+
+    @QtCore.Slot()
     def edit_parameters(self):
         axes = self.canvas.figure.get_axes()
         if not axes:
@@ -912,10 +939,12 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         if 'zoom' in self._actions:
             self._actions['zoom'].setChecked(self.mode.name == 'ZOOM')
 
+    @QtCore.Slot()
     def pan(self, *args):
         super().pan(*args)
         self._update_buttons_checked()
 
+    @QtCore.Slot()
     def zoom(self, *args):
         super().zoom(*args)
         self._update_buttons_checked()
@@ -934,6 +963,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
     def remove_rubberband(self):
         self.canvas.drawRectangle(None)
 
+    @QtCore.Slot()
     def configure_subplots(self):
         if self._subplot_dialog is None:
             self._subplot_dialog = SubplotToolQt(
@@ -945,6 +975,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         self._subplot_dialog.show()
         return self._subplot_dialog
 
+    @QtCore.Slot()
     def save_figure(self, *args):
         filetypes = self.canvas.get_supported_filetypes_grouped()
         sorted_filetypes = sorted(filetypes.items())
@@ -1113,8 +1144,12 @@ class ToolbarQt(ToolContainerBase, QtWidgets.QToolBar):
         if description:
             button.setToolTip(description)
 
+        _toolbar = weakref.ref(self)
+
         def handler():
-            self.trigger_tool(name)
+            toolbar = _toolbar()
+            if toolbar is not None:
+                toolbar.trigger_tool(name)
         if toggle:
             button.setCheckable(True)
             button.toggled.connect(handler)

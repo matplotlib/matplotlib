@@ -912,7 +912,7 @@ def test_errorbar_mapview_kwarg():
     ax.errorbar(x=D.keys(), y=D.values(), xerr=D.values())
 
 
-@image_comparison(['single_point', 'single_point'], style='mpl20')
+@image_comparison(['single_point.png', 'single_point.png'], style='mpl20')
 def test_single_point():
     # Issue #1796: don't let lines.marker affect the grid
     matplotlib.rcParams['lines.marker'] = 'o'
@@ -1185,7 +1185,7 @@ def test_inverted_limits():
     assert ax.get_ylim() == (10, 1)
 
 
-@image_comparison(['nonfinite_limits'], style='mpl20')
+@image_comparison(['nonfinite_limits.png'], style='mpl20')
 def test_nonfinite_limits():
     x = np.arange(0., np.e, 0.01)
     # silence divide by zero warning from log(0)
@@ -1624,6 +1624,44 @@ def test_pcolor_log_scale(fig_test, fig_ref):
     ax.set_xscale('log')
 
 
+def test_pcolormesh_switching_shadings():
+    nrows, ncols = 3, 4
+    Z = np.arange(nrows * ncols).reshape(nrows, ncols)
+    x = np.arange(ncols + 1)
+    y = np.arange(nrows + 1)
+
+    _, ax = plt.subplots()
+
+    ax.pcolormesh(x, y, Z, shading='flat')
+    ax.pcolormesh(x, y, Z, shading='gouraud')
+    with pytest.raises(TypeError):
+        ax.pcolormesh(x, y, Z, shading='nearest')
+
+    ax.pcolormesh(x[:-1], y[:-1], Z, shading='nearest')
+    ax.pcolormesh(x[:-1], y[:-1], Z, shading='gouraud')
+    with pytest.raises(TypeError):
+        ax.pcolormesh(x[:-1], y[:-1], Z, shading='flat')
+
+
+@check_figures_equal()
+def test_pcolormesh_gouraud_grid_conversion(fig_test, fig_ref):
+    # For X and Y one dimension greater than Z, gouraud converts the
+    # grid representation to match the data shape, by using quad centers.
+    Z = np.arange(6).reshape(2, 3)
+
+    # One larger than Z in each dimension.
+    x_test = np.array([0, 2, 8, 12])
+    y_test = np.array([0, 2, 6])
+    ax_test = fig_test.subplots()
+    ax_test.pcolormesh(x_test, y_test, Z, shading='gouraud')
+
+    # Same shape as Z.
+    x_ref = np.array([1, 5, 10])
+    y_ref = np.array([1, 4])
+    ax_ref = fig_ref.subplots()
+    ax_ref.pcolormesh(x_ref, y_ref, Z, shading='gouraud')
+
+
 def test_pcolorargs():
     n = 12
     x = np.linspace(-1.5, 1.5, n)
@@ -1637,9 +1675,9 @@ def test_pcolorargs():
     with pytest.raises(TypeError):
         ax.pcolormesh(X, Y, Z.T)
     with pytest.raises(TypeError):
-        ax.pcolormesh(x, y, Z[:-1, :-1], shading="gouraud")
+        ax.pcolormesh(x, y, Z[:-2, :-2], shading='gouraud')
     with pytest.raises(TypeError):
-        ax.pcolormesh(X, Y, Z[:-1, :-1], shading="gouraud")
+        ax.pcolormesh(X, Y, Z[:-2, :-2], shading='gouraud')
     x[0] = np.nan
     with pytest.raises(ValueError):
         ax.pcolormesh(x, y, Z[:-1, :-1])
@@ -1678,6 +1716,18 @@ def test_pcolorargs():
         # bad grid warnings.
         ax.pcolormesh(X+10*noise_X, Y+10*noise_Y, Z, shading='auto')
         assert len(record) == 2
+    # Grid cannot contain a single row or single column for nearest shading.
+    x = [1, 2, 3]
+    y = [4]
+    Z = np.arange(3).reshape(1, 3)
+    with pytest.raises(TypeError):
+        ax.pcolormesh(Z, shading='nearest')
+    with pytest.raises(TypeError):
+        ax.pcolormesh(x, y, Z)
+    with pytest.raises(TypeError):
+        ax.pcolormesh(y, x, Z.T)
+    with pytest.raises(TypeError):
+        ax.pcolormesh(y, y, Z[:, [0]])
 
 
 def test_pcolormesh_underflow_error():
@@ -1758,11 +1808,52 @@ def test_pcolorflaterror():
         ax.pcolormesh(x, y, Z, shading='flat')
 
 
+def test_pcolorautoerror():
+    fig, ax = plt.subplots()
+    x = np.arange(0, 4)
+    y = np.arange(0, 3)
+    Z = np.ones((2, 4))
+    message = (
+        "Dimensions of C (2, 4) are incompatible with X (4) and Y (3) "
+        "for shading='auto'. "
+        "With shading='auto', C.shape must be (3, 4) to select "
+        "'nearest' shading or (2, 3) to select 'flat' shading. "
+        "Note that C uses (rows, columns) = (Y, X) indexing. "
+        "See help(pcolormesh)")
+    with pytest.raises(TypeError, match=re.escape(message)):
+        ax.pcolormesh(x, y, Z, shading='auto')
+
+
+@pytest.mark.parametrize("shading", ["flat", "nearest", "gouraud"])
+def test_pcolormesh_shading_shape_error(shading):
+    fig, ax = plt.subplots()
+    x = np.arange(0, 4)
+    y = np.arange(0, 3)
+    Z = np.ones((4, 4))
+    with pytest.raises(TypeError, match=f"shading='{shading}'"):
+        ax.pcolormesh(x, y, Z, shading=shading)
+
+
+@pytest.mark.parametrize("shading", ["auto", "flat", "nearest", "gouraud"])
+def test_pcolormesh_degenerate_grid_error(shading):
+    fig, ax = plt.subplots()
+    x = np.arange(0, 3)
+    y = np.array([0])
+    Z = np.ones((1, 3))
+    with pytest.raises(
+            TypeError,
+            match=re.escape(
+                "pcolormesh requires the X and Y coordinates to each have at "
+                "least two values to define a mesh, but X has 3 values and Y "
+                "has 1 values.")):
+        ax.pcolormesh(x, y, Z, shading=shading)
+
+
 def test_samesizepcolorflaterror():
     fig, ax = plt.subplots()
     x, y = np.meshgrid(np.arange(5), np.arange(3))
     Z = x + y
-    with pytest.raises(TypeError, match=r".*one smaller than X"):
+    with pytest.raises(TypeError, match=r"one smaller than X"):
         ax.pcolormesh(x, y, Z, shading='flat')
 
 
@@ -2296,6 +2387,8 @@ def test_grouped_bar_return_value():
     for bc in ret.bar_containers:
         assert isinstance(bc, BarContainer)
         assert bc in ax.containers
+        np.testing.assert_array_equal(bc.group_positions, [0, 1, 2])
+        assert bc.widths == [p.get_width() for p in bc.patches]
 
     ret.remove()
     for bc in ret.bar_containers:
@@ -2314,6 +2407,11 @@ def test_grouped_bar_hatch_sequence():
     for hatch, c in zip(hatches, containers.bar_containers):
         for rect in c:
             assert rect.get_hatch() == hatch
+
+
+def test_boxplot_empty_data_empty_tick_labels():
+    fig, ax = plt.subplots()
+    ax.boxplot([], tick_labels=[])
 
 
 def test_boxplot_dates_pandas(pd):
@@ -5897,7 +5995,7 @@ def test_vlines_hlines_blended_transform():
                colors='r')
 
 
-@image_comparison(['step_linestyle', 'step_linestyle'], remove_text=True,
+@image_comparison(['step_linestyle.png', 'step_linestyle.png'], remove_text=True,
                   style='_classic_test', tol=0.2)
 def test_step_linestyle():
     # Tolerance caused by reordering of floating-point operations
@@ -10018,12 +10116,12 @@ def test_ecdf(fig_test, fig_ref):
     axs_ref[0].plot([-np.inf, -np.inf, -np.inf, 0, 1, 1, 2, np.inf],
                     np.arange(8) / 7, ds="steps-post")
     axs_ref[0].plot([-np.inf, 0, 1, 2, np.inf, np.inf],
-                    np.array([21, 20, 18, 14, 3, 0]) / 21,
+                    np.array([21, 18, 18, 9, 3, 0]) / 21,
                     ds="steps-pre", ls=":")
     axs_ref[1].plot(np.arange(8) / 7,
                     [-np.inf, -np.inf, -np.inf, 0, 1, 1, 2, np.inf],
                     ds="steps-pre")
-    axs_ref[1].plot(np.array([21, 20, 18, 14, 3, 0]) / 21,
+    axs_ref[1].plot(np.array([21, 18, 18, 9, 3, 0]) / 21,
                     [-np.inf, 0, 1, 2, np.inf, np.inf],
                     ds="steps-post", ls=":")
 
@@ -10409,7 +10507,8 @@ def test_bar_shape_mismatch():
     x = ["foo", "bar"]
     height = [1, 2, 3]
     error_message = (
-        r"Mismatch is between 'x' with shape \(2,\) and 'height' with shape \(3,\)"
+        r"bar\(\) failed on broadcasting inputs with the following shapes: "
+        r"x \(2,\), height \(3,\)"
     )
     with pytest.raises(ValueError, match=error_message):
         plt.bar(x, height)
@@ -10579,7 +10678,7 @@ def test_multivariate_visualizations():
 @image_comparison(["multivariate_pcolormesh_alpha.png"], style='mpl20')
 def test_multivariate_pcolormesh_alpha():
     """
-    Check that the the alpha keyword works for pcolormesh
+    Check that the alpha keyword works for pcolormesh
     This test covers all plotting modes that use the same pipeline
     (inherit from Collection).
     """
@@ -10604,7 +10703,7 @@ def test_multivariate_pcolormesh_alpha():
 @image_comparison(["multivariate_imshow_alpha.png"], style='mpl20')
 def test_multivariate_imshow_alpha():
     """
-    Check that the the alpha keyword works for imshow.
+    Check that the alpha keyword works for imshow.
     """
     x_0 = np.arange(25, dtype='float32').reshape(5, 5) % 5
     x_1 = np.arange(25, dtype='float32').reshape(5, 5).T % 5
