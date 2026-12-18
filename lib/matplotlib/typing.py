@@ -11,7 +11,7 @@ downstream libraries.
     at any time without a deprecation period.
 """
 import pathlib
-from typing import Any, Literal, TYPE_CHECKING
+from typing import Any, Literal, TYPE_CHECKING, Protocol
 from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
 
 if TYPE_CHECKING:
