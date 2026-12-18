@@ -84,42 +84,6 @@ pikepdf = '*'
 pytz = '*'
 xarray = '*'
 
-# keep in sync with pyproject.toml
-[feature.typing.dependencies]
-mypy = ">=1.14"
-# Extra stubs distributed separately from the main pypi package
-pandas-stubs = '*'
-sphinx = '*'
-types-pillow = '*'
-types-psutil = '*'
-# stubtest type checks the installed tests, which need pytest to be importable
-pytest = "!=4.6.0,!=5.4.0,!=8.1.0"
-types-python-dateutil = '*'
-typing-extensions = ">=4.6"
-
-# keep in sync with pyproject.toml
-[feature.typing.tasks.stubtest]
-# Replacement for `tox -e stubtest`.  The environment must be installed with
-# Matplotlib built non-editable (stubtest can not see through the editable
-# loader), and pixi-build only does that with this variable set:
-#
-#     BUILD_EDITABLE_PYTHON=false pixi run -e typing stubtest
-#
-# pixi rebuilds and reinstalls Matplotlib whenever its sources change, so the
-# installed copy is always the current code.
-cmd = "python tools/stubtest.py"
-depends-on = ["_check-not-editable"]
-description = "Run mypy stubtest on the type stubs"
-
-[feature.typing.tasks._check-not-editable]
-cmd = """python -c "
-import importlib.util, sys
-spec = importlib.util.find_spec('matplotlib')
-if 'site-packages' not in (spec.origin or ''):
-    sys.exit('matplotlib is installed in editable mode; re-run as: BUILD_EDITABLE_PYTHON=false pixi run -e typing stubtest')
-"
-"""
-
 [tasks.build-doc]
 # for users: don't use for CI
 cmd = "make -C doc html"
@@ -161,28 +125,24 @@ default = { features = ["test", "doc", "py315"], solve-group = "py315" }
 test = { features = ["test"], solve-group = "py315" }
 test-extra = { features = ["test", "test-extra"], solve-group = "py315" }
 doc = { features = ["doc"], solve-group = "py315" }
-typing = { features = ["typing"], solve-group = "py315" }
 
 # pinned back to py314
 default314 = { features = ["test", "doc", "py314"], solve-group = "py314" }
 test314 = { features = ["test"], solve-group = "py314" }
 test-extra314 = { features = ["test", "test-extra"], solve-group = "py314" }
 doc314 = { features = ["doc"], solve-group = "py314" }
-typing314 = { features = ["typing"], solve-group = "py314" }
 
 # pinned back to py313
 default313 = { features = ["test", "doc", "py313"], solve-group = "py313" }
 test313 = { features = ["test"], solve-group = "py313" }
 test-extra313 = { features = ["test", "test-extra"], solve-group = "py313" }
 doc313 = { features = ["doc"], solve-group = "py313" }
-typing313 = { features = ["typing"], solve-group = "py313" }
 
 # pinned back to py312
 default312 = { features = ["test", "doc", "py312"], solve-group = "py312" }
 test312 = { features = ["test"], solve-group = "py312" }
 test-extra312 = { features = ["test", "test-extra"], solve-group = "py312" }
 doc312 = { features = ["doc"], solve-group = "py312" }
-typing312 = { features = ["typing"], solve-group = "py312" }
 
 
 [package]

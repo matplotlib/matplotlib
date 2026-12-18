@@ -236,13 +236,6 @@ setup.
       test-core
           Test only the core Matplotlib library (skipping the toolkits)
 
-      stubtest
-          Runs the stubtest to verify that type stubs match the runtime.  This
-          requires a non-editable install of Matplotlib so must be run as::
-
-             BUILD_EDITABLE_PYTHON=false pixi run -e typing stubtest
-
-
       In addition to the default environment, we include a number of environments for
       specialized use cases or pinned to older versions of Python.  Use
       ``pixi workspace environment list`` to see the full list.   For older Pythons
@@ -259,9 +252,6 @@ setup.
 
       doc
          The documentation dependencies (but no test dependencies)
-
-      typing
-         Dependencies for running the stubtests.
 
 
       For example to run the tests with extra dependencies with Python 3.14 use::
