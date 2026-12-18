@@ -21,6 +21,8 @@ Still TODO:
 .. _Anti-Grain Geometry: http://agg.sourceforge.net/antigrain.com
 """
 
+import logging
+from collections import namedtuple
 from contextlib import nullcontext
 import math
 
@@ -29,15 +31,19 @@ from PIL import features
 
 import matplotlib as mpl
 from matplotlib import _api, cbook
+from matplotlib.artist import BlendMode
 from matplotlib.backend_bases import (
-    _Backend, FigureCanvasBase, FigureManagerBase, RendererBase)
+    _Backend, FigureCanvasBase, FigureManagerBase, GraphicsContextBase, RendererBase)
 from matplotlib.dviread import Dvi
 from matplotlib.font_manager import fontManager as _fontManager, get_font
-from matplotlib.ft2font import LoadFlags, RenderMode
+from matplotlib.ft2font import LoadFlags, RenderMode, _render_glyph_run
 from matplotlib.mathtext import MathTextParser
 from matplotlib.path import Path
 from matplotlib.transforms import Bbox, BboxBase
 from matplotlib.backends._backend_agg import RendererAgg as _RendererAgg
+
+
+_log = logging.getLogger(__name__)
 
 
 def get_hinting_flag():
@@ -56,6 +62,12 @@ def get_hinting_flag():
     return mapping[mpl.rcParams['text.hinting']]
 
 
+# Store group parameters as well as variables to restore after closing the group
+_GroupState = namedtuple(
+    '_GroupState', ['group_type', 'blend_mode', 'alpha', 'old_renderer', 'old_override']
+)
+
+
 class RendererAgg(RendererBase):
     """
     The renderer handles all the drawing primitives using a graphics
@@ -69,7 +81,9 @@ class RendererAgg(RendererBase):
         self.width = width
         self.height = height
         self._renderer = _RendererAgg(int(width), int(height), dpi)
-        self._filter_renderers = []
+        self._group_states = []
+
+        self._override_blend_mode_to_knockout = False
 
         self._update_methods()
         self.mathtext_parser = MathTextParser('path')
@@ -85,12 +99,14 @@ class RendererAgg(RendererBase):
         self.__init__(state['width'], state['height'], state['dpi'])
 
     def _update_methods(self):
-        self.draw_gouraud_triangles = self._renderer.draw_gouraud_triangles
         self.draw_image = self._renderer.draw_image
         self.draw_markers = self._renderer.draw_markers
         self.draw_path_collection = self._renderer.draw_path_collection
         self.draw_quad_mesh = self._renderer.draw_quad_mesh
         self.copy_from_bbox = self._renderer.copy_from_bbox
+
+    def new_gc(self):
+        return GraphicsContextAgg(self)
 
     def draw_path(self, gc, path, transform, rgbFace=None):
         # docstring inherited
@@ -109,7 +125,7 @@ class RendererAgg(RendererBase):
                 v = path.vertices[ii0:ii1, :]
                 c = path.codes
                 if c is not None:
-                    c = c[ii0:ii1]
+                    c = c[ii0:ii1].copy()  # don't modify the input path
                     c[0] = Path.MOVETO  # move to end of last chunk
                 p = Path(v, c)
                 p.simplify_threshold = path.simplify_threshold
@@ -174,29 +190,12 @@ class RendererAgg(RendererBase):
 
     def _draw_text_glyphs_and_boxes(self, gc, x, y, angle, glyphs, boxes):
         # y is downwards.
-        cos = math.cos(math.radians(angle))
-        sin = math.sin(math.radians(angle))
-        load_flags = get_hinting_flag()
-        for font, size, glyph_index, slant, extend, dx, dy in glyphs:  # dy is upwards.
-            font.set_size(size, self.dpi)
-            font._set_transform(
-                (0x10000 * np.array([[cos, -sin], [sin, cos]])
-                 @ [[extend, extend * slant], [0, 1]]).round().astype(int),
-                [round(0x40 * (x + dx * cos - dy * sin)),
-                 # FreeType's y is upwards.
-                 round(0x40 * (self.height - y + dx * sin + dy * cos))]
-            )
-            bitmap = font._render_glyph(
-                glyph_index, load_flags,
-                RenderMode.NORMAL if gc.get_antialiased() else RenderMode.MONO)
-            buffer = bitmap.buffer
-            if not gc.get_antialiased():
-                buffer *= 0xff
-            # draw_text_image's y is downwards & the bitmap bottom side.
-            self._renderer.draw_text_image(
-                buffer,
-                bitmap.left, int(self.height) - bitmap.top + buffer.shape[0],
-                0, gc)
+        antialiased = gc.get_antialiased()
+        buffer, positions = _render_glyph_run(
+            list(glyphs), self.dpi, x, y, angle, self.height,
+            get_hinting_flag() | LoadFlags.NO_BITMAP,  # Bitmap strikes not supported.
+            RenderMode.NORMAL if antialiased else RenderMode.MONO)
+        self._renderer.draw_text_images(buffer, positions, gc)
 
         rgba = gc.get_rgb()
         if len(rgba) == 3 or gc.get_forced_alpha():
@@ -238,7 +237,8 @@ class RendererAgg(RendererBase):
             return self.draw_mathtext(gc, x, y, s, prop, angle)
         font = self._prepare_font(prop)
         items = font._layout(
-            s, flags=get_hinting_flag(),
+            s,
+            flags=get_hinting_flag() | LoadFlags.NO_BITMAP,
             features=mtext.get_fontfeatures() if mtext is not None else None,
             language=mtext.get_language() if mtext is not None else None)
         size = prop.get_size_in_points()
@@ -260,7 +260,7 @@ class RendererAgg(RendererBase):
             return parse.width, parse.height, parse.depth
 
         font = self._prepare_font(prop)
-        font.set_text(s, 0.0, flags=get_hinting_flag())
+        font.set_text(s, 0.0, flags=get_hinting_flag() | LoadFlags.NO_BITMAP)
         w, h = font.get_width_height()  # width and height of unrotated string
         d = font.get_descent()
         w /= 64.0  # convert from subpixels
@@ -296,6 +296,17 @@ class RendererAgg(RendererBase):
               text.x, text.y)
              for text in page.text),
             ((box.x, box.y, box.width, box.height) for box in page.boxes))
+
+    def draw_gouraud_triangles(self, gc, triangles_array, colors_array, transform):
+        # docstring inherited
+        # The Gouraud triangles are rendered into an isolated buffer using the "plus"
+        # blend mode in order to get the colors of the edges and vertices correct.
+        # Afterwards, the isolated buffer is blended into the primary buffer using the
+        # specified blend mode.
+        self.open_blend_group(gc.get_blend_mode())
+        self._renderer._draw_gouraud_triangles(gc, triangles_array, colors_array,
+                                               transform)
+        self.close_blend_group()
 
     def get_canvas_width_height(self):
         # docstring inherited
@@ -375,12 +386,14 @@ class RendererAgg(RendererBase):
         """
         Start filtering. It simply creates a new canvas (the old one is saved).
         """
-        self._filter_renderers.append(self._renderer)
+        self._group_states.append(
+            _GroupState("filter", None, None, self._renderer, None)
+        )
         self._renderer = _RendererAgg(int(self.width), int(self.height),
                                       self.dpi)
         self._update_methods()
 
-    def stop_filter(self, post_processing):
+    def stop_filter(self, post_processing, *, blend_mode="normal"):
         """
         Save the current canvas as an image and apply post processing.
 
@@ -396,23 +409,86 @@ class RendererAgg(RendererBase):
              return new_image, offset_x, offset_y
 
         The saved renderer is restored and the returned image from
-        post_processing is plotted (using draw_image) on it.
+        post_processing is plotted (using draw_image) on it, using the blend
+        mode specified by ``blend_mode``.
         """
         orig_img = np.asarray(self.buffer_rgba())
         slice_y, slice_x = cbook._get_nonzero_slices(orig_img[..., 3])
         cropped_img = orig_img[slice_y, slice_x]
 
-        self._renderer = self._filter_renderers.pop()
+        group_state = self._group_states.pop()
+        self._renderer = group_state.old_renderer
+        if group_state.group_type != "filter":
+            raise RuntimeError("Cannot stop filtering because it includes a blend "
+                               "group that has not been closed.")
         self._update_methods()
 
         if cropped_img.size:
             img, ox, oy = post_processing(cropped_img / 255, self.dpi)
             gc = self.new_gc()
+            gc.set_blend_mode(blend_mode)
             if img.dtype.kind == 'f':
                 img = np.asarray(img * 255., np.uint8)
             self._renderer.draw_image(
                 gc, slice_x.start + ox, int(self.height) - slice_y.stop + oy,
                 img[::-1])
+
+    def open_blend_group(self, blend_mode, *, alpha=1, knockout=False):
+        # docstring inherited
+        if blend_mode is not None:
+            _api.check_in_list(BlendMode, blend_mode=blend_mode)
+        self._group_states.append(
+            _GroupState("blend", blend_mode, alpha, self._renderer,
+                        self._override_blend_mode_to_knockout)
+        )
+
+        if knockout and blend_mode is None:
+            _log.warning("A non-isolated blend group cannot also be a knockout blend "
+                         "group in the Agg backend.  Falling back to a non-knockout "
+                         "blend group.")
+            knockout = False
+
+        if blend_mode is not None:
+            self._renderer = _RendererAgg(int(self.width), int(self.height), self.dpi)
+            self._update_methods()
+            self._override_blend_mode_to_knockout = knockout
+
+    def close_blend_group(self):
+        # docstring inherited
+        group_state = self._group_states.pop()
+        self._override_blend_mode_to_knockout = group_state.old_override
+        if group_state.group_type != "blend":
+            raise RuntimeError("Cannot close the blend group because it includes a "
+                               "filter that has been started but not yet stopped.")
+
+        if group_state.blend_mode is not None:
+            orig_img = np.asarray(self.buffer_rgba())
+            slice_y, slice_x = cbook._get_nonzero_slices(orig_img[..., 3])
+            cropped_img = orig_img[slice_y, slice_x]
+
+            self._renderer = group_state.old_renderer
+            self._update_methods()
+
+            if cropped_img.size:
+                gc = self.new_gc()
+                gc.set_blend_mode(group_state.blend_mode)
+                gc.set_alpha(group_state.alpha)
+                self._renderer.draw_image(
+                    gc, slice_x.start, int(self.height) - slice_y.stop,
+                    cropped_img[::-1]
+                )
+
+
+class GraphicsContextAgg(GraphicsContextBase):
+    def __init__(self, renderer):
+        super().__init__()
+        self.renderer = renderer
+
+    def set_blend_mode(self, blend_mode):
+        if self.renderer._override_blend_mode_to_knockout:
+            super().set_blend_mode("knockout")
+        else:
+            super().set_blend_mode(blend_mode)
 
 
 class FigureCanvasAgg(FigureCanvasBase):
@@ -441,7 +517,7 @@ class FigureCanvasAgg(FigureCanvasBase):
             super().draw()
 
     def get_renderer(self):
-        w, h = self.figure.bbox.size
+        w, h = self.get_width_height(physical=True)
         key = w, h, self.figure.dpi
         reuse_renderer = (self._lastKey == key)
         if not reuse_renderer:

@@ -14,12 +14,12 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/stale@eb5cf3af3ac0a1aa4c9c45633dd1ae542a27a899  # v10.3.0
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93  # v11.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           operations-per-run: 20
           stale-pr-message: >-
-            Since this Pull Request has not been updated in 60 days, it has been marked "inactive." This does
+            Since this Pull Request has not been updated in over 60 days, it has been marked "inactive." This does
             not mean that it will be closed, though it may be moved to a "Draft" state. This helps maintainers
             prioritize their reviewing efforts. You can pick the PR back up anytime - please ping us if you
             need a review or guidance to move the PR forward! If you do not plan on continuing the work, please
@@ -28,7 +28,7 @@ jobs:
           days-before-pr-stale: 60
           days-before-pr-close: -1
           stale-issue-message: >-
-            This issue has been marked "inactive" because it has been 365 days since the last comment. If this
+            This issue has been marked "inactive" because it has not been updated in over 365 days. If this
             issue is still present in recent Matplotlib releases, or the feature request is still wanted,
             please leave a comment and this label will be removed. If there are no updates in another 30 days,
             this issue will be automatically closed, but you are free to re-open or create a new issue if

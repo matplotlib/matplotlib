@@ -68,7 +68,7 @@ def _get_running_interactive_framework():
     -------
     Optional[str]
         One of the following values: "qt", "gtk3", "gtk4", "wx", "tk",
-        "macosx", "headless", ``None``.
+        "macos", "macosx", "headless", ``None``.
     """
     # Use ``sys.modules.get(name)`` rather than ``name in sys.modules`` as
     # entries can also have been explicitly set to None.
@@ -100,6 +100,9 @@ def _get_running_interactive_framework():
                 frame = frame.f_back
         # Preemptively break reference cycle between locals and the frame.
         del frame
+    macos = sys.modules.get("matplotlib.backends._macos")
+    if macos and macos.is_initialized():
+        return "macos"
     macosx = sys.modules.get("matplotlib.backends._macosx")
     if macosx and macosx.event_loop_is_running():
         return "macosx"
@@ -1257,7 +1260,8 @@ def boxplot_stats(X, whis=1.5, bootstrap=None, labels=None, autorange=False):
 
     # output is a list of dicts
     bxpstats = []
-
+    if labels is not None and len(labels) == 0 and np.ndim(X) == 1 and len(X) == 0:
+        return []
     # convert X to a list of lists
     X = _reshape_2D(X, "X")
 
@@ -1265,7 +1269,8 @@ def boxplot_stats(X, whis=1.5, bootstrap=None, labels=None, autorange=False):
     if labels is None:
         labels = itertools.repeat(None)
     elif len(labels) != ncols:
-        raise ValueError("Dimensions of labels and X must be compatible")
+        raise ValueError(f"The number of labels ({len(labels)}) must match the"
+            f" number of columns ({ncols}).")
 
     input_whis = whis
     for ii, (x, label) in enumerate(zip(X, labels)):
@@ -1281,6 +1286,10 @@ def boxplot_stats(X, whis=1.5, bootstrap=None, labels=None, autorange=False):
         # note tricksiness, append up here and then mutate below
         bxpstats.append(stats)
 
+        # up-convert to an array, just to be safe
+        x = np.ma.asarray(x)
+        x = x.data[~x.mask].ravel()
+
         # if empty, bail
         if len(x) == 0:
             stats['fliers'] = np.array([])
@@ -1294,10 +1303,6 @@ def boxplot_stats(X, whis=1.5, bootstrap=None, labels=None, autorange=False):
             stats['whislo'] = np.nan
             stats['whishi'] = np.nan
             continue
-
-        # up-convert to an array, just to be safe
-        x = np.ma.asarray(x)
-        x = x.data[~x.mask].ravel()
 
         # arithmetic mean
         stats['mean'] = np.mean(x)
@@ -2175,6 +2180,28 @@ def _setattr_cm(obj, **kwargs):
                 setattr(obj, attr, orig)
 
 
+# TODO: Could be used in Line2D.set_data and other setters that mutate an artist
+# more than once, and so can leave it half-updated when they raise.
+@contextlib.contextmanager
+def _safe_state_update(obj):
+    """
+    Context manager to make an in-place update of *obj* all-or-nothing.
+
+    Yields a snapshot of ``obj.__dict__``, which is restored if the body raises, so
+    that an update mutating *obj* incrementally -- and able to fail partway through
+    -- leaves it as it was rather than half-updated.
+
+    The snapshot is shallow: it undoes attributes being *rebound*, not an object that
+    one of them refers to being mutated in place, nor changes to other objects.
+    """
+    state = obj.__dict__.copy()
+    try:
+        yield state
+    except Exception:
+        obj.__dict__ = state
+        raise
+
+
 class _OrderedSet(collections.abc.MutableSet):
     def __init__(self):
         self._od = collections.OrderedDict()
@@ -2209,6 +2236,8 @@ def _premultiplied_argb32_to_unmultiplied_rgba8888(buf):
         [2, 1, 0, 3] if sys.byteorder == "little" else [1, 2, 3, 0], axis=2)
     rgb = rgba[..., :-1]
     alpha = rgba[..., -1]
+    if alpha.min() == 0xff:
+        return rgba
     # Un-premultiply alpha.  The formula is the same as in cairo-png.c.
     mask = alpha != 0
     for channel in np.rollaxis(rgb, -1):

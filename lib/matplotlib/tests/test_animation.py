@@ -13,7 +13,7 @@ import pytest
 import matplotlib as mpl
 from matplotlib import pyplot as plt
 from matplotlib import animation
-from matplotlib.animation import PillowWriter
+from matplotlib.animation import PillowWriter, FuncAnimation
 from matplotlib.testing.decorators import check_figures_equal
 
 
@@ -64,11 +64,12 @@ class NullMovieWriter(animation.AbstractMovieWriter):
     it cannot be added to the 'writers' registry.
     """
 
-    def setup(self, fig, outfile, dpi, *args):
+    def setup(self, fig, outfile, dpi, *args, **kwargs):
         self.fig = fig
         self.outfile = outfile
         self.dpi = dpi
         self.args = args
+        self.kwargs = kwargs
         self._count = 0
 
     def grab_frame(self, **savefig_kwargs):
@@ -87,20 +88,36 @@ def test_null_movie_writer(anim):
     filename = "unused.null"
     dpi = 50
     savefig_kwargs = dict(foo=0)
+    writer_setup_kwargs = dict(bar=1)
     writer = NullMovieWriter()
 
     anim.save(filename, dpi=dpi, writer=writer,
-              savefig_kwargs=savefig_kwargs)
+              savefig_kwargs=savefig_kwargs,
+              writer_setup_kwargs=writer_setup_kwargs)
 
     assert writer.fig == plt.figure(1)  # The figure used by anim fixture
     assert writer.outfile == filename
     assert writer.dpi == dpi
     assert writer.args == ()
+    assert writer.kwargs == writer_setup_kwargs
     # we enrich the savefig kwargs to ensure we composite transparent
     # output to an opaque background
     for k, v in savefig_kwargs.items():
         assert writer.savefig_kwargs[k] == v
     assert writer._count == anim._save_count
+
+
+def test_frame_size():
+    # Test that the frame size is the canvas size and not the figure size
+    fig = plt.figure(figsize=(1, 2.03), dpi=100)
+    assert fig.bbox.height < 203  # due to floating-point precision
+    assert fig.canvas.get_width_height() == (100, 203)
+
+    anim = animation.FuncAnimation(fig, lambda frame: tuple(), frames=1)
+    writer = NullMovieWriter()
+    anim.save("unused.null", dpi=100, writer=writer)
+
+    assert writer.frame_size == fig.canvas.get_width_height()
 
 
 @pytest.mark.parametrize('anim', [dict(klass=dict)], indirect=['anim'])
@@ -133,6 +150,20 @@ def test_movie_writer_dpi_default():
     writer = DummyMovieWriter(fps, codec, bitrate, extra_args)
     writer.setup(fig, filename)
     assert writer.dpi == fig.dpi
+
+
+def test_movie_writer_args_not_implemented():
+    # MovieWriter._args is a placeholder that subclasses must override; it
+    # must *raise* NotImplementedError rather than merely returning it, so a
+    # subclass that forgets to override it fails loudly instead of passing an
+    # exception instance on as if it were the command-line arguments.
+    class IncorrectMovieWriter(animation.MovieWriter):
+        pass
+
+    writer = IncorrectMovieWriter()
+    with pytest.raises(NotImplementedError,
+                       match="args needs to be implemented by subclass"):
+        writer._args()
 
 
 @animation.writers.register('null')
@@ -195,8 +226,18 @@ def test_save_animation_smoketest(tmp_path, writer, frame_format, output, anim):
         dpi = 100.
         codec = 'h264'
 
-    anim.save(tmp_path / output, fps=30, writer=writer, bitrate=500, dpi=dpi,
-              codec=codec)
+    setup_kwargs = {}
+    if writer.endswith('_file'):
+        assert len([*tmp_path.glob('example*')]) == 0
+        # Test that writer_setup_kwargs is passed to `MovieFileWriter.setup` so that the
+        # automatic temporary directory isn't used.
+        setup_kwargs['frame_prefix'] = str(tmp_path / 'example')
+
+    anim.save(tmp_path / output, bitrate=500, codec=codec, dpi=dpi, fps=30,
+              writer=writer, writer_setup_kwargs=setup_kwargs)
+
+    if writer.endswith('_file'):
+        assert len([*tmp_path.glob('example*')]) == anim._save_count
 
     del anim
 
@@ -268,6 +309,22 @@ def test_animation_repr_html(writer, html, want, anim):
             np.testing.break_cycles()
     else:
         assert want in html
+
+
+@pytest.mark.parametrize('writer, want', [
+    pytest.param(
+        'ffmpeg', '<video width',
+        marks=pytest.mark.skipif(not animation.FFMpegWriter.isAvailable(),
+                                 reason='Requires FFMpeg')),
+    pytest.param('jshtml', '<script '),
+])
+@pytest.mark.parametrize('anim', [{}], indirect=['anim'])
+def test_animation_repr_html_auto(writer, want, anim, monkeypatch):
+    monkeypatch.setattr('matplotlib.animation.writers.is_available',
+                        lambda name: name == writer)
+    with plt.rc_context({'animation.html': 'auto'}):
+        html = anim._repr_html_()
+    assert want in html
 
 
 @pytest.mark.parametrize(
@@ -558,3 +615,35 @@ def test_animation_with_transparency():
     # Check that the alpha channel is not 255, so frame has transparency
     assert frame.getextrema()[3][0] < 255
     plt.close(fig)
+
+
+def test_event_source_stops_leaves_event():
+    """
+    Added for issue #30622
+
+    Tests that animations now stop the event source
+    on animation completion.
+    """
+    fig, ax = plt.subplots()
+    anim = FuncAnimation(fig, lambda f: [], frames=3, repeat=False)
+    anim._start()
+    while anim._step():
+        pass  # goes through all 3 steps
+    assert anim.event_source is not None
+
+
+def test_event_source_stops_early_leaves_event():
+    """
+    Added for issue #30622
+
+    Tests that animations now stop the event source instead
+    of destroying it on animation early stop.
+    """
+    fig, ax = plt.subplots()
+    anim = FuncAnimation(fig, lambda f: [], frames=3)
+    anim._start()
+    # plt.close(fig) is needed here because, without it, stop
+    # is not called. So, event_source would still be not None
+    # and that is not the behaviour we are exercising.
+    plt.close(fig)
+    assert anim.event_source is not None

@@ -9,6 +9,8 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
 
+#include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -97,17 +99,19 @@ class FT2Image
     FT2Image &operator=(const FT2Image &);
 };
 
-extern FT_Library _ft2Library;
-
 class FT2Font
 {
   public:
     using LanguageRange = std::tuple<std::string, int, int>;
     using LanguageType = std::optional<std::vector<LanguageRange>>;
+    struct GlyphDeleter {
+        void operator()(FT_Glyph glyph) const { FT_Done_Glyph(glyph); }
+    };
+    using GlyphPtr = std::unique_ptr<std::remove_pointer_t<FT_Glyph>, GlyphDeleter>;
 
     FT2Font(std::vector<FT2Font *> &fallback_list, bool warn_if_used);
     virtual ~FT2Font();
-    void open(FT_Open_Args &open_args, FT_Long face_index);
+    void open(FT_Library ft2Library, FT_Open_Args &open_args, FT_Long face_index);
     void close();
     void clear();
     void set_size(double ptsize, double dpi);
@@ -117,11 +121,12 @@ class FT2Font
     void select_charmap(unsigned long i);
     std::vector<raqm_glyph_t> layout(std::u32string_view text, FT_Int32 flags,
                                      std::optional<std::vector<std::string>> features,
-                                     LanguageType languages,
+                                     LanguageType languages, raqm_direction_t direction,
                                      std::set<FT_String*>& glyph_seen_fonts);
     void set_text(std::u32string_view codepoints, double angle, FT_Int32 flags,
                   std::optional<std::vector<std::string>> features,
-                  LanguageType languages, std::vector<double> &xys);
+                  LanguageType languages, raqm_direction_t direction,
+                  std::vector<double> &xys);
     int get_kerning(FT_UInt left, FT_UInt right, FT_Kerning_Mode mode);
     void set_kerning_factor(int factor);
     void load_char(long charcode, FT_Int32 flags, FT2Font *&ft_object, bool fallback);
@@ -135,6 +140,11 @@ class FT2Font
                                  FT_Error &glyph_error,
                                  std::set<FT_String*> &glyph_seen_fonts);
     void load_glyph(FT_UInt glyph_index, FT_Int32 flags);
+    void load_glyph_copy(FT_UInt glyph_index, FT_Int32 flags,
+                         GlyphPtr &glyph, FT_Fixed &linear_hori_advance);
+    void load_glyph_cached(FT_UInt glyph_index, FT_Int32 flags,
+                           FT_Fixed &linear_hori_advance);
+    GlyphPtr render_glyph(FT_UInt glyph_index, FT_Int32 flags, FT_Render_Mode render_mode);
     std::tuple<long, long> get_width_height();
     std::tuple<long, long> get_bitmap_offset();
     long get_descent();
@@ -181,11 +191,47 @@ class FT2Font
   protected:
     virtual void ft_glyph_warn(FT_ULong charcode, std::set<FT_String*> family_names) = 0;
   private:
+    // Everything affecting a loaded outline, but not the translation, which is
+    // applied when rasterizing.
+    using GlyphCacheKey = std::tuple<FT_UInt, FT_Int32, FT_F26Dot6, FT_UInt,
+                                     FT_Fixed, FT_Fixed, FT_Fixed, FT_Fixed>;
+    static constexpr size_t glyph_cache_max = 1024;
+    struct CachedGlyph {
+        GlyphPtr glyph;
+        FT_Fixed linear_hori_advance;  // Unaffected by the transform.
+    };
+    // The result is only valid until the next call.
+    CachedGlyph const *cache_glyph(FT_UInt glyph_index, FT_Int32 flags);
+
+    // The size and charmap of one face.  The charmap is a counter, as FreeType
+    // offers no cheap way to identify the selected one.
+    using FaceState = std::tuple<FT_F26Dot6, FT_UInt, unsigned long>;
+    std::vector<FaceState> shaping_state() const;
+
+    // Everything that affects the shaped output of layout().
+    using LayoutCacheKey = std::tuple<std::u32string, FT_Int32,
+                                      std::optional<std::vector<std::string>>,
+                                      LanguageType, raqm_direction_t,
+                                      std::vector<FaceState>,
+                                      FT_Fixed, FT_Fixed, FT_Fixed, FT_Fixed>;
+    struct LayoutCacheEntry {
+        std::vector<raqm_glyph_t> glyphs;
+        std::set<FT_String *> seen_fonts;
+    };
+    static constexpr size_t layout_cache_max = 1024;
+    std::map<LayoutCacheKey, LayoutCacheEntry> layout_cache;
+
     bool warn_if_used;
     py::array_t<uint8_t, py::array::c_style> image;
     FT_Face face;
     FT_Vector pen;    /* untransformed origin  */
     std::vector<FT_Glyph> glyphs;
+    std::map<GlyphCacheKey, CachedGlyph> glyph_cache;
+    FT_F26Dot6 char_size;
+    FT_UInt char_dpi;
+    FT_Matrix glyph_matrix;
+    FT_Vector glyph_delta;
+    unsigned long charmap_generation;
     std::vector<FT2Font *> fallbacks;
     std::unordered_map<long, FT2Font *> char_to_font;
     FT_BBox bbox;

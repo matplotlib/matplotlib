@@ -54,7 +54,7 @@ import logging
 import sys
 import threading
 import time
-from typing import IO, TYPE_CHECKING, cast, overload
+from typing import IO, TYPE_CHECKING, TextIO, cast, overload, Literal
 
 from cycler import cycler  # noqa: F401
 import matplotlib
@@ -84,7 +84,11 @@ from matplotlib import mlab  # for detrend_none, window_hanning
 from matplotlib.scale import get_scale_names  # noqa: F401
 
 from matplotlib.cm import _colormaps
-from matplotlib.colors import _color_sequences, Colormap
+from matplotlib.colors import (_color_sequences,
+                               Colormap,
+                               BivarColormap,
+                               MultivarColormap,
+                              )
 
 import numpy as np
 
@@ -92,7 +96,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Iterable, Sequence
     import pathlib
     import os
-    from typing import Any, BinaryIO, Literal
+    from typing import Any, BinaryIO
 
     import PIL.Image
     from numpy.typing import ArrayLike
@@ -121,6 +125,7 @@ if TYPE_CHECKING:
         PathCollection,
         EventCollection,
         QuadMesh,
+        TriMesh,
     )
     from matplotlib.colorbar import Colorbar
     from matplotlib.container import (
@@ -133,9 +138,13 @@ if TYPE_CHECKING:
     from matplotlib.legend import Legend
     from matplotlib.mlab import GaussianKDE
     from matplotlib.image import AxesImage, FigureImage
-    from matplotlib.patches import FancyArrow, StepPatch
+    from matplotlib.patches import ArrowStyle, FancyArrow, StepPatch
     from matplotlib.quiver import Barbs, Quiver, QuiverKey
     from matplotlib.scale import ScaleBase
+    from matplotlib.streamplot import StreamplotSet
+    from matplotlib.table import Table
+    from matplotlib.transforms import Bbox, Transform
+    from matplotlib.tri import Triangulation, TriContourSet
     from matplotlib.typing import (
         CloseEventType,
         ColorType,
@@ -158,7 +167,7 @@ if TYPE_CHECKING:
 
 
 # We may not need the following imports here:
-from matplotlib.colors import Normalize
+from matplotlib.colors import Norm, Normalize
 from matplotlib.lines import Line2D, AxLine
 from matplotlib.text import Text, Annotation
 from matplotlib.patches import Arrow, Circle, Rectangle  # noqa: F401
@@ -587,7 +596,7 @@ def draw_if_interactive(*args, **kwargs):
 
 
 @overload
-def show(*, block: bool, **kwargs) -> None: ...
+def show(*, block: bool, **kwargs: Any) -> None: ...
 
 
 @overload
@@ -773,6 +782,13 @@ def pause(interval: float) -> None:
 
     If there is no active figure, sleep for *interval* seconds instead.
 
+    Parameters
+    ----------
+    interval : float
+        The time to run the GUI event loop, in seconds. If 0 or negative, the event loop
+        runs forever, or until interrupted by some other means (e.g., pressing
+        :kbd:`Control+C` on the interactive prompt.)
+
     See Also
     --------
     matplotlib.animation : Proper animations
@@ -813,18 +829,23 @@ def rcdefaults() -> None:
 
 
 @_copy_docstring_and_deprecators(matplotlib.artist.getp)
-def getp(obj, *args, **kwargs):
-    return matplotlib.artist.getp(obj, *args, **kwargs)
+def getp(obj: Artist, property: str | None = None) -> Any:
+    return matplotlib.artist.getp(obj, property)
 
 
 @_copy_docstring_and_deprecators(matplotlib.artist.get)
-def get(obj, *args, **kwargs):
-    return matplotlib.artist.get(obj, *args, **kwargs)
+def get(obj: Artist, property: str | None = None) -> Any:
+    return matplotlib.artist.get(obj, property)
 
 
 @_copy_docstring_and_deprecators(matplotlib.artist.setp)
-def setp(obj, *args, **kwargs):
-    return matplotlib.artist.setp(obj, *args, **kwargs)
+def setp(
+    obj: Artist | Iterable[Artist],
+    *args: Any,
+    file: TextIO | None = None,
+    **kwargs: Any,
+) -> list[Any] | None:
+    return matplotlib.artist.setp(obj, *args, file=file, **kwargs)
 
 
 def xkcd(
@@ -943,9 +964,9 @@ def figure(
     figsize : (float, float) or (float, float, str), default: :rc:`figure.figsize`
         The figure dimensions. This can be
 
-        - a tuple ``(width, height, unit)``, where *unit* is one of "inch", "cm",
-          "px".
-        - a tuple ``(x, y)``, which is interpreted as ``(x, y, "inch")``.
+        - a tuple ``(width, height, unit)``, where *unit* is one of "in", "cm",
+          "mm", "px".
+        - a tuple ``(x, y)``, which is interpreted as ``(x, y, "in")``.
 
         One of *width* or *height* may be ``None``; the respective value is taken
         from :rc:`figure.figsize`.
@@ -1015,10 +1036,11 @@ default: None
     method or the `new_figure_manager` function provided by the current
     backend, which install a canvas and a manager on the figure.
 
-    Once this is done, :rc:`figure.hooks` are called, one at a time, on the
-    figure; these hooks allow arbitrary customization of the figure (e.g.,
-    attaching callbacks) or of associated elements (e.g., modifying the
-    toolbar).  See :doc:`/gallery/user_interfaces/mplcvd` for an example of
+    Once this is done, figure hooks are called in the order listed in
+    :rc:`figure.hooks`. Figure hooks are functions of the form
+    ``def hook(fig: Figure) -> None`` and can modify the created figure
+    (e.g. attach callbacks) or  associated figure elements (e.g., update the
+    toolbar). See :doc:`/gallery/user_interfaces/mplcvd` for an example of
     toolbar customization.
 
     If you are creating many figures, make sure you explicitly call
@@ -1479,15 +1501,15 @@ def cla() -> None:
 ## More ways of creating Axes ##
 
 @overload
-def subplot(nrows: int, ncols: int, index: int, /, **kwargs): ...
+def subplot(nrows: int, ncols: int, index: int, /, **kwargs) -> Axes: ...
 
 
 @overload
-def subplot(pos: int | SubplotSpec, /, **kwargs): ...
+def subplot(pos: int | SubplotSpec, /, **kwargs) -> Axes: ...
 
 
 @overload
-def subplot(**kwargs): ...
+def subplot(**kwargs) -> Axes: ...
 
 
 @_docstring.interpd
@@ -1892,8 +1914,8 @@ def subplots(
 def subplot_mosaic(
     mosaic: str,
     *,
-    sharex: bool = ...,
-    sharey: bool = ...,
+    sharex: bool | Literal["all", "none", "row", "col"] = ...,
+    sharey: bool | Literal["all", "none", "row", "col"] = ...,
     width_ratios: ArrayLike | None = ...,
     height_ratios: ArrayLike | None = ...,
     empty_sentinel: str = ...,
@@ -1908,8 +1930,8 @@ def subplot_mosaic(
 def subplot_mosaic[T](
     mosaic: list[HashableList[T]],
     *,
-    sharex: bool = ...,
-    sharey: bool = ...,
+    sharex: bool | Literal["all", "none", "row", "col"] = ...,
+    sharey: bool | Literal["all", "none", "row", "col"] = ...,
     width_ratios: ArrayLike | None = ...,
     height_ratios: ArrayLike | None = ...,
     empty_sentinel: T = ...,
@@ -1924,8 +1946,8 @@ def subplot_mosaic[T](
 def subplot_mosaic(
     mosaic: list[HashableList[Hashable]],
     *,
-    sharex: bool = ...,
-    sharey: bool = ...,
+    sharex: bool | Literal["all", "none", "row", "col"] = ...,
+    sharey: bool | Literal["all", "none", "row", "col"] = ...,
     width_ratios: ArrayLike | None = ...,
     height_ratios: ArrayLike | None = ...,
     empty_sentinel: Any = ...,
@@ -1939,8 +1961,8 @@ def subplot_mosaic(
 def subplot_mosaic[T](
     mosaic: str | list[HashableList[T]] | list[HashableList[Hashable]],
     *,
-    sharex: bool = False,
-    sharey: bool = False,
+    sharex: bool | Literal["all", "none", "row", "col"] = False,
+    sharey: bool | Literal["all", "none", "row", "col"] = False,
     width_ratios: ArrayLike | None = None,
     height_ratios: ArrayLike | None = None,
     empty_sentinel: Any = '.',
@@ -1992,11 +2014,14 @@ def subplot_mosaic[T](
         This only allows only single character Axes labels and does
         not allow nesting but is very terse.
 
-    sharex, sharey : bool, default: False
-        If True, the x-axis (*sharex*) or y-axis (*sharey*) will be shared
-        among all subplots.  In that case, tick label visibility and axis units
-        behave as for `subplots`.  If False, each subplot's x- or y-axis will
-        be independent.
+    sharex, sharey : bool or {'none', 'all', 'row', 'col'}, default: False
+        If True or 'all', the x-axis (*sharex*) or y-axis (*sharey*) will be shared
+        among all subplots. In that case, tick label visibility and axis units
+        behave as for `subplots`. If 'row', Axes that occupy the exact same row span
+        (the same vertical space in the grid) will share an x-axis (or y-axis).
+        If 'col', Axes that occupy the exact same column span (the same horizontal
+        space in the grid) will share an x-axis (or y-axis). If False or 'none',
+        each subplot's x- or y-axis will be independent.
 
     width_ratios : array-like of length *ncols*, optional
         Defines the relative widths of the columns. Each column gets a
@@ -3759,14 +3784,14 @@ def hlines(
 @_copy_docstring_and_deprecators(Axes.imshow)
 def imshow(
     X: ArrayLike | PIL.Image.Image,
-    cmap: str | Colormap | None = None,
-    norm: str | Normalize | None = None,
+    cmap: str | Colormap | BivarColormap | MultivarColormap | None = None,
+    norm: str | Norm | None = None,
     *,
     aspect: Literal["equal", "auto"] | float | None = None,
     interpolation: str | None = None,
     alpha: float | ArrayLike | None = None,
-    vmin: float | None = None,
-    vmax: float | None = None,
+    vmin: float | tuple[float, ...] | None = None,
+    vmax: float | tuple[float, ...] | None = None,
     colorizer: Colorizer | None = None,
     origin: Literal["upper", "lower"] | None = None,
     extent: tuple[float, float, float, float] | None = None,
@@ -3878,10 +3903,10 @@ def pcolor(
     *args: ArrayLike,
     shading: Literal["flat", "nearest", "auto"] | None = None,
     alpha: float | None = None,
-    norm: str | Normalize | None = None,
-    cmap: str | Colormap | None = None,
-    vmin: float | None = None,
-    vmax: float | None = None,
+    norm: str | Norm | None = None,
+    cmap: str | Colormap | BivarColormap | MultivarColormap | None = None,
+    vmin: float | tuple[float, ...] | None = None,
+    vmax: float | tuple[float, ...] | None = None,
     colorizer: Colorizer | None = None,
     data: DataParamType = None,
     **kwargs,
@@ -3907,10 +3932,10 @@ def pcolor(
 def pcolormesh(
     *args: ArrayLike,
     alpha: float | None = None,
-    norm: str | Normalize | None = None,
-    cmap: str | Colormap | None = None,
-    vmin: float | None = None,
-    vmax: float | None = None,
+    norm: str | Norm | None = None,
+    cmap: str | Colormap | BivarColormap | MultivarColormap | None = None,
+    vmin: float | tuple[float, ...] | None = None,
+    vmax: float | tuple[float, ...] | None = None,
     colorizer: Colorizer | None = None,
     shading: Literal["flat", "nearest", "gouraud", "auto"] | None = None,
     antialiased: bool = False,
@@ -4066,6 +4091,7 @@ def psd(
     sides: Literal["default", "onesided", "twosided"] | None = None,
     scale_by_freq: bool | None = None,
     return_line: bool | None = None,
+    Funits: str | None = None,
     *,
     data: DataParamType = None,
     **kwargs,
@@ -4082,6 +4108,7 @@ def psd(
         sides=sides,
         scale_by_freq=scale_by_freq,
         return_line=return_line,
+        Funits=Funits,
         **({"data": data} if data is not None else {}),
         **kwargs,
     )
@@ -4236,7 +4263,15 @@ def spy(
 
 # Autogenerated by boilerplate.py.  Do not edit as changes will be lost.
 @_copy_docstring_and_deprecators(Axes.stackplot)
-def stackplot(x, *args, labels=(), colors=None, baseline="zero", data=None, **kwargs):
+def stackplot(
+    x: ArrayLike,
+    *args: ArrayLike,
+    labels: Iterable[str] = (),
+    colors: Iterable[ColorType] | None = None,
+    baseline: Literal["zero", "sym", "wiggle", "weighted_wiggle"] = "zero",
+    data=None,
+    **kwargs,
+) -> list[PolyCollection]:
     return gca().stackplot(
         x,
         *args,
@@ -4295,30 +4330,30 @@ def step(
 # Autogenerated by boilerplate.py.  Do not edit as changes will be lost.
 @_copy_docstring_and_deprecators(Axes.streamplot)
 def streamplot(
-    x,
-    y,
-    u,
-    v,
-    density=1,
-    linewidth=None,
-    color=None,
-    cmap=None,
-    norm=None,
-    arrowsize=1,
-    arrowstyle="-|>",
-    minlength=0.1,
-    transform=None,
-    zorder=None,
-    start_points=None,
-    maxlength=4.0,
-    integration_direction="both",
-    broken_streamlines=True,
+    x: ArrayLike,
+    y: ArrayLike,
+    u: ArrayLike,
+    v: ArrayLike,
+    density: float | tuple[float, float] = 1,
+    linewidth: float | ArrayLike | None = None,
+    color: ColorType | ArrayLike | None = None,
+    cmap: str | Colormap | None = None,
+    norm: str | Normalize | None = None,
+    arrowsize: float = 1,
+    arrowstyle: str | ArrowStyle = "-|>",
+    minlength: float = 0.1,
+    transform: Transform | None = None,
+    zorder: float | None = None,
+    start_points: ArrayLike | None = None,
+    maxlength: float = 4.0,
+    integration_direction: Literal["forward", "backward", "both"] = "both",
+    broken_streamlines: bool = True,
     *,
-    integration_max_step_scale=1.0,
-    integration_max_error_scale=1.0,
-    num_arrows=1,
+    integration_max_step_scale: float = 1.0,
+    integration_max_error_scale: float = 1.0,
+    num_arrows: int = 1,
     data=None,
-):
+) -> StreamplotSet:
     __ret = gca().streamplot(
         x,
         y,
@@ -4350,21 +4385,21 @@ def streamplot(
 # Autogenerated by boilerplate.py.  Do not edit as changes will be lost.
 @_copy_docstring_and_deprecators(Axes.table)
 def table(
-    cellText=None,
-    cellColours=None,
-    cellLoc="right",
-    colWidths=None,
-    rowLabels=None,
-    rowColours=None,
-    rowLoc="left",
-    colLabels=None,
-    colColours=None,
-    colLoc="center",
-    loc="bottom",
-    bbox=None,
-    edges="closed",
+    cellText: Sequence[Sequence[str]] | pd.DataFrame | None = None,
+    cellColours: Sequence[Sequence[ColorType]] | None = None,
+    cellLoc: Literal["left", "center", "right"] = "right",
+    colWidths: Sequence[float] | None = None,
+    rowLabels: Sequence[str] | None = None,
+    rowColours: Sequence[ColorType] | None = None,
+    rowLoc: Literal["left", "center", "right"] = "left",
+    colLabels: Sequence[str] | None = None,
+    colColours: Sequence[ColorType] | None = None,
+    colLoc: Literal["left", "center", "right"] = "center",
+    loc: str = "bottom",
+    bbox: Bbox | None = None,
+    edges: str = "closed",
     **kwargs,
-):
+) -> Table:
     return gca().table(
         cellText=cellText,
         cellColours=cellColours,
@@ -4419,6 +4454,21 @@ def ticklabel_format(
 
 
 # Autogenerated by boilerplate.py.  Do not edit as changes will be lost.
+@overload
+def tricontour(
+    triangulation: Triangulation, z: ArrayLike, levels: int | ArrayLike = ..., **kwargs
+) -> TriContourSet: ...
+@overload
+def tricontour(
+    x: ArrayLike,
+    y: ArrayLike,
+    z: ArrayLike,
+    levels: int | ArrayLike = ...,
+    *,
+    triangles: ArrayLike = ...,
+    mask: ArrayLike = ...,
+    **kwargs,
+) -> TriContourSet: ...
 @_copy_docstring_and_deprecators(Axes.tricontour)
 def tricontour(*args, **kwargs):
     __ret = gca().tricontour(*args, **kwargs)
@@ -4428,6 +4478,21 @@ def tricontour(*args, **kwargs):
 
 
 # Autogenerated by boilerplate.py.  Do not edit as changes will be lost.
+@overload
+def tricontourf(
+    triangulation: Triangulation, z: ArrayLike, levels: int | ArrayLike = ..., **kwargs
+) -> TriContourSet: ...
+@overload
+def tricontourf(
+    x: ArrayLike,
+    y: ArrayLike,
+    z: ArrayLike,
+    levels: int | ArrayLike = ...,
+    *,
+    triangles: ArrayLike = ...,
+    mask: ArrayLike = ...,
+    **kwargs,
+) -> TriContourSet: ...
 @_copy_docstring_and_deprecators(Axes.tricontourf)
 def tricontourf(*args, **kwargs):
     __ret = gca().tricontourf(*args, **kwargs)
@@ -4437,6 +4502,64 @@ def tricontourf(*args, **kwargs):
 
 
 # Autogenerated by boilerplate.py.  Do not edit as changes will be lost.
+@overload
+def tripcolor(
+    triangulation: Triangulation,
+    c: ArrayLike = ...,
+    *,
+    alpha: float = ...,
+    norm: str | Normalize | None = ...,
+    cmap: str | Colormap | None = ...,
+    vmin: float | None = ...,
+    vmax: float | None = ...,
+    shading: Literal["flat"] = ...,
+    facecolors: ArrayLike | None = ...,
+    **kwargs: Any,
+) -> PolyCollection: ...
+@overload
+def tripcolor(
+    x: ArrayLike,
+    y: ArrayLike,
+    c: ArrayLike = ...,
+    *,
+    alpha: float = ...,
+    norm: str | Normalize | None = ...,
+    cmap: str | Colormap | None = ...,
+    vmin: float | None = ...,
+    vmax: float | None = ...,
+    shading: Literal["flat"] = ...,
+    facecolors: ArrayLike | None = ...,
+    **kwargs: Any,
+) -> PolyCollection: ...
+@overload
+def tripcolor(
+    triangulation: Triangulation,
+    c: ArrayLike = ...,
+    *,
+    alpha: float = ...,
+    norm: str | Normalize | None = ...,
+    cmap: str | Colormap | None = ...,
+    vmin: float | None = ...,
+    vmax: float | None = ...,
+    shading: Literal["gouraud"],
+    facecolors: ArrayLike | None = ...,
+    **kwargs: Any,
+) -> TriMesh: ...
+@overload
+def tripcolor(
+    x: ArrayLike,
+    y: ArrayLike,
+    c: ArrayLike = ...,
+    *,
+    alpha: float = ...,
+    norm: str | Normalize | None = ...,
+    cmap: str | Colormap | None = ...,
+    vmin: float | None = ...,
+    vmax: float | None = ...,
+    shading: Literal["gouraud"],
+    facecolors: ArrayLike | None = ...,
+    **kwargs: Any,
+) -> TriMesh: ...
 @_copy_docstring_and_deprecators(Axes.tripcolor)
 def tripcolor(
     *args,
@@ -4465,6 +4588,12 @@ def tripcolor(
 
 
 # Autogenerated by boilerplate.py.  Do not edit as changes will be lost.
+@overload
+def triplot(triangulation: Triangulation, *args, **kwargs) -> tuple[Line2D, Line2D]: ...
+@overload
+def triplot(
+    x: ArrayLike, y: ArrayLike, triangles: ArrayLike = ..., *args, **kwargs
+) -> tuple[Line2D, Line2D]: ...
 @_copy_docstring_and_deprecators(Axes.triplot)
 def triplot(*args, **kwargs):
     return gca().triplot(*args, **kwargs)

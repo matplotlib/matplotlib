@@ -110,6 +110,10 @@ warnings.filterwarnings('default', category=UserWarning,
 warnings.filterwarnings('default', category=UserWarning,
                         message=r'Matplotlib currently does not support .+ natively\.')
 
+# Avoid warnings on import of the `colour` package for its optional dependencies.
+warnings.filterwarnings('ignore',
+                        message=r'".*" related API features are not available: ')
+
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom ones.
 extensions = [
@@ -153,7 +157,7 @@ def _check_dependencies():
         **{ext: ext.split(".")[0] for ext in extensions},
         # Explicitly list deps that are not extensions, or whose PyPI package
         # name does not match the (toplevel) module name.
-        "colorspacious": 'colorspacious',
+        "colour": 'colour-science',
         "mpl_sphinx_theme": 'mpl_sphinx_theme',
         "sphinxcontrib.inkscapeconverter": 'sphinxcontrib-svg2pdfconverter',
     }
@@ -273,7 +277,7 @@ intersphinx_mapping = {
     'pandas': ('https://pandas.pydata.org/docs/', None),
     'pytest': ('https://pytest.org/en/stable/', None),
     'python': ('https://docs.python.org/3/', None),
-    'scipy': ('https://docs.scipy.org/doc/scipy/', None),
+    'scipy': ('https://docs.scipy.org/doc/scipy/', 'https://static.scipy.org/doc/scipy/objects.inv'),
     'tornado': ('https://www.tornadoweb.org/en/stable/', None),
     'wx': ('https://docs.wxpython.org/', None),
     'xarray': ('https://docs.xarray.dev/en/stable/', None),
@@ -301,7 +305,9 @@ sphinx_gallery_conf = {
     'filename_pattern': '^((?!sgskip).)*$',
     'gallery_dirs': gallery_dirs,
     'image_scrapers': (matplotlib_reduced_latex_scraper, ),
-    'image_srcset': ["2x"],
+    # Keep high-DPI images in deployed documentation, but avoid generating the
+    # additional renders for pull-request builds.
+    'image_srcset': ["2x"] if is_release_build else [],
     'junit': '../test-results/sphinx-gallery/junit.xml' if CIRCLECI else '',
     'matplotlib_animations': sg_matplotlib_animations,
     'min_reported_time': 1,
@@ -541,8 +547,8 @@ if include_analytics:
     }
 
 # Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
+# relative to this directory. They are copied after the built-in static files,
+# so a file named "default.css" will overwrite the built-in "default.css".
 html_static_path = ['_static']
 
 # If nonempty, this is the file name suffix for generated HTML files.  The
@@ -837,6 +843,16 @@ else:
     extensions.append('sphinx.ext.viewcode')
 
 
+def disable_warning_banner_for_devel(app, pagename, templatename, context, doctree):
+    """Hide the version warning on pages that redirect to devdocs.
+
+    The stable-version link on these pages leads back to the same development
+    page, so the warning is misleading.
+    """
+    if pagename.startswith('devel/'):
+        context['theme_show_version_warning_banner'] = False
+
+
 # -----------------------------------------------------------------------------
 # Sphinx setup
 # -----------------------------------------------------------------------------
@@ -850,4 +866,5 @@ def setup(app):
     app.connect('autodoc-process-bases', autodoc_process_bases)
     if sphinx.version_info[:2] < (7, 1):
         app.connect('html-page-context', add_html_cache_busting, priority=1000)
+    app.connect('html-page-context', disable_warning_banner_for_devel, priority=400)
     app.config.autodoc_use_legacy_class_based = True

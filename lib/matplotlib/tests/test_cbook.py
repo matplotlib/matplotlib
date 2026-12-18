@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import MutableSequence
 import itertools
 import pathlib
 import pickle
@@ -181,6 +182,19 @@ class Test_boxplot_stats:
         assert bstats_true[0]['whishi'] == 25
         assert_array_almost_equal(bstats_true[0]['fliers'], [])
 
+    def test_boxplot_stats_all_masked(self):
+        data = np.ma.masked_array(
+            [10.0, 20.0],
+            mask=[True, True],
+        )
+
+        result = cbook.boxplot_stats(data)
+        expected = cbook.boxplot_stats([])
+
+        assert len(result) == 1
+        for key, value in expected[0].items():
+            np.testing.assert_equal(result[0][key], value)
+
 
 class Hashable:
     def dummy(self): pass
@@ -188,6 +202,7 @@ class Hashable:
 
 class Unhashable:
     __hash__ = None  # type: ignore[assignment]
+
     def dummy(self): pass
 
 
@@ -650,6 +665,34 @@ def test_warn_external(recwarn):
     assert not recwarn[0].filename.startswith((str(basedir / 'matplotlib'),
                                                str(basedir / 'mpl_toolkits')))
 
+
+def test_warn_external_collections_abc(recwarn):
+    # Subclassing a collections ABC can mean users call a method we didn't directly
+    # implement, which in turn calls one we did.  E.g. here extend calls append which
+    # calls insert.  So the stacklevel needs to be 2 higher than standard cases for
+    # warn_external.
+    class UselessSequence(MutableSequence):
+        def __len__(self):
+            return 2
+
+        def __getitem__(self, subscript):
+            return 'foo'
+
+        def __delitem__(self, index):
+            pass
+
+        def __setitem__(self, key, item):
+            pass
+
+        def insert(self, index, item):
+            _api.warn_external("This won't do anything")
+
+    myseq = UselessSequence()
+    myseq.extend([5, 9])
+
+    assert len(recwarn) == 1
+    # Confirm that the warning does not go to the collections.abc module
+    assert 'collection' not in recwarn[0].filename
 
 
 def test_warn_external_frame_embedded_python():

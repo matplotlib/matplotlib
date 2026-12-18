@@ -9,7 +9,9 @@ python_sources = [
   'backend_gtk4.py',
   'backend_gtk4agg.py',
   'backend_gtk4cairo.py',
+  '_backend_legacymac.py',
   'backend_macosx.py',
+  'backend_macos.py',
   'backend_mixed.py',
   'backend_nbagg.py',
   '_backend_pdf_ps.py',
@@ -41,6 +43,9 @@ typing_sources = [
   '_backend_agg.pyi',
   '_macosx.pyi',
   '_tkagg.pyi',
+  # Pure Python types.
+  'backend_pdf.pyi',
+  'registry.pyi',
 ]
 
 py3.install_sources(python_sources, typing_sources,

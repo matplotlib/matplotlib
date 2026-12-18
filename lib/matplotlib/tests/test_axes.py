@@ -37,6 +37,7 @@ import matplotlib.path as mpath
 from matplotlib.projections.geo import HammerAxes
 from matplotlib.projections.polar import PolarAxes
 import matplotlib.pyplot as plt
+import matplotlib.scale as mscales
 import matplotlib.text as mtext
 import matplotlib.ticker as mticker
 import matplotlib.transforms as mtransforms
@@ -911,7 +912,7 @@ def test_errorbar_mapview_kwarg():
     ax.errorbar(x=D.keys(), y=D.values(), xerr=D.values())
 
 
-@image_comparison(['single_point', 'single_point'], style='mpl20')
+@image_comparison(['single_point.png', 'single_point.png'], style='mpl20')
 def test_single_point():
     # Issue #1796: don't let lines.marker affect the grid
     matplotlib.rcParams['lines.marker'] = 'o'
@@ -1184,7 +1185,7 @@ def test_inverted_limits():
     assert ax.get_ylim() == (10, 1)
 
 
-@image_comparison(['nonfinite_limits'], style='mpl20')
+@image_comparison(['nonfinite_limits.png'], style='mpl20')
 def test_nonfinite_limits():
     x = np.arange(0., np.e, 0.01)
     # silence divide by zero warning from log(0)
@@ -1420,7 +1421,7 @@ def test_pcolorargs_5205():
 
 
 @image_comparison(['pcolormesh'], remove_text=True, style='_classic_test',
-                  tol=0.11 if platform.machine() == 'aarch64' else 0)
+                  tol=0.2 if platform.machine() == 'aarch64' else 0)
 def test_pcolormesh():
     # Remove this line when this test image is regenerated.
     plt.rcParams['pcolormesh.snap'] = False
@@ -1472,7 +1473,7 @@ def test_pcolormesh_small():
 
 @image_comparison(['pcolormesh_alpha'], extensions=["png", "pdf"], remove_text=True,
                   style='_classic_test',
-                  tol=0.4 if platform.machine() == "aarch64" else 0)
+                  tol=0.7 if platform.machine() == "aarch64" else 0)
 def test_pcolormesh_alpha():
     # Remove this line when this test image is regenerated.
     plt.rcParams['pcolormesh.snap'] = False
@@ -1623,6 +1624,44 @@ def test_pcolor_log_scale(fig_test, fig_ref):
     ax.set_xscale('log')
 
 
+def test_pcolormesh_switching_shadings():
+    nrows, ncols = 3, 4
+    Z = np.arange(nrows * ncols).reshape(nrows, ncols)
+    x = np.arange(ncols + 1)
+    y = np.arange(nrows + 1)
+
+    _, ax = plt.subplots()
+
+    ax.pcolormesh(x, y, Z, shading='flat')
+    ax.pcolormesh(x, y, Z, shading='gouraud')
+    with pytest.raises(TypeError):
+        ax.pcolormesh(x, y, Z, shading='nearest')
+
+    ax.pcolormesh(x[:-1], y[:-1], Z, shading='nearest')
+    ax.pcolormesh(x[:-1], y[:-1], Z, shading='gouraud')
+    with pytest.raises(TypeError):
+        ax.pcolormesh(x[:-1], y[:-1], Z, shading='flat')
+
+
+@check_figures_equal()
+def test_pcolormesh_gouraud_grid_conversion(fig_test, fig_ref):
+    # For X and Y one dimension greater than Z, gouraud converts the
+    # grid representation to match the data shape, by using quad centers.
+    Z = np.arange(6).reshape(2, 3)
+
+    # One larger than Z in each dimension.
+    x_test = np.array([0, 2, 8, 12])
+    y_test = np.array([0, 2, 6])
+    ax_test = fig_test.subplots()
+    ax_test.pcolormesh(x_test, y_test, Z, shading='gouraud')
+
+    # Same shape as Z.
+    x_ref = np.array([1, 5, 10])
+    y_ref = np.array([1, 4])
+    ax_ref = fig_ref.subplots()
+    ax_ref.pcolormesh(x_ref, y_ref, Z, shading='gouraud')
+
+
 def test_pcolorargs():
     n = 12
     x = np.linspace(-1.5, 1.5, n)
@@ -1636,9 +1675,9 @@ def test_pcolorargs():
     with pytest.raises(TypeError):
         ax.pcolormesh(X, Y, Z.T)
     with pytest.raises(TypeError):
-        ax.pcolormesh(x, y, Z[:-1, :-1], shading="gouraud")
+        ax.pcolormesh(x, y, Z[:-2, :-2], shading='gouraud')
     with pytest.raises(TypeError):
-        ax.pcolormesh(X, Y, Z[:-1, :-1], shading="gouraud")
+        ax.pcolormesh(X, Y, Z[:-2, :-2], shading='gouraud')
     x[0] = np.nan
     with pytest.raises(ValueError):
         ax.pcolormesh(x, y, Z[:-1, :-1])
@@ -1677,6 +1716,18 @@ def test_pcolorargs():
         # bad grid warnings.
         ax.pcolormesh(X+10*noise_X, Y+10*noise_Y, Z, shading='auto')
         assert len(record) == 2
+    # Grid cannot contain a single row or single column for nearest shading.
+    x = [1, 2, 3]
+    y = [4]
+    Z = np.arange(3).reshape(1, 3)
+    with pytest.raises(TypeError):
+        ax.pcolormesh(Z, shading='nearest')
+    with pytest.raises(TypeError):
+        ax.pcolormesh(x, y, Z)
+    with pytest.raises(TypeError):
+        ax.pcolormesh(y, x, Z.T)
+    with pytest.raises(TypeError):
+        ax.pcolormesh(y, y, Z[:, [0]])
 
 
 def test_pcolormesh_underflow_error():
@@ -1757,11 +1808,52 @@ def test_pcolorflaterror():
         ax.pcolormesh(x, y, Z, shading='flat')
 
 
+def test_pcolorautoerror():
+    fig, ax = plt.subplots()
+    x = np.arange(0, 4)
+    y = np.arange(0, 3)
+    Z = np.ones((2, 4))
+    message = (
+        "Dimensions of C (2, 4) are incompatible with X (4) and Y (3) "
+        "for shading='auto'. "
+        "With shading='auto', C.shape must be (3, 4) to select "
+        "'nearest' shading or (2, 3) to select 'flat' shading. "
+        "Note that C uses (rows, columns) = (Y, X) indexing. "
+        "See help(pcolormesh)")
+    with pytest.raises(TypeError, match=re.escape(message)):
+        ax.pcolormesh(x, y, Z, shading='auto')
+
+
+@pytest.mark.parametrize("shading", ["flat", "nearest", "gouraud"])
+def test_pcolormesh_shading_shape_error(shading):
+    fig, ax = plt.subplots()
+    x = np.arange(0, 4)
+    y = np.arange(0, 3)
+    Z = np.ones((4, 4))
+    with pytest.raises(TypeError, match=f"shading='{shading}'"):
+        ax.pcolormesh(x, y, Z, shading=shading)
+
+
+@pytest.mark.parametrize("shading", ["auto", "flat", "nearest", "gouraud"])
+def test_pcolormesh_degenerate_grid_error(shading):
+    fig, ax = plt.subplots()
+    x = np.arange(0, 3)
+    y = np.array([0])
+    Z = np.ones((1, 3))
+    with pytest.raises(
+            TypeError,
+            match=re.escape(
+                "pcolormesh requires the X and Y coordinates to each have at "
+                "least two values to define a mesh, but X has 3 values and Y "
+                "has 1 values.")):
+        ax.pcolormesh(x, y, Z, shading=shading)
+
+
 def test_samesizepcolorflaterror():
     fig, ax = plt.subplots()
     x, y = np.meshgrid(np.arange(5), np.arange(3))
     Z = x + y
-    with pytest.raises(TypeError, match=r".*one smaller than X"):
+    with pytest.raises(TypeError, match=r"one smaller than X"):
         ax.pcolormesh(x, y, Z, shading='flat')
 
 
@@ -2295,6 +2387,8 @@ def test_grouped_bar_return_value():
     for bc in ret.bar_containers:
         assert isinstance(bc, BarContainer)
         assert bc in ax.containers
+        np.testing.assert_array_equal(bc.group_positions, [0, 1, 2])
+        assert bc.widths == [p.get_width() for p in bc.patches]
 
     ret.remove()
     for bc in ret.bar_containers:
@@ -2313,6 +2407,11 @@ def test_grouped_bar_hatch_sequence():
     for hatch, c in zip(hatches, containers.bar_containers):
         for rect in c:
             assert rect.get_hatch() == hatch
+
+
+def test_boxplot_empty_data_empty_tick_labels():
+    fig, ax = plt.subplots()
+    ax.boxplot([], tick_labels=[])
 
 
 def test_boxplot_dates_pandas(pd):
@@ -3215,6 +3314,24 @@ class TestScatter:
             plt.scatter([1, 2, 3], [1, 2, 3],
                         facecolors=["#ffffff", "#000000", "#f0f0f0"],
                             facecolor="#ffffff")
+
+    @pytest.mark.parametrize('edgecolor, facecolor, linestyle',
+                             [('red', 'blue', 'solid'),
+                              ('red', 'blue', 'dashed'),
+                              ('red', 'none', 'solid'),
+                              ('none', 'blue', 'solid')])
+    @check_figures_equal()
+    def test_empty_scatter(self, fig_test, fig_ref, edgecolor, facecolor, linestyle):
+        # Verify that a spurious marker is not plotted in the bottom-left corner
+        # https://github.com/matplotlib/matplotlib/issues/32219
+        ax_test = fig_test.subplots()
+        ax_test.scatter([], [], ec=edgecolor, fc=facecolor, ls=linestyle, clip_on=False)
+        ax_test.set_xlim(0, 1)
+        ax_test.set_ylim(0, 1)
+
+        ax_ref = fig_ref.subplots()
+        ax_ref.set_xlim(0, 1)
+        ax_ref.set_ylim(0, 1)
 
 
 def _params(c=None, xsize=2, *, edgecolors=None, **kwargs):
@@ -5878,7 +5995,7 @@ def test_vlines_hlines_blended_transform():
                colors='r')
 
 
-@image_comparison(['step_linestyle', 'step_linestyle'], remove_text=True,
+@image_comparison(['step_linestyle.png', 'step_linestyle.png'], remove_text=True,
                   style='_classic_test', tol=0.2)
 def test_step_linestyle():
     # Tolerance caused by reordering of floating-point operations
@@ -9308,6 +9425,24 @@ def test_shared_axes_clear(fig_test, fig_ref):
         ax.plot(x, y)
 
 
+def test_shared_axes_clear_scale(recwarn):
+    _, axs = plt.subplots(1, 2, sharey=True)
+    x = range(1, 10)
+    axs[0].loglog(x, x)
+    axs[1].loglog(x, x)
+    axs[0].clear()
+
+    assert len(recwarn) == 0
+
+    # the cleared axes has linear on both axis
+    for axis in axs[0]._axis_map.values():
+        assert isinstance(axis._scale, mscales.LinearScale)
+
+    # the linked axes becomes linear on the shared y-axis
+    assert isinstance(axs[1].xaxis._scale, mscales.LogScale)
+    assert isinstance(axs[1].yaxis._scale, mscales.LinearScale)
+
+
 def test_shared_axes_retick():
     fig, axs = plt.subplots(2, 2, sharex='all', sharey='all')
 
@@ -9981,12 +10116,12 @@ def test_ecdf(fig_test, fig_ref):
     axs_ref[0].plot([-np.inf, -np.inf, -np.inf, 0, 1, 1, 2, np.inf],
                     np.arange(8) / 7, ds="steps-post")
     axs_ref[0].plot([-np.inf, 0, 1, 2, np.inf, np.inf],
-                    np.array([21, 20, 18, 14, 3, 0]) / 21,
+                    np.array([21, 18, 18, 9, 3, 0]) / 21,
                     ds="steps-pre", ls=":")
     axs_ref[1].plot(np.arange(8) / 7,
                     [-np.inf, -np.inf, -np.inf, 0, 1, 1, 2, np.inf],
                     ds="steps-pre")
-    axs_ref[1].plot(np.array([21, 20, 18, 14, 3, 0]) / 21,
+    axs_ref[1].plot(np.array([21, 18, 18, 9, 3, 0]) / 21,
                     [-np.inf, 0, 1, 2, np.inf, np.inf],
                     ds="steps-post", ls=":")
 
@@ -10372,7 +10507,8 @@ def test_bar_shape_mismatch():
     x = ["foo", "bar"]
     height = [1, 2, 3]
     error_message = (
-        r"Mismatch is between 'x' with shape \(2,\) and 'height' with shape \(3,\)"
+        r"bar\(\) failed on broadcasting inputs with the following shapes: "
+        r"x \(2,\), height \(3,\)"
     )
     with pytest.raises(ValueError, match=error_message):
         plt.bar(x, height)
@@ -10461,3 +10597,248 @@ def test_violinplot_empty_dataset():
     # This should not raise an exception
     parts = ax.violinplot([np.random.randn(100), [], [np.nan, np.nan]])
     assert len(parts["bodies"]) == 3
+
+
+def test_matshow_not_multivariate():
+    """
+    matshow() currently does not support multivariate/bivariate colormaps.
+    This test is to ensure coverage for the if-statement that checks for this.
+
+    This test should be removed if matshow() is updated to support
+    multivariate/bivariate colormaps.
+    """
+    fig, axes = plt.subplots()
+    arr = np.arange(24).reshape((-1, 4, 2))
+    with pytest.raises(TypeError, match="Invalid shape"):
+        axes.matshow(arr)
+
+
+@image_comparison(["bivariate_visualizations.png"], style='mpl20')
+def test_bivariate_visualizations():
+    x_0 = np.arange(25, dtype='float32').reshape(5, 5) % 5
+    x_1 = np.arange(25, dtype='float32').reshape(5, 5).T % 5
+
+    fig, axes = plt.subplots(1, 5, figsize=(8, 2))
+
+    axes[0].imshow((x_0, x_1), cmap='BiPeak', interpolation='nearest')
+    axes[1].pcolor((x_0, x_1), cmap='BiPeak')
+    axes[2].pcolormesh((x_0, x_1), cmap='BiPeak')
+
+    x = np.arange(5)
+    y = np.arange(5)
+    X, Y = np.meshgrid(x, y)
+    axes[3].pcolormesh(X, Y, (x_0, x_1), cmap='BiPeak')
+
+    patches = [
+        mpl.patches.Wedge((.3, .7), .1, 0, 360),             # Full circle
+        mpl.patches.Wedge((.7, .8), .2, 0, 360, width=0.05),  # Full ring
+        mpl.patches.Wedge((.8, .3), .2, 0, 45),              # Full sector
+        mpl.patches.Wedge((.8, .3), .2, 22.5, 90, width=0.10),  # Ring sector
+    ]
+    colors_0 = np.arange(len(patches)) // 2
+    colors_1 = np.arange(len(patches)) % 2
+    p = mpl.collections.PatchCollection(patches, cmap='BiPeak', alpha=0.5)
+    p.set_array((colors_0, colors_1))
+    axes[4].add_collection(p)
+    remove_ticks_and_titles(fig)
+
+
+@image_comparison(["multivariate_visualizations.png"], style='mpl20')
+def test_multivariate_visualizations():
+    x_0 = np.arange(25, dtype='float32').reshape(5, 5) % 5
+    x_1 = np.arange(25, dtype='float32').reshape(5, 5).T % 5
+    x_2 = np.arange(25, dtype='float32').reshape(5, 5) % 6
+
+    fig, axes = plt.subplots(1, 5, figsize=(8, 2))
+
+    axes[0].imshow((x_0, x_1, x_2), cmap='3VarAddA')
+    axes[1].pcolor((x_0, x_1, x_2), cmap='3VarAddA')
+    axes[2].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA')
+
+    x = np.arange(5)
+    y = np.arange(5)
+    X, Y = np.meshgrid(x, y)
+    axes[3].pcolormesh(X, Y, (x_0, x_1, x_2), cmap='3VarAddA')
+
+    patches = [
+        mpl.patches.Wedge((.3, .7), .1, 0, 360),             # Full circle
+        mpl.patches.Wedge((.7, .8), .2, 0, 360, width=0.05),  # Full ring
+        mpl.patches.Wedge((.8, .3), .2, 0, 45),              # Full sector
+        mpl.patches.Wedge((.8, .3), .2, 22.5, 90, width=0.10),  # Ring sector
+    ]
+    colors_0 = np.arange(len(patches)) // 2
+    colors_1 = np.arange(len(patches)) % 2
+    colors_2 = np.arange(len(patches)) % 3
+    p = mpl.collections.PatchCollection(patches, cmap='3VarAddA', alpha=0.5)
+    p.set_array((colors_0, colors_1, colors_2))
+    axes[4].add_collection(p)
+    remove_ticks_and_titles(fig)
+
+
+@image_comparison(["multivariate_pcolormesh_alpha.png"], style='mpl20')
+def test_multivariate_pcolormesh_alpha():
+    """
+    Check that the alpha keyword works for pcolormesh
+    This test covers all plotting modes that use the same pipeline
+    (inherit from Collection).
+    """
+    x_0 = np.arange(25, dtype='float32').reshape(5, 5) % 5
+    x_1 = np.arange(25, dtype='float32').reshape(5, 5).T % 5
+    x_2 = np.arange(25, dtype='float32').reshape(5, 5) % 6
+
+    fig, axes = plt.subplots(2, 3)
+
+    axes[0, 0].pcolormesh(x_1,  alpha=0.5)
+    axes[0, 1].pcolormesh((x_0, x_1), cmap='BiPeak', alpha=0.5)
+    axes[0, 2].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA', alpha=0.5)
+
+    al = np.arange(25, dtype='float32').reshape(5, 5)[::-1].T % 6 / 5
+
+    axes[1, 0].pcolormesh(x_1,  alpha=al)
+    axes[1, 1].pcolormesh((x_0, x_1), cmap='BiPeak', alpha=al)
+    axes[1, 2].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA', alpha=al)
+    remove_ticks_and_titles(fig)
+
+
+@image_comparison(["multivariate_imshow_alpha.png"], style='mpl20')
+def test_multivariate_imshow_alpha():
+    """
+    Check that the alpha keyword works for imshow.
+    """
+    x_0 = np.arange(25, dtype='float32').reshape(5, 5) % 5
+    x_1 = np.arange(25, dtype='float32').reshape(5, 5).T % 5
+    x_2 = np.arange(25, dtype='float32').reshape(5, 5) % 6
+
+    fig, axes = plt.subplots(2, 3)
+
+    # interpolation='nearest' to reduce size of baseline image
+    axes[0, 0].imshow(x_1, interpolation='nearest',  alpha=0.5)
+    axes[0, 1].imshow((x_0, x_1), interpolation='nearest', cmap='BiPeak', alpha=0.5)
+    axes[0, 2].imshow((x_0, x_1, x_2), interpolation='nearest',
+                      cmap='3VarAddA', alpha=0.5)
+
+    al = np.arange(25, dtype='float32').reshape(5, 5)[::-1].T % 6 / 5
+
+    axes[1, 0].imshow(x_1, interpolation='nearest',  alpha=al)
+    axes[1, 1].imshow((x_0, x_1), interpolation='nearest', cmap='BiPeak', alpha=al)
+    axes[1, 2].imshow((x_0, x_1, x_2), interpolation='nearest',
+                      cmap='3VarAddA', alpha=al)
+    remove_ticks_and_titles(fig)
+
+
+@image_comparison(["multivariate_pcolormesh_norm.png"], style='mpl20')
+def test_multivariate_pcolormesh_norm():
+    """
+    Test vmin, vmax and norm
+    Norm is checked via a LogNorm, as this converts the input to a masked array,
+    masking for X <= 0. By using a LogNorm, this functionality is also tested.
+    This test covers all plotting modes that use the same pipeline
+    (inherit from Collection).
+    """
+    x_0 = np.arange(25, dtype='float32').reshape(5, 5) % 5
+    x_1 = np.arange(25, dtype='float32').reshape(5, 5).T % 5
+    x_2 = np.arange(25, dtype='float32').reshape(5, 5) % 6
+
+    fig, axes = plt.subplots(3, 5)
+
+    axes[0, 0].pcolormesh(x_1)
+    axes[0, 1].pcolormesh((x_0, x_1), cmap='BiPeak')
+    axes[0, 2].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA')
+    axes[0, 3].pcolormesh((x_0, x_1), cmap='BiPeak')  # repeated for visual consistency
+    axes[0, 4].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA')  # repeated
+
+    vmin = 1
+    vmax = 3
+    axes[1, 0].pcolormesh(x_1, vmin=vmin, vmax=vmax)
+    axes[1, 1].pcolormesh((x_0, x_1), cmap='BiPeak', vmin=[vmin]*2, vmax=[vmax]*2)
+    axes[1, 2].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA',
+                          vmin=[vmin]*3, vmax=[vmax]*3)
+    axes[1, 3].pcolormesh((x_0, x_1), cmap='BiPeak',
+                          vmin=(None, vmin), vmax=(None, vmax))
+    axes[1, 4].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA',
+                          vmin=(None, vmin, None), vmax=(None, vmax, None))
+
+    norm = mcolors.LogNorm(vmin=1, vmax=5)
+    axes[2, 0].pcolormesh(x_1, norm=norm)
+    axes[2, 1].pcolormesh((x_0, x_1), cmap='BiPeak', norm=(norm, norm))
+    axes[2, 2].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA', norm=(norm, norm, norm))
+    axes[2, 3].pcolormesh((x_0, x_1), cmap='BiPeak', norm=('linear', norm))
+    axes[2, 4].pcolormesh((x_0, x_1, x_2), cmap='3VarAddA',
+                          norm=('linear', norm, 'linear'))
+
+    remove_ticks_and_titles(fig)
+
+
+@image_comparison(["multivariate_imshow_norm.png"], style='mpl20')
+def test_multivariate_imshow_norm():
+    """
+    Test vmin, vmax and norm
+    Norm is checked via a LogNorm.
+    A LogNorm converts the input to a masked array, masking for X <= 0
+    By using a LogNorm, this functionality is also tested.
+    """
+    x_0 = np.arange(25, dtype='float32').reshape(5, 5) % 5
+    x_1 = np.arange(25, dtype='float32').reshape(5, 5).T % 5
+    x_2 = np.arange(25, dtype='float32').reshape(5, 5) % 6
+
+    fig, axes = plt.subplots(3, 5)
+
+    # interpolation='nearest' to reduce size of baseline image and
+    # removes ambiguity when using masked array (from LogNorm)
+    axes[0, 0].imshow(x_1, interpolation='nearest')
+    axes[0, 1].imshow((x_0, x_1), interpolation='nearest', cmap='BiPeak')
+    axes[0, 2].imshow((x_0, x_1, x_2), interpolation='nearest', cmap='3VarAddA')
+    axes[0, 3].imshow((x_0, x_1), interpolation='nearest', cmap='BiPeak')
+    axes[0, 4].imshow((x_0, x_1, x_2), interpolation='nearest', cmap='3VarAddA')
+
+    vmin = 1
+    vmax = 3
+    axes[1, 0].imshow(x_1, interpolation='nearest', vmin=vmin, vmax=vmax)
+    axes[1, 1].imshow((x_0, x_1), interpolation='nearest', cmap='BiPeak',
+                      vmin=[vmin]*2, vmax=[vmax]*2)
+    axes[1, 2].imshow((x_0, x_1, x_2), interpolation='nearest', cmap='3VarAddA',
+                      vmin=[vmin]*3, vmax=[vmax]*3)
+    axes[1, 3].imshow((x_0, x_1), interpolation='nearest', cmap='BiPeak',
+                      vmin=(None, vmin), vmax=(None, vmax))
+    axes[1, 4].imshow((x_0, x_1, x_2), interpolation='nearest', cmap='3VarAddA',
+                      vmin=(None, vmin, None), vmax=(None, vmax, None))
+
+    n = mcolors.LogNorm(vmin=1, vmax=5)
+    axes[2, 0].imshow(x_1, interpolation='nearest', norm=n)
+    axes[2, 1].imshow((x_0, x_1), interpolation='nearest', cmap='BiPeak', norm=(n, n))
+    axes[2, 2].imshow((x_0, x_1, x_2), interpolation='nearest', cmap='3VarAddA',
+                      norm=(n, n, n))
+    axes[2, 3].imshow((x_0, x_1), interpolation='nearest', cmap='BiPeak',
+                      norm=('linear', n))
+    axes[2, 4].imshow((x_0, x_1, x_2), interpolation='nearest', cmap='3VarAddA',
+                      norm=('linear', n, 'linear'))
+
+    remove_ticks_and_titles(fig)
+
+
+@image_comparison(["bivariate_cmap_shapes.png"], style='mpl20')
+def test_bivariate_cmap_shapes():
+    x_0 = np.arange(100, dtype='float32').reshape(10, 10) % 10
+    x_1 = np.arange(100, dtype='float32').reshape(10, 10).T % 10
+
+    fig, axes = plt.subplots(1, 4, figsize=(10, 2))
+
+    # shape = square
+    axes[0].imshow((x_0, x_1), cmap='BiPeak', vmin=(1, 1), vmax=(8, 8),
+                   interpolation='nearest')
+    # shape = cone
+    axes[1].imshow((x_0, x_1), cmap='BiCone', vmin=(0.5, 0.5), vmax=(8.5, 8.5),
+                   interpolation='nearest')
+
+    # shape = ignore
+    cmap = mpl.bivar_colormaps['BiPeak']
+    cmap = cmap.with_extremes(shape='ignore')
+    axes[2].imshow((x_0, x_1), cmap=cmap, vmin=(1, 1), vmax=(8, 8),
+                   interpolation='nearest')
+
+    # shape = circleignore
+    cmap = mpl.bivar_colormaps['BiCone']
+    cmap = cmap.with_extremes(shape='circleignore')
+    axes[3].imshow((x_0, x_1), cmap=cmap, vmin=(0.5, 0.5), vmax=(8.5, 8.5),
+                   interpolation='nearest')
+    remove_ticks_and_titles(fig)

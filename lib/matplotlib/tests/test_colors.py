@@ -527,6 +527,21 @@ def test_LogNorm_inverse():
     assert_array_almost_equal([0.4], norm.inverse([0.30103]))
 
 
+def test_LogNorm_single_valid_value():
+    """
+    Test that non-positive values map to masked result when vmin and vmax are equal.
+    """
+    norm = mcolors.LogNorm()
+    result = norm([0, 1])
+
+    # vmin and vmax are autoscaled to 1, since that is the only valid value.
+    assert norm.vmin == 1
+    assert norm.vmax == 1
+
+    np.testing.assert_array_equal(result.mask, [True, False])
+    assert result[1] == 0
+
+
 def test_PowerNorm():
     # Check an exponent of 1 gives same results as a normal linear
     # normalization. Also implicitly checks that vmin/vmax are
@@ -944,6 +959,11 @@ def test_rgb_hsv_round_trip():
 def test_rgb_to_hsv_int():
     # Test that int rgb values (still range 0-1) are processed correctly.
     assert_array_equal(mcolors.rgb_to_hsv((0, 1, 0)), (1/3, 1, 1))  # green
+
+
+def test_hsv_to_rgb_int():
+    # Test that int hsv values (still range 0-1) are processed correctly.
+    assert_array_equal(mcolors.hsv_to_rgb((0, 1, 1)), (1, 0, 0))  # red
 
 
 def test_autoscale_masked():
@@ -1785,16 +1805,30 @@ def test_is_color_like(input, expected):
     assert is_color_like(input) is expected
 
 
-def test_colorizer_vmin_vmax():
+def test_colorizer_vmin_vmax_clip():
     ca = mcolorizer.Colorizer()
-    assert ca.vmin is None
-    assert ca.vmax is None
+    assert len(ca.vmin) == 1
+    assert len(ca.vmax) == 1
+    assert ca.vmin[0] is None
+    assert ca.vmax[0] is None
     ca.vmin = 1
     ca.vmax = 3
-    assert ca.vmin == 1.0
-    assert ca.vmax == 3.0
+    assert ca.vmin == (1.0, )
+    assert ca.vmax == (3.0, )
     assert ca.norm.vmin == 1.0
     assert ca.norm.vmax == 3.0
+    assert ca.clip == (False, )
+
+    ca = mcolorizer.Colorizer('BiOrangeBlue')
+    assert len(ca.vmin) == 2
+    assert len(ca.vmax) == 2
+    ca.vmin = (1, 2)
+    ca.vmax = (3, 4)
+    assert ca.vmin == (1.0, 2.0)
+    assert ca.vmax == (3.0, 4.0)
+    assert ca.norm.vmin == (1.0, 2.0)
+    assert ca.norm.vmax == (3.0, 4.0)
+    assert ca.clip == (False, False)
 
 
 def test_LinearSegmentedColormap_from_list_color_alpha_tuple():
@@ -1874,15 +1908,15 @@ def test_norm_abc():
         def n_components(self):
             return 1
 
-    fig, axes = plt.subplots(2,2)
+    fig, axes = plt.subplots(2, 2)
 
-    r = np.linspace(-1, 3, 16*16).reshape((16,16))
+    r = np.linspace(-1, 3, 16*16).reshape((16, 16))
     norm = CustomHalfNorm()
     colorizer = mpl.colorizer.Colorizer(cmap='viridis', norm=norm)
-    c = axes[0,0].imshow(r, colorizer=colorizer)
-    axes[0,1].pcolor(r, colorizer=colorizer)
-    axes[1,0].contour(r, colorizer=colorizer)
-    axes[1,1].contourf(r, colorizer=colorizer)
+    c = axes[0, 0].imshow(r, colorizer=colorizer)
+    axes[0, 1].pcolor(r, colorizer=colorizer)
+    axes[1, 0].contour(r, colorizer=colorizer)
+    axes[1, 1].contourf(r, colorizer=colorizer)
 
 
 def test_close_error_name():
@@ -1993,7 +2027,7 @@ def test_mult_norm_call_types():
     mn.vmin = (-2, -2)
     mn.vmax = (2, 2)
 
-    vals = np.arange(6).reshape((3,2))
+    vals = np.arange(6).reshape((3, 2))
     target = np.ma.array([(0.5, 0.75),
                           (1., 1.25),
                           (1.5, 1.75)])
@@ -2204,6 +2238,57 @@ def test_colorizer_multinorm_explicit():
     data = [0.1, 0.2]
     res = (0.098039, 0.374510, 0.65098, 1.)
     assert_array_almost_equal(ca.to_rgba(data), res)
+
+
+def test_colorizer_multinorm_instance():
+    # An existing MultiNorm is used as is, not wrapped in a new MultiNorm.
+    norm = mcolors.MultiNorm(['linear', 'log'])
+    ca = mcolorizer.Colorizer('BiOrangeBlue', norm)
+    assert ca.norm is norm
+
+
+def test_multi_norm_autoscale_none_only_signals_change():
+    norm = mcolors.MultiNorm(['linear', 'linear'])
+    calls = []
+    norm.callbacks.connect('changed', lambda: calls.append(True))
+    data = [[0, 1, 2], [3, 4, 5]]
+    norm.autoscale_None(data)
+    assert len(calls) == 1
+    # limits are already set, so nothing changes and no signal is emitted
+    norm.autoscale_None(data)
+    assert len(calls) == 1
+
+
+def test_get_set_clim_raises():
+    fig, ax = plt.subplots(1, 1)
+    x_0 = np.arange(9, dtype='float32').reshape(3, 3)
+    x_1 = np.arange(9, dtype='float32').reshape(3, 3).T
+    colorizing_artist = ax.imshow((x_0, x_1), cmap='BiPeak', interpolation='nearest')
+
+    # test get_clim
+    with pytest.raises(RuntimeError,
+                       match=("cannot be used with a multi-component")):
+        colorizing_artist.get_clim()
+
+    res = [[0, 0], [8, 8]]
+    assert_array_almost_equal(colorizing_artist.colorizer.get_clim(), res)
+
+    # test set_clim
+    with pytest.raises(RuntimeError,
+                       match=("cannot be used with a multi-component")):
+        colorizing_artist.set_clim(vmin=(1, 1))
+
+    colorizing_artist.colorizer.set_clim(vmin=(2, 2), vmax=(5, 5))
+    res = [[2, 2], [5, 5]]
+    assert_array_almost_equal(colorizing_artist.colorizer.get_clim(), res)
+
+
+def test_scalarmappable_get_clim():
+    sm = cm.ScalarMappable(norm=mcolors.Normalize(0, 20), cmap="viridis")
+    assert sm.get_clim() == (0.0, 20.0)
+
+    sm.set_clim(2, 5)
+    assert sm.get_clim() == (2.0, 5.0)
 
 
 def test_invalid_cmap_n_components_zero():

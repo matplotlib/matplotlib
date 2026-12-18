@@ -18,7 +18,7 @@ from matplotlib.font_manager import (
     findfont, findSystemFonts, FontEntry, FontPath, FontProperties, fontManager,
     json_dump, json_load, get_font, is_opentype_cff_font,
     MSUserFontDirectories, ttfFontProperty, _get_font_alt_names,
-    _get_fontconfig_fonts, _normalize_weight)
+    _get_fontconfig_fonts, _get_macos_fonts, _normalize_weight)
 from matplotlib import cbook, ft2font, pyplot as plt, rc_context, figure as mfigure
 from matplotlib.testing import subprocess_run_helper, subprocess_run_for_testing
 
@@ -201,6 +201,37 @@ def test_find_invalid(tmp_path):
         get_font(bytes(tmp_path / 'non-existent-font-name.ttf'))
 
 
+@pytest.mark.skipif(sys.platform != 'darwin', reason='macOS only')
+def test_get_macos_fonts(tmpdir, monkeypatch):
+    fonts_found = {font_path.stem for font_path in _get_macos_fonts()}
+
+    # Check for various system fonts that are listed on:
+    # https://developer.apple.com/fonts/system-fonts/
+    assorted_system_fonts = {
+        'Apple Braille', 'Avenir', 'Baskerville', 'Cochin', 'Didot', 'Helvetica',
+        'Hoefler Text', 'Impact', 'Monaco', 'Tahoma', 'Verdana'
+    }
+
+    assert assorted_system_fonts.issubset(fonts_found)
+
+
+def _test_macos_can_use_appkit_after_using_coretext():
+    # Make sure that AppKit works after using _get_macos_fonts(). See #32376
+    _get_macos_fonts()
+    mpl.use("macosx")
+    plt.figure()
+    plt.show(block=False)
+
+
+@pytest.mark.skipif(sys.platform != 'darwin', reason='macOS only')
+def test_macos_can_use_appkit_after_using_coretext(tmpdir, monkeypatch):
+    subprocess_run_helper(
+        _test_macos_can_use_appkit_after_using_coretext,
+        timeout=10,
+        extra_env={"MPLBACKEND": "agg"}
+    )
+
+
 @pytest.mark.skipif(sys.platform != 'linux' or not has_fclist,
                     reason='only Linux with fontconfig installed')
 def test_user_fonts_linux(tmpdir, monkeypatch):
@@ -250,8 +281,8 @@ def test_addfont_as_path(monkeypatch):
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='Windows only')
 def test_user_fonts_win32():
-    if not (os.environ.get('APPVEYOR') or os.environ.get('TF_BUILD')):
-        pytest.xfail("This test should only run on CI (appveyor or azure) "
+    if not os.environ.get('GITHUB_ACTIONS'):
+        pytest.xfail("This test should only run on GitHub Actions "
                      "as the developer's font directory should remain "
                      "unchanged.")
     pytest.xfail("We need to update the registry for this test to work")
@@ -564,34 +595,22 @@ def test_fontproperties_init_deprecation():
     which calls do and do not issue deprecation warnings. Behavior is still
     tested via the existing regular tests.
     """
-    with pytest.warns(mpl.MatplotlibDeprecationWarning):
+    with pytest.raises(TypeError):
         # multiple positional arguments
         FontProperties("Times", "italic")
 
-    with pytest.warns(mpl.MatplotlibDeprecationWarning):
+    with pytest.raises(TypeError):
         # Mixed positional and keyword arguments
         FontProperties("Times", size=10)
 
-    with pytest.warns(mpl.MatplotlibDeprecationWarning):
+    with pytest.raises(TypeError):
         # passing a family list positionally
         FontProperties(["Times"])
 
     # still accepted:
     FontProperties(family="Times", style="italic")
     FontProperties(family="Times")
-    FontProperties("Times")  # works as pattern and family
     FontProperties("serif-24:style=oblique:weight=bold")  # pattern
-
-    # also still accepted:
-    # passing as pattern via family kwarg was not covered by the docs but
-    # historically worked. This is left unchanged for now.
-    # AFAICT, we cannot detect this: We can determine whether a string
-    # works as pattern, but that doesn't help, because there are strings
-    # that are both pattern and family. We would need to identify, whether
-    # a string is *not* a valid family.
-    # Since this case is not covered by docs, I've refrained from jumping
-    # extra hoops to detect this possible API misuse.
-    FontProperties(family="serif-24:style=oblique:weight=bold")
 
 
 def test_normalize_weights():
@@ -615,9 +634,11 @@ def test_normalize_weights():
 
 
 def test_font_match_warning(caplog):
-    findfont(FontProperties(family=["DejaVu Sans"], weight=750))
+    font = 'DejaVu Sans'
+    findfont(FontProperties(family=[font], weight=750))
+    expected = f'findfont: Failed to find font weight 750 for {font}, now using 700.'
     logs = [rec.message for rec in caplog.records]
-    assert 'findfont: Failed to find font weight 750, now using 700.' in logs
+    assert expected in logs
 
 
 def test_mutable_fontproperty_cache_invalidation():

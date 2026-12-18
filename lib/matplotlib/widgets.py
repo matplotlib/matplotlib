@@ -1718,7 +1718,6 @@ class TextBox(AxesWidget):
         self.cursor_index = self.text_disp._char_index_at(event.x)
         self._rendercursor()
 
-    @_call_with_reparented_event
     def _resize(self, event):
         self.stop_typing()
 
@@ -2224,10 +2223,9 @@ class MultiCursor(Widget):
         ymid = 0.5 * (ymin + ymax)
 
         self.visible = True
-        self.useblit = (
+        self.useblit = (  # TODO: make dynamic
             useblit
             and all(canvas.supports_blit for canvas in self._canvas_infos))
-            # TODO: make dynamic
 
         if self.useblit:
             lineprops['animated'] = True
@@ -2504,10 +2502,13 @@ class _SelectorWidget(AxesWidget):
         if not self.ignore(event) and self._eventpress:
             event = self._clean_event(event)
             self._eventrelease = event
-            self._release(event)
-            self._eventpress = None
-            self._eventrelease = None
-            self._state.discard('move')
+            try:
+                self._release(event)
+            finally:
+                # The callback may raise; reset the state regardless.
+                self._eventpress = None
+                self._eventrelease = None
+                self._state.discard('move')
             return True
         return False
 
@@ -3579,7 +3580,6 @@ class RectangleSelector(_SelectorWidget):
 
         return _RectangleSelectorAction.CREATE
 
-
     def _onmove(self, event):
         """
         Motion notify event handler.
@@ -4370,7 +4370,16 @@ class PolygonSelector(_SelectorWidget):
 
     def _clear_without_update(self):
         self._selection_completed = False
-        self._xys = [(0, 0)]
+        prev = self._prev_event
+        if (prev is not None
+                and prev.xdata is not None and prev.ydata is not None
+                and not np.isnan(prev.xdata) and not np.isnan(prev.ydata)):
+            # Reset the pending vertex to the last known cursor position.
+            self._xys = [(prev.xdata, prev.ydata)]
+        else:
+            x0, x1 = self.ax.get_xlim()
+            y0, y1 = self.ax.get_ylim()
+            self._xys = [((x0 + x1) / 2, (y0 + y1) / 2)]
         self._draw_polygon_without_update()
 
 
@@ -4397,7 +4406,7 @@ class Lasso(AxesWidget):
         Whether to use blitting for faster drawing (if supported by the
         backend). See the tutorial :ref:`blitting`
         for details.
-    props: dict, optional
+    props : dict, optional
         Lasso line properties. See `.Line2D` for valid properties.
         Default *props* are::
 

@@ -1438,15 +1438,15 @@ class MultivarColormap:
         """
         Parameters
         ----------
-        colormaps: list or tuple of `~matplotlib.colors.Colormap` objects
+        colormaps : list or tuple of `~matplotlib.colors.Colormap` objects
             The individual colormaps that are combined
-        combination_mode: str, 'sRGB_add' or 'sRGB_sub'
+        combination_mode : str, 'sRGB_add' or 'sRGB_sub'
             Describe how colormaps are combined in sRGB space
 
             - If 'sRGB_add' -> Mixing produces brighter colors
-              `sRGB = sum(colors)`
+              ``sRGB = sum(colors)``
             - If 'sRGB_sub' -> Mixing produces darker colors
-              `sRGB = 1 - sum(1 - colors)`
+              ``sRGB = 1 - sum(1 - colors)``
         name : str, optional
             The name of the colormap family.
         """
@@ -1618,15 +1618,15 @@ class MultivarColormap:
 
         Parameters
         ----------
-        bad: :mpltype:`color`, default: None
+        bad : :mpltype:`color`, default: None
             If Matplotlib color, the bad value is set accordingly in the copy
 
-        under tuple of :mpltype:`color`, default: None
-            If tuple, the `under` value of each component is set with the values
+        under : tuple of :mpltype:`color`, default: None
+            If tuple, the 'under' value of each component is set with the values
             from the tuple.
 
-        over tuple of :mpltype:`color`, default: None
-            If tuple, the `over` value of each component is set with the values
+        over : tuple of :mpltype:`color`, default: None
+            If tuple, the 'over' value of each component is set with the values
             from the tuple.
 
         Returns
@@ -2051,7 +2051,7 @@ class BivarColormap:
 
         Parameters
         ----------
-        X: np.array
+        X : np.array
             array of floats or ints to be clipped
         shape : {'square', 'circle', 'ignore', 'circleignore'}
 
@@ -2266,7 +2266,7 @@ class BivarColormapFromImage(BivarColormap):
     ----------
     lut : nparray of shape (N, M, 3) or (N, M, 4)
         The look-up-table
-    shape: {'square', 'circle', 'ignore', 'circleignore'}
+    shape : {'square', 'circle', 'ignore', 'circleignore'}
 
         - If 'square' each variate is clipped to [0,1] independently
         - If 'circle' the variates are clipped radially to the center
@@ -2276,7 +2276,7 @@ class BivarColormapFromImage(BivarColormap):
           'outside' color
         - If 'circleignore' a circular mask is applied, but the data is not clipped
 
-    origin: (float, float)
+    origin : (float, float)
         The relative origin of the colormap. Typically (0, 0), for colormaps
         that are linear on both axis, and (.5, .5) for circular colormaps.
         Used when getting 1D colormaps from 2D colormaps.
@@ -2323,6 +2323,7 @@ class Norm(ABC):
 
     def __init__(self):
         self.callbacks = cbook.CallbackRegistry(signals=["changed"])
+        self._scale = None
 
     @property
     @abstractmethod
@@ -2456,7 +2457,6 @@ class Normalize(Norm):
         self._vmin = _sanitize_extrema(vmin)
         self._vmax = _sanitize_extrema(vmax)
         self._clip = clip
-        self._scale = None
 
     @property
     def vmin(self):
@@ -2945,13 +2945,14 @@ def _make_norm_from_scale(
                 self.autoscale_None(value)
             if self.vmin > self.vmax:
                 raise ValueError("vmin must be less or equal to vmax")
-            if self.vmin == self.vmax:
-                return np.full_like(value, 0)
             if clip is None:
                 clip = self.clip
             if clip:
                 value = np.clip(value, self.vmin, self.vmax)
             t_value = self._trf.transform(value).reshape(np.shape(value))
+            if self.vmin == self.vmax:
+                t_value.fill(0)
+                return t_value
             t_vmin, t_vmax = self._trf.transform([self.vmin, self.vmax])
             if not np.isfinite([t_vmin, t_vmax]).all():
                 raise ValueError("Invalid vmin or vmax")
@@ -3224,6 +3225,8 @@ class BoundaryNorm(Normalize):
         boundaries : array-like
             Monotonically increasing sequence of at least 2 bin edges:  data
             falling in the n-th bin will be mapped to the n-th color.
+            Bins are left-closed and right-open; i.e., the n-th bin is
+            ``boundaries[n] <= value < boundaries[n + 1]``.
 
         ncolors : int
             Number of colors in the colormap to be used.
@@ -3231,12 +3234,12 @@ class BoundaryNorm(Normalize):
         clip : bool, optional
             If clip is ``True``, out of range values are mapped to 0 if they
             are below ``boundaries[0]`` or mapped to ``ncolors - 1`` if they
-            are above ``boundaries[-1]``.
+            are greater than or equal to ``boundaries[-1]``.
 
             If clip is ``False``, out of range values are mapped to -1 if
             they are below ``boundaries[0]`` or mapped to *ncolors* if they are
-            above ``boundaries[-1]``. These are then converted to valid indices
-            by `Colormap.__call__`.
+            greater than or equal to ``boundaries[-1]``. These are then
+            converted to valid indices by `Colormap.__call__`.
 
         extend : {'neither', 'both', 'min', 'max'}, default: 'neither'
             Extend the number of bins to include one or both of the
@@ -3573,11 +3576,16 @@ class MultiNorm(Norm):
             - If structured array, must have `n_components` fields. Each field
               is used for the limits of one constituent norm.
         """
+        changed = False
         with self.callbacks.blocked():
             A = self._iterable_components_in_data(A, self.n_components)
             for n, a in zip(self.norms, A):
+                vmin, vmax = n.vmin, n.vmax
                 n.autoscale_None(a)
-        self._changed()
+                if vmin != n.vmin or vmax != n.vmax:
+                    changed = True
+        if changed:
+            self._changed()
 
     def scaled(self):
         """Return whether both *vmin* and *vmax* are set on all constituent norms."""
@@ -3729,11 +3737,10 @@ def hsv_to_rgb(hsv):
                          f"shape {hsv.shape} was found.")
 
     in_shape = hsv.shape
-    hsv = np.array(
-        hsv, copy=False,
-        dtype=np.promote_types(hsv.dtype, np.float32),  # Don't work on ints.
-        ndmin=2,  # In case input was 1D.
-    )
+    # ensure numerics are done at least on float32; ints are cast as well
+    hsv = np.asarray(hsv, dtype=np.promote_types(hsv.dtype, np.float32))
+    if hsv.ndim == 1:
+        hsv = np.expand_dims(hsv, axis=0)  # ensure hsv is 2D
 
     h = hsv[..., 0]
     s = hsv[..., 1]

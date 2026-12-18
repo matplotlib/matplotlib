@@ -28,6 +28,12 @@
 #else
 #define UNUSED_ON_NON_WINDOWS Py_UNUSED
 #endif
+#ifdef __APPLE__
+#include <dlfcn.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreText/CoreText.h>
+#include <ApplicationServices/ApplicationServices.h>
+#endif
 
 namespace py = pybind11;
 using namespace pybind11::literals;
@@ -90,8 +96,77 @@ mpl_display_is_valid(void)
         }
     }
     return false;
+#elif defined(__APPLE__)
+    CFDictionaryRef session_info;
+
+    session_info = CGSessionCopyCurrentDictionary();
+    if (session_info == NULL) {
+        return false;
+    }
+
+    CFRelease(session_info);
+    return true;
 #else
     return true;
+#endif
+}
+
+static py::object
+mpl_get_available_fonts(void)
+{
+#if defined(__APPLE__)
+    py::set fonts;
+
+    // Using CoreText before AppKit is loaded exposes a bug in NSFont<->CTFont
+    // toll-free bridging. Load AppKit now to avoid a future exception.
+    dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", RTLD_NOW);
+
+    auto cfStringToPyStr = [](CFStringRef str) -> py::str {
+        auto cstr = CFStringGetCStringPtr(str, kCFStringEncodingUTF8);
+        if (cstr) {
+            return py::str(cstr);
+        }
+        auto length = CFStringGetLength(str);
+        auto maxSize = CFStringGetMaximumSizeForEncoding(length, kCFStringEncodingUTF8) + 1;
+        auto buffer = std::make_unique<char[]>(maxSize);
+        py::str result;
+        if (CFStringGetCString(str, buffer.get(), maxSize, kCFStringEncodingUTF8)) {
+            result = py::str(buffer.get());
+        }
+        return result;
+    };
+
+    auto collection = CTFontCollectionCreateFromAvailableFonts(NULL);
+    auto descriptors = collection ?
+        CTFontCollectionCreateMatchingFontDescriptors(collection) : NULL;
+    auto count = descriptors ? CFArrayGetCount(descriptors) : 0;
+    for (CFIndex i = 0; i < count; i++) {
+        auto descriptor = static_cast<CTFontDescriptorRef>(
+            CFArrayGetValueAtIndex(descriptors, i));
+        auto url = static_cast<CFURLRef>(
+            CTFontDescriptorCopyAttribute(descriptor, kCTFontURLAttribute));
+        CFStringRef path = nullptr;
+        if (url) {
+            path = CFURLCopyFileSystemPath(url, kCFURLPOSIXPathStyle);
+            CFRelease(url);
+        }
+        if (path) {
+            auto pyStr = cfStringToPyStr(path);
+            if (pyStr) {
+                fonts.add(pyStr);
+            }
+            CFRelease(path);
+        }
+    }
+    if (descriptors) {
+        CFRelease(descriptors);
+    }
+    if (collection) {
+        CFRelease(collection);
+    }
+    return fonts;
+#else
+    return py::none();
 #endif
 }
 
@@ -199,6 +274,8 @@ PYBIND11_MODULE(_c_internal_utils, m, py::mod_gil_not_used())
         succeeds, or $WAYLAND_DISPLAY is set and wl_display_connect(NULL)
         succeeds.
 
+        On macOS, returns True if CGSessionCopyCurrentDictionary is not NULL.
+
         On other platforms, always returns True.)""");
     m.def(
         "xdisplay_is_valid", &mpl_xdisplay_is_valid,
@@ -210,6 +287,13 @@ PYBIND11_MODULE(_c_internal_utils, m, py::mod_gil_not_used())
         only (e.g., for Tkinter).
 
         On other platforms, always returns True.)""");
+    m.def(
+        "get_available_fonts", &mpl_get_available_fonts,
+        R"""(        --
+        On macOS, uses CoreText to find all fonts available to the current
+        process and returns the paths as a set of strings.
+
+        On other platforms, always returns None.)""");
     m.def(
         "Win32_GetCurrentProcessExplicitAppUserModelID",
         &mpl_GetCurrentProcessExplicitAppUserModelID,

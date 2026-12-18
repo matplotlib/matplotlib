@@ -46,8 +46,16 @@ When adding a new rcParam, the following files must be updated:
    so that it is recognized as a valid rcParam key.
 
 
+Add or change pyplot method signature
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+When changing the signature of a method wrapped by :doc:`pyplot </api/pyplot_summary>`,
+run :file:`lib/matplotlib/tests/test_pyplot.py::test_pyplot_up_to_date`. If the test fails
+and you had intended to change the signatures, run :file:`tools/boilerplate.py` to
+generate new pyplot wrappers and commit the changes.
+
+
 Add or change colormaps, color sequences, and styles
-----------------------------------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Visual changes are considered an API break. Therefore, we generally do not modify
 existing colormaps, color sequences, or styles.
 
@@ -59,7 +67,7 @@ them. While the decision is case-by-case, evaluation criteria include:
 - usability and accessibility: Are colors of sequences sufficiently distinct? Has
   colorblindness been considered?
 - evidence of wide spread usage: for example academic papers, industry blogs and
-  whitepapers, or inclusion in other visualization libraries or domain specific tools
+  whitepapers, or inclusion in other visualization libraries or domain-specific tools
 - open license: colormaps, sequences, and styles must have a BSD compatible license
   (see :ref:`license-discussion`)
 

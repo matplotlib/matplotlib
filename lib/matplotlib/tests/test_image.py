@@ -84,6 +84,17 @@ def test_figimage(suppressComposite):
     fig.figimage(img[::-1, ::-1], xo=100, yo=100, origin='lower')
 
 
+@check_figures_equal()
+def test_figimage_remove_and_add_artist(fig_test, fig_ref):
+    # A FigureImage that is removed and re-added via add_artist should draw
+    # the same as the original.
+    img = np.arange(100).reshape((10, 10))
+    fig_ref.figimage(img, xo=20, yo=20)
+    im = fig_test.figimage(img, xo=20, yo=20)
+    im.remove()
+    fig_test.add_artist(im)
+
+
 def test_image_python_io():
     fig, ax = plt.subplots()
     ax.plot([1, 2, 3])
@@ -344,8 +355,6 @@ def test_imshow_multi_draw(n_channels, is_int, alpha_arr, opaque):
 
 
 def test_cursor_data():
-    from matplotlib.backend_bases import MouseEvent
-
     fig, ax = plt.subplots()
     im = ax.imshow(np.arange(100).reshape(10, 10), origin='upper')
 
@@ -426,8 +435,6 @@ def test_cursor_data():
     ]
 )
 def test_cursor_data_nonuniform(xy, data):
-    from matplotlib.backend_bases import MouseEvent
-
     # Non-linear set of x-values
     x = np.array([0, 1, 4, 9, 16])
     y = np.array([0, 1, 2, 3, 4])
@@ -621,8 +628,7 @@ def test_image_composite_background():
     ax.set_xlim(0, 12)
 
 
-@image_comparison(['image_composite_alpha'], remove_text=True, style='_classic_test',
-                  tol=0.07)
+@image_comparison(['image_composite_alpha'], remove_text=True, style='_classic_test')
 def test_image_composite_alpha():
     """
     Tests that the alpha value is recognized and correctly applied in the
@@ -1276,7 +1282,7 @@ def test_exact_vmin():
         im.cmap(im.norm((data * ([[1]] * 10)).T.ravel())) * 255
     ).astype(int)
 
-    # check than the RBGA values are the same
+    # check that the RGBA values are the same
     assert np.all(from_image == direct_computation)
 
 
@@ -1685,6 +1691,23 @@ def test__resample_valid_output():
         resample(np.zeros((9, 9)), out)
 
 
+def test__resample_nonaffine_mesh_shape():
+    # A non-affine transform whose inverse returns the wrong number of mesh
+    # points must be rejected rather than read past the mesh buffer.
+    class BadMeshTransform(Transform):
+        input_dims = output_dims = 2
+
+        def inverted(self):
+            return self
+
+        def transform(self, values):
+            return np.zeros((1, 2))
+
+    with pytest.raises(RuntimeError, match="mesh array should have shape"):
+        mpl._image.resample(np.zeros((9, 9)), np.zeros((9, 9)),
+                            BadMeshTransform())
+
+
 @pytest.mark.parametrize("data, interpolation, expected",
     [(np.array([[0.1, 0.3, 0.2]]), mimage.NEAREST,
       np.array([[0.1, 0.1, 0.1, 0.3, 0.3, 0.3, 0.3, 0.2, 0.2, 0.2]])),
@@ -1846,6 +1869,26 @@ def test_resample_dtypes(dtype, ndim):
     axes_image = ax.imshow(data)
     # Before fix the following raises ValueError for some dtypes.
     axes_image.make_image(None)[0]
+
+
+@pytest.mark.parametrize('alpha', [0, 0.25, 0.5, 0.75, 1])
+def test_rgba_stage_demultiplies_resampled_alpha(alpha):
+    # Issue 32240: resampling in the 'rgba' stage happens in premultiplied alpha
+    # space, so the RGB channels are demultiplied afterwards.  The original
+    # colors must come back independently of the alpha channel, and a zero
+    # resampled alpha must not be divided by.
+    rgb = [0.2, 0.4, 0.6]
+    data = np.empty((4, 4, 4))
+    data[..., :3] = rgb
+    data[..., 3] = alpha
+    fig, ax = plt.subplots()
+    axes_image = ax.imshow(data, interpolation='nearest', interpolation_stage='rgba')
+    image = axes_image.make_image(None)[0]
+    # A fully transparent image premultiplies to zero and is never divided back.
+    expected_rgb = np.multiply(rgb, 255) if alpha else [0, 0, 0]
+    # The rendered image is a single flat colour, so compare against it directly.
+    assert_array_equal(np.unique(image.reshape(-1, 4), axis=0),
+                       [[*expected_rgb, int(alpha * 255)]])
 
 
 @pytest.mark.parametrize('intp_stage', ('data', 'rgba'))
@@ -2063,3 +2106,12 @@ def test_affine_fill_to_edges():
             axs[i, j].vlines([-0.5, N - 0.5], N - 3, N, lw=0.5, color='red')
             axs[i, j].hlines([-0.5, N - 0.5], -1, 2, lw=0.5, color='red')
             axs[i, j].hlines([-0.5, N - 0.5], N - 3, N, lw=0.5, color='red')
+
+
+def test_invalid_interpolation_stage_multinorm():
+    fig, ax = plt.subplots()
+    data = np.arange(24).reshape((2, 3, 4))
+
+    with pytest.raises(ValueError,
+            match="'data' is the only valid interpolation_stage"):
+        ax.imshow(data, cmap='2VarAddA', interpolation_stage='rgba')

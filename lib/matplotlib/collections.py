@@ -141,7 +141,7 @@ class Collection(mcolorizer.ColorizingArtist):
             `.ScalarMappable` for a detailed description.
         hatch : str, optional
             Hatching pattern to use in filled paths, if any. Valid strings are
-            ['/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*']. See
+            ['/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*', '_']. See
             :doc:`/gallery/shapes_and_collections/hatch_style_reference` for
             the meaning of each hatch type.
         pickradius : float, default: 5.0
@@ -363,12 +363,19 @@ class Collection(mcolorizer.ColorizingArtist):
             return
         renderer.open_group(self.__class__.__name__, self.get_gid())
 
+        # Bail if the collection does not have any offsets (e.g., an empty scatter plot)
+        if len(self.get_offsets()) == 0:
+            renderer.close_group(self.__class__.__name__)
+            self.stale = False
+            return
+
         self.update_scalarmappable()
 
         transform, offset_trf, offsets, paths = self._prepare_points()
 
         gc = renderer.new_gc()
         self._set_gc_clip(gc)
+        gc.set_blend_mode(self.get_blend_mode())
         gc.set_snap(self.get_snap())
 
         if self._hatch:
@@ -592,6 +599,7 @@ class Collection(mcolorizer.ColorizingArtist):
           O   - large circle
           .   - dots
           *   - stars
+          _   - dashes
 
         Letters can be combined, in which case all the specified
         hatchings are done.  If same letter repeats, it increases the
@@ -603,7 +611,7 @@ class Collection(mcolorizer.ColorizingArtist):
 
         Parameters
         ----------
-        hatch : {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}
+        hatch : {'/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*', '_'}
         """
         # Use validate_hatch(list) after deprecation.
         mhatch._validate_hatch_pattern(hatch)
@@ -675,7 +683,7 @@ class Collection(mcolorizer.ColorizingArtist):
 
         Parameters
         ----------
-        ls : {'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof
+        ls : :mpltype:`linestyle` or list of :mpltype:`linestyle`
             If a list, the individual elements are assigned to the elements of the
             collection.
 
@@ -1933,14 +1941,8 @@ class EventCollection(LineCollection):
             The line width of the event lines, in points.
         color : :mpltype:`color` or list of :mpltype:`color`, default: :rc:`lines.color`
             The color of the event lines.
-        linestyle : str or tuple or list thereof, default: 'solid'
-            Valid strings are ['solid', 'dashed', 'dashdot', 'dotted',
-            '-', '--', '-.', ':']. Dash tuples should be of the form::
-
-                (offset, onoffseq),
-
-            where *onoffseq* is an even length tuple of on and off ink
-            in points.
+        linestyle : :mpltype:`linestyle`, default: 'solid'
+            The linestyle of the event lines.
         antialiased : bool or list thereof, default: :rc:`lines.antialiased`
             Whether to use antialiasing for drawing the lines.
         **kwargs
@@ -2320,6 +2322,7 @@ class TriMesh(Collection):
 
         gc = renderer.new_gc()
         self._set_gc_clip(gc)
+        gc.set_blend_mode(self.get_blend_mode())
         gc.set_linewidth(self.get_linewidth()[0])
         renderer.draw_gouraud_triangles(gc, verts, colors, transform.frozen())
         gc.restore()
@@ -2386,6 +2389,8 @@ class _MeshData:
             h, w = height, width
         ok_shapes = [(h, w, 3), (h, w, 4), (h, w), (h * w,)]
         if A is not None:
+            if hasattr(self, 'norm'):
+                A = mcolorizer._ensure_multivariate_data(A, self.norm.n_components)
             shape = np.shape(A)
             if shape not in ok_shapes:
                 raise ValueError(
@@ -2568,6 +2573,7 @@ class QuadMesh(_MeshData, Collection):
         gc = renderer.new_gc()
         gc.set_snap(self.get_snap())
         self._set_gc_clip(gc)
+        gc.set_blend_mode(self.get_blend_mode())
         gc.set_linewidth(self.get_linewidth()[0])
 
         if self._shading == 'gouraud':
@@ -2643,7 +2649,7 @@ class PolyQuadMesh(_MeshData, PolyCollection):
         mask = (mask[0:-1, 0:-1] | mask[1:, 1:] | mask[0:-1, 1:] | mask[1:, 0:-1])
         arr = self.get_array()
         if arr is not None:
-            arr = np.ma.getmaskarray(arr)
+            arr = self._getmaskarray(arr)
             if arr.ndim == 3:
                 # RGB(A) case
                 mask |= np.any(arr, axis=-1)

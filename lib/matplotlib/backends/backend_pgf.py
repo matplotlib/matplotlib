@@ -14,7 +14,8 @@ import weakref
 from PIL import Image
 
 import matplotlib as mpl
-from matplotlib import cbook, font_manager as fm
+from matplotlib import _api, cbook, font_manager as fm
+from matplotlib.artist import _BlendModePDFSpec, BlendMode
 from matplotlib.backend_bases import (
     _Backend, FigureCanvasBase, FigureManagerBase, RendererBase
 )
@@ -393,6 +394,7 @@ class RendererPgf(RendererBase):
         self.fh = fh
         self.figure = figure
         self.image_counter = 0
+        self._group_blend_modes = []
 
     def draw_markers(self, gc, marker_path, marker_trans, path, trans,
                      rgbFace=None):
@@ -404,6 +406,7 @@ class RendererPgf(RendererBase):
         f = 1. / self.dpi
 
         # set style and clip
+        self._print_pgf_blend(gc)
         self._print_pgf_clip(gc)
         self._print_pgf_path_styles(gc, rgbFace)
 
@@ -434,14 +437,27 @@ class RendererPgf(RendererBase):
 
     def draw_path(self, gc, path, transform, rgbFace=None):
         # docstring inherited
-        _writeln(self.fh, r"\begin{pgfscope}")
-        # draw the path
-        self._print_pgf_clip(gc)
-        self._print_pgf_path_styles(gc, rgbFace)
-        self._print_pgf_path(gc, path, transform, rgbFace)
-        self._pgf_path_draw(stroke=gc.get_linewidth() != 0.0,
-                            fill=rgbFace is not None)
-        _writeln(self.fh, r"\end{pgfscope}")
+
+        # Use an isolated blend group if the path blend mode is other than "normal" and
+        # if more than one of fill/hatch/stroke is active to avoid internal blending
+        isolate = ((blend_mode := gc.get_blend_mode()) != "normal" and
+                   sum([rgbFace is not None,
+                        gc.get_hatch() is not None,
+                        gc.get_linewidth() > 0]) > 1)
+        if isolate:
+            self.open_blend_group(blend_mode)
+            gc.set_blend_mode("normal")
+
+        # draw any fill, and/or draw any stroke if no hatches
+        if rgbFace is not None or (gc.get_linewidth() != 0.0 and not gc.get_hatch()):
+            _writeln(self.fh, r"\begin{pgfscope}")
+            self._print_pgf_blend(gc)
+            self._print_pgf_clip(gc)
+            self._print_pgf_path_styles(gc, rgbFace)
+            self._print_pgf_path(gc, path, transform, rgbFace)
+            self._pgf_path_draw(stroke=gc.get_linewidth() != 0.0 and not gc.get_hatch(),
+                                fill=rgbFace is not None)
+            _writeln(self.fh, r"\end{pgfscope}")
 
         # if present, draw pattern on top
         if gc.get_hatch():
@@ -449,6 +465,7 @@ class RendererPgf(RendererBase):
             self._print_pgf_path_styles(gc, rgbFace)
 
             # combine clip and path for clipping
+            self._print_pgf_blend(gc)
             self._print_pgf_clip(gc)
             self._print_pgf_path(gc, path, transform, rgbFace)
             _writeln(self.fh, r"\pgfusepath{clip}")
@@ -458,13 +475,27 @@ class RendererPgf(RendererBase):
                      r"\pgfsys@defobject{currentpattern}"
                      r"{\pgfqpoint{0in}{0in}}{\pgfqpoint{1in}{1in}}{")
             _writeln(self.fh, r"\begin{pgfscope}")
+
+            # hatch linewidth and color
+            lw = gc.get_hatch_linewidth() * mpl_pt_to_in * latex_in_to_pt
+            hatch_rgba = gc.get_hatch_color()
+            _writeln(self.fh, r"\pgfsetlinewidth{%fpt}" % lw)
+            _writeln(self.fh,
+                     r"\definecolor{currenthatch}{rgb}{%f,%f,%f}"
+                     % hatch_rgba[:3])
+            _writeln(self.fh, r"\pgfsetstrokecolor{currenthatch}")
+            _writeln(self.fh, r"\pgfsetstrokeopacity{%f}" % hatch_rgba[3])
+            _writeln(self.fh, r"\pgfsetdash{}{0pt}")
+            _writeln(self.fh, r"\pgfsetfillcolor{currenthatch}")
+            _writeln(self.fh, r"\pgfsetfillopacity{%f}" % hatch_rgba[3])
+
             _writeln(self.fh,
                      r"\pgfpathrectangle"
                      r"{\pgfqpoint{0in}{0in}}{\pgfqpoint{1in}{1in}}")
             _writeln(self.fh, r"\pgfusepath{clip}")
             scale = mpl.transforms.Affine2D().scale(self.dpi)
             self._print_pgf_path(None, gc.get_hatch_path(), scale)
-            self._pgf_path_draw(stroke=True)
+            self._pgf_path_draw(stroke=True, fill=True)
             _writeln(self.fh, r"\end{pgfscope}")
             _writeln(self.fh, r"}")
             # repeat pattern, filling the bounding rect of the path
@@ -484,6 +515,27 @@ class RendererPgf(RendererBase):
                 _writeln(self.fh, r"\pgfsys@transformshift{0in}{1in}")
 
             _writeln(self.fh, r"\end{pgfscope}")
+
+            # draw any stroke on top of hatches
+            if (gc.get_linewidth() != 0.0):
+                _writeln(self.fh, r"\begin{pgfscope}")
+                self._print_pgf_blend(gc)
+                self._print_pgf_clip(gc)
+                self._print_pgf_path_styles(gc, rgbFace)
+                self._print_pgf_path(gc, path, transform, rgbFace)
+                self._pgf_path_draw(stroke=True, fill=False)
+                _writeln(self.fh, r"\end{pgfscope}")
+
+        if isolate:
+            self.close_blend_group()
+
+    def _print_pgf_blend(self, gc):
+        if (blend_mode := gc.get_blend_mode()) not in _BlendModePDFSpec:
+            _log.warning(f"The '{blend_mode}' blend mode is not supported by the "
+                         f"PGF backend. Falling back to the 'normal' blend mode.")
+            blend_mode = "normal"
+        if blend_mode != "normal":
+            _writeln(self.fh, r"\pgfsetblendmode{%s}" % blend_mode)
 
     def _print_pgf_clip(self, gc):
         f = 1. / self.dpi
@@ -532,8 +584,10 @@ class RendererPgf(RendererBase):
                      r"\definecolor{currentfill}{rgb}{%f,%f,%f}"
                      % tuple(rgbFace[:3]))
             _writeln(self.fh, r"\pgfsetfillcolor{currentfill}")
-        if has_fill and fillopacity != 1.0:
-            _writeln(self.fh, r"\pgfsetfillopacity{%f}" % fillopacity)
+            if fillopacity != 1.0:
+                _writeln(self.fh, r"\pgfsetfillopacity{%f}" % fillopacity)
+            if gc.get_fill_rule() == "evenodd":
+                _writeln(self.fh, r"\pgfseteorule")
 
         # linewidth and color
         lw = gc.get_linewidth() * mpl_pt_to_in * latex_in_to_pt
@@ -622,7 +676,7 @@ class RendererPgf(RendererBase):
                 _writeln(self.fh, f"\\pgfmathsetseed{{{int(randomness)}}}")
                 _writeln(self.fh, r"\pgfdecoratecurrentpath{random steps}")
 
-    def _pgf_path_draw(self, stroke=True, fill=False):
+    def _pgf_path_draw(self, *, stroke, fill):
         actions = []
         if stroke:
             actions.append("stroke")
@@ -658,6 +712,7 @@ class RendererPgf(RendererBase):
 
         # reference the image in the pgf picture
         _writeln(self.fh, r"\begin{pgfscope}")
+        self._print_pgf_blend(gc)
         self._print_pgf_clip(gc)
         f = 1. / self.dpi  # from display coords to inch
         if transform is None:
@@ -690,6 +745,7 @@ class RendererPgf(RendererBase):
         s = _escape_and_apply_props(s, prop)
 
         _writeln(self.fh, r"\begin{pgfscope}")
+        self._print_pgf_blend(gc)
         self._print_pgf_clip(gc)
 
         alpha = gc.get_alpha()
@@ -754,6 +810,35 @@ class RendererPgf(RendererBase):
     def points_to_pixels(self, points):
         # docstring inherited
         return points * mpl_pt_to_in * self.dpi
+
+    def open_blend_group(self, blend_mode, *, alpha=1, knockout=False):
+        # The file handle is not valid during layout computation
+        if self.fh.closed:
+            return  # we can simply return because blending is irrelevant to layout
+
+        if blend_mode is not None:
+            _api.check_in_list(BlendMode, blend_mode=blend_mode)
+            if blend_mode not in _BlendModePDFSpec:
+                _log.warning(f"The '{blend_mode}' blend mode is not supported by the "
+                             f"PGF backend. Falling back to the 'normal' blend mode.")
+                blend_mode = "normal"
+        self._group_blend_modes.append(blend_mode)
+        if blend_mode is not None:
+            _writeln(self.fh, r"\pgfsetblendmode{%s}" % blend_mode)
+            _writeln(self.fh, r"\pgfsetfillopacity{%s}" % alpha)
+        options = ["isolated"] if blend_mode is not None else []
+        options += ["knockout"] if knockout else []
+        _writeln(self.fh, r"\pgftransparencygroup[%s]" % (",".join(options)))
+
+    def close_blend_group(self):
+        # The file handle is not valid during layout computation
+        if self.fh.closed:
+            return  # we can simply return because blending is irrelevant to layout
+
+        blend_mode = self._group_blend_modes.pop()
+        _writeln(self.fh, r"\endpgftransparencygroup")
+        if blend_mode is not None:
+            _writeln(self.fh, r"\pgfsetfillopacity{1}")
 
 
 class FigureCanvasPgf(FigureCanvasBase):

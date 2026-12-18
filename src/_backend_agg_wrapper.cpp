@@ -1,6 +1,10 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
+#ifdef PYBIND11_HAS_SUBINTERPRETER_SUPPORT
+#include <pybind11/subinterpreter.h>
+#endif
+
 #include "mplutils.h"
 #include "py_converters.h"
 #include "_backend_agg.h"
@@ -58,41 +62,42 @@ PyRendererAgg_draw_path(RendererAgg *self,
 static void
 PyRendererAgg_draw_text_image(RendererAgg *self,
                               py::array_t<agg::int8u, py::array::c_style | py::array::forcecast> image_obj,
-                              std::variant<int, double> vx,
-                              std::variant<int, double> vy,
-                              double angle,
-                              GCAgg &gc)
+                              int x, int y, double angle, GCAgg &gc)
 {
-    int x, y;
-
-    if (auto value = std::get_if<double>(&vx)) {
-        auto api = py::module_::import("matplotlib._api");
-        auto warn = api.attr("warn_deprecated");
-        warn("since"_a="3.10", "name"_a="x", "obj_type"_a="parameter as float",
-             "alternative"_a="int(x)");
-        x = static_cast<int>(*value);
-    } else if (auto value = std::get_if<int>(&vx)) {
-        x = *value;
-    } else {
-        throw std::runtime_error("Should not happen");
-    }
-
-    if (auto value = std::get_if<double>(&vy)) {
-        auto api = py::module_::import("matplotlib._api");
-        auto warn = api.attr("warn_deprecated");
-        warn("since"_a="3.10", "name"_a="y", "obj_type"_a="parameter as float",
-             "alternative"_a="int(y)");
-        y = static_cast<int>(*value);
-    } else if (auto value = std::get_if<int>(&vy)) {
-        y = *value;
-    } else {
-        throw std::runtime_error("Should not happen");
-    }
-
     // TODO: This really shouldn't be mutable, but Agg's renderer buffers aren't const.
     auto image = image_obj.mutable_unchecked<2>();
 
     self->draw_text_image(gc, image, x, y, angle);
+}
+
+static void
+PyRendererAgg_draw_text_images(
+    RendererAgg *self,
+    py::array_t<agg::int8u, py::array::c_style | py::array::forcecast> buffer_obj,
+    py::array_t<py::ssize_t, py::array::c_style | py::array::forcecast> positions_obj,
+    GCAgg &gc)
+{
+    if (positions_obj.ndim() != 2 || positions_obj.shape(1) != 5) {
+        throw py::value_error("positions must be of shape (N, 5)");
+    }
+    auto buffer = buffer_obj.unchecked<1>();
+    auto positions = positions_obj.unchecked<2>();
+
+    // The renderer indexes into the buffer with these.
+    auto const& size = buffer.shape(0);
+    for (auto i = 0; i < positions.shape(0); i++) {
+        auto const& offset = positions(i, 0);
+        auto const& rows = positions(i, 1);
+        auto const& cols = positions(i, 2);
+        if (offset < 0 || rows < 0 || cols < 0 || offset > size ||
+                (rows > 0 && cols > (size - offset) / rows)) {
+            throw py::value_error(
+                "positions describes a bitmap outside of buffer at row " +
+                std::to_string(i));
+        }
+    }
+
+    self->draw_text_images(gc, buffer, positions);
 }
 
 static void
@@ -124,10 +129,9 @@ PyRendererAgg_draw_image(RendererAgg *self,
     // TODO: This really shouldn't be mutable, but Agg's renderer buffers aren't const.
     auto image = image_obj.mutable_unchecked<3>();
 
-    x = mpl_round(x);
-    y = mpl_round(y);
+    x = mpl::round(x);
+    y = mpl::round(y);
 
-    gc.alpha = 1.0;
     self->draw_image(gc, x, y, image);
 }
 
@@ -214,9 +218,14 @@ PyRendererAgg_draw_gouraud_triangles(RendererAgg *self,
     self->draw_gouraud_triangles(gc, points, colors, trans);
 }
 
+#ifdef PYBIND11_HAS_SUBINTERPRETER_SUPPORT
+PYBIND11_MODULE(_backend_agg, m,
+                py::mod_gil_not_used(), py::multiple_interpreters::per_interpreter_gil())
+#else
 PYBIND11_MODULE(_backend_agg, m, py::mod_gil_not_used())
+#endif
 {
-    py::class_<RendererAgg>(m, "RendererAgg", py::buffer_protocol())
+    py::classh<RendererAgg>(m, "RendererAgg", py::buffer_protocol())
         .def(py::init<unsigned int, unsigned int, double>(),
              "width"_a, "height"_a, "dpi"_a)
 
@@ -227,6 +236,8 @@ PYBIND11_MODULE(_backend_agg, m, py::mod_gil_not_used())
              "face"_a = nullptr)
         .def("draw_text_image", &PyRendererAgg_draw_text_image,
              "image"_a, "x"_a, "y"_a, "angle"_a, "gc"_a)
+        .def("draw_text_images", &PyRendererAgg_draw_text_images,
+             "buffer"_a, "positions"_a, "gc"_a)
         .def("draw_image", &PyRendererAgg_draw_image,
              "gc"_a, "x"_a, "y"_a, "image"_a)
         .def("draw_path_collection", &PyRendererAgg_draw_path_collection,
@@ -238,7 +249,7 @@ PYBIND11_MODULE(_backend_agg, m, py::mod_gil_not_used())
              "gc"_a, "master_transform"_a, "mesh_width"_a, "mesh_height"_a,
              "coordinates"_a, "offsets"_a, "offset_trans"_a, "facecolors"_a,
              "antialiased"_a, "edgecolors"_a)
-        .def("draw_gouraud_triangles", &PyRendererAgg_draw_gouraud_triangles,
+        .def("_draw_gouraud_triangles", &PyRendererAgg_draw_gouraud_triangles,
              "gc"_a, "points"_a, "colors"_a, "trans"_a = nullptr)
 
         .def("clear", &RendererAgg::clear)
@@ -266,7 +277,7 @@ PYBIND11_MODULE(_backend_agg, m, py::mod_gil_not_used())
             return py::buffer_info(renderer->pixBuffer, shape, strides);
         });
 
-    py::class_<BufferRegion>(m, "BufferRegion", py::buffer_protocol())
+    py::classh<BufferRegion>(m, "BufferRegion", py::buffer_protocol())
         // BufferRegion is not constructible from Python, thus no py::init is added.
         .def("set_x", &PyBufferRegion_set_x)
         .def("set_y", &PyBufferRegion_set_y)

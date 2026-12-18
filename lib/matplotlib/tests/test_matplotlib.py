@@ -32,6 +32,7 @@ def test_tmpconfigdir_warning(tmp_path):
             [sys.executable, "-c", "import matplotlib"],
             env={**os.environ, "MPLCONFIGDIR": str(tmp_path)},
             stderr=subprocess.PIPE, text=True, check=True)
+        assert f"MPLCONFIGDIR ({tmp_path.resolve()})" in proc.stderr
         assert "set the MPLCONFIGDIR" in proc.stderr
     finally:
         os.chmod(tmp_path, mode)
@@ -93,7 +94,7 @@ def test_get_executable_info_timeout(mock_check_output):
     mock_check_output.side_effect = subprocess.TimeoutExpired(cmd=['mock'], timeout=30)
 
     with pytest.raises(matplotlib.ExecutableNotFoundError, match='Timed out'):
-        matplotlib._get_executable_info.__wrapped__('inkscape')
+        matplotlib._get_executable_info.__wrapped__('python')
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows-specific test")

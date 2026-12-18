@@ -27,7 +27,7 @@ The strategy is
 
   - Draw the figure, but exclude all artists that you want to animate by
     marking them as *animated* (see `.Artist.set_animated`).
-  - Save a copy of the RBGA buffer.
+  - Save a copy of the RGBA buffer.
 
 - Render the individual images:
 
@@ -41,11 +41,6 @@ drawn on top of the static artists.
 
 Not all backends support blitting.  You can check if a given canvas does via
 the `.FigureCanvasBase.supports_blit` property.
-
-.. warning::
-
-   This code does not work with the macosx backend (but does work with other
-   GUI backends on Mac).
 
 Minimal example
 ---------------

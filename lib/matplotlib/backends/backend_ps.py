@@ -25,7 +25,7 @@ import numpy as np
 import matplotlib as mpl
 from matplotlib import _api, cbook, _path, _text_helpers
 from matplotlib.backend_bases import (
-    _Backend, FigureCanvasBase, FigureManagerBase, RendererBase)
+    _Backend, FigureCanvasBase, FigureManagerBase, GraphicsContextBase, RendererBase)
 from matplotlib.cbook import is_writable_file_like, file_requires_unicode
 from matplotlib.font_manager import get_font
 from matplotlib.ft2font import LoadFlags
@@ -190,12 +190,13 @@ def _font_to_ps_type42(font_path, subset_index, glyph_indices, fh):
         with (fontTools.ttLib.TTFont(font_path.path,
                                      fontNumber=font_path.face_index) as font,
               _backend_pdf_ps.get_glyphs_subset(font_path, glyph_indices) as subset):
-            fontdata = _backend_pdf_ps.font_as_file(subset).getvalue()
+            new_font = subset.font
+            fontdata = _backend_pdf_ps.font_as_file(new_font).getvalue()
             _log.debug(
                 "SUBSET %s:%d %d -> %d", font_path, subset_index,
                 os.stat(font_path).st_size, len(fontdata)
             )
-            fh.write(_serialize_type42(font, subset_index, subset, fontdata))
+            fh.write(_serialize_type42(font, subset_index, new_font, fontdata))
     except RuntimeError:
         _log.warning(
             "The PostScript backend does not currently support the selected font (%s).",
@@ -431,6 +432,9 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
             _backend_pdf_ps._FONT_MAX_GLYPH.get(mpl.rcParams['ps.fonttype'], 0))
         self._logwarn_once = functools.cache(_log.warning)
 
+    def new_gc(self):
+        return GraphicsContextPS()
+
     def _is_transparent(self, rgb_or_rgba):
         if rgb_or_rgba is None:
             return True  # Consistent with rgbFace semantics.
@@ -561,18 +565,18 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
             clip.append(f"{_nums_to_str(*rect.p0, *rect.size)} rectclip\n")
         path, trf = gc.get_clip_path()
         if path is not None:
-            key = (path, id(trf))
-            custom_clip_cmd = self._clip_paths.get(key)
+            path_str = self._convert_path(path, trf, simplify=False)
+            custom_clip_cmd = self._clip_paths.get(path_str)
             if custom_clip_cmd is None:
                 custom_clip_cmd = "c%d" % len(self._clip_paths)
                 self._pswriter.write(f"""\
 /{custom_clip_cmd} {{
-{self._convert_path(path, trf, simplify=False)}
+{path_str}
 clip
 newpath
 }} bind def
 """)
-                self._clip_paths[key] = custom_clip_cmd
+                self._clip_paths[path_str] = custom_clip_cmd
             clip.append(f"{custom_clip_cmd}\n")
         return "".join(clip)
 
@@ -920,6 +924,7 @@ grestore
         if self._is_transparent(rgbFace):
             fill = False
         hatch = gc.get_hatch()
+        fill_op = "eofill" if gc.get_fill_rule() == "evenodd" else "fill"
 
         if mightstroke:
             self.set_linewidth(gc.get_linewidth())
@@ -939,7 +944,7 @@ grestore
             if stroke or hatch:
                 write("gsave\n")
             self.set_color(*rgbFace[:3], store=False)
-            write("fill\n")
+            write(f"{fill_op}\n")
             if stroke or hatch:
                 write("grestore\n")
 
@@ -947,12 +952,20 @@ grestore
             hatch_name = self.create_hatch(hatch, gc.get_hatch_linewidth())
             write("gsave\n")
             write(_nums_to_str(*gc.get_hatch_color()[:3]))
-            write(f" {hatch_name} setpattern fill grestore\n")
+            write(f" {hatch_name} setpattern {fill_op} grestore\n")
 
         if stroke:
             write("stroke\n")
 
         write("grestore\n")
+
+
+class GraphicsContextPS(GraphicsContextBase):
+    def set_blend_mode(self, blend_mode):
+        if blend_mode != "normal":
+            _log.warning("The PS backend does not support blend modes other than the "
+                         "'normal' blend mode, so falling back to 'normal' blend mode.")
+        super().set_blend_mode("normal")
 
 
 class _Orientation(Enum):

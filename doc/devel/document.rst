@@ -1,10 +1,11 @@
 .. redirect-from:: /devel/documenting_mpl
+.. _write-documentation:
 
 .. _documenting-matplotlib:
 
-===================
-Write documentation
-===================
+=============================
+Build and write documentation
+=============================
 
 All documentation is built from the :file:`doc/` folder, but (as explained in this guide)
 some of these files are generated from inline docstrings or sphinx gallery files.
@@ -13,14 +14,14 @@ some of these files are generated from inline docstrings or sphinx gallery files
 
   Don't directly edit the ``.rst`` files in :file:`doc/plot_types`,
   :file:`doc/gallery`,  :file:`doc/tutorials`, :file:`doc/users/explain` and
-  :file:`doc/api` (except :file:`doc/api/api_changes/`).  Sphinx_ regenerates
+  :file:`doc/api` (except :file:`doc/api/next_api_changes/`).  Sphinx_ regenerates
   files in these directories when building documentation.
 
 Overview
 ========
 Documentation is created in three ways. First, API documentation (:file:`doc/api`) is
 created by Sphinx_ from the docstrings of the classes in the Matplotlib library.  Except
-for :file:`doc/api/api_changes/`,  ``.rst`` files in :file:`doc/api` are created
+for :file:`doc/api/next_api_changes/`,  ``.rst`` files in :file:`doc/api` are created
 when the documentation is built.  See :ref:`writing-docstrings`.
 
 Second, our example pages, tutorials, and some of the user guide are created by
@@ -31,7 +32,7 @@ See :ref:`writing-examples-and-tutorials`.
 Third, Matplotlib has informative documentation written in ReST in subdirectories of
 :file:`doc`. General and historical information about the project is in :file:`doc/project`,
 the installation guide is in :file:`doc/install`, and release notes are managed in
-:file:`doc/release`. Maintenance documentation is in :file:`doc\devel` and the website
+:file:`doc/release`. Maintenance documentation is in :file:`doc/devel` and the website
 always redirects to the latest version of these documents. We also maintain a list of
 external resources in :file:`doc/users/resources/index.rst`. To improve these documents
 or add resources, see :ref:`writing-rest-pages`.
@@ -167,97 +168,7 @@ a good introduction into using ReST. More complete information is available in
 the `reStructuredText reference documentation
 <https://docutils.sourceforge.io/rst.html#reference-documentation>`_.
 
-This section contains additional information and conventions how ReST is used
-in the Matplotlib documentation.
-
-Formatting and style conventions
---------------------------------
-
-It is useful to strive for consistency in the Matplotlib documentation.  Here
-are some formatting and style conventions that are used.
-
-Section formatting
-^^^^^^^^^^^^^^^^^^
-
-Use `sentence case <https://apastyle.apa.org/style-grammar-guidelines/capitalization/sentence-case>`__
-``Upper lower`` for section titles, e.g., ``Possible hangups`` rather than
-``Possible Hangups``.
-
-We aim to follow the recommendations from the
-`Python documentation <https://devguide.python.org/documenting/#sections>`_
-and the `Sphinx reStructuredText documentation <https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html#sections>`_
-for section markup characters, i.e.:
-
-- ``#`` with overline, for parts. This is reserved for the main title in
-  ``index.rst``. All other pages should start with "chapter" or lower.
-- ``*`` with overline, for chapters
-- ``=``, for sections
-- ``-``, for subsections
-- ``^``, for subsubsections
-- ``"``, for paragraphs
-
-This may not yet be applied consistently in existing docs.
-
-Table formatting
-^^^^^^^^^^^^^^^^
-Given the size of the table and length of each entry, use:
-
-+-------------+-------------------------------+--------------------+
-|             | small table                   | large table        |
-+-------------+-------------------------------+--------------------+
-| short entry | `simple or grid table`_       | `grid table`_      |
-+-------------+-------------------------------+--------------------+
-| long entry  | `list table`_                 | `csv table`_       |
-+-------------+-------------------------------+--------------------+
-
-For more information, see `rst tables <https://www.sphinx-doc.org/en/master/usage/restructuredtext/directives.html#tables>`_.
-
-.. _`simple or grid table`: https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html#tables
-.. _`grid table`: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#grid-tables
-.. _`list table`: https://docutils.sourceforge.io/docs/ref/rst/directives.html#list-table
-.. _`csv table`: https://docutils.sourceforge.io/docs/ref/rst/directives.html#csv-table-1
-
-Function arguments
-^^^^^^^^^^^^^^^^^^
-
-Function arguments and keywords within docstrings should be referred to using
-the ``*emphasis*`` role. This will keep Matplotlib's documentation consistent
-with Python's documentation:
-
-.. code-block:: rst
-
-  Here is a description of *argument*
-
-Do not use the ```default role```:
-
-.. code-block:: rst
-
-   Do not describe `argument` like this.  As per the next section,
-   this syntax will (unsuccessfully) attempt to resolve the argument as a
-   link to a class or method in the library.
-
-nor the ````literal```` role:
-
-.. code-block:: rst
-
-   Do not describe ``argument`` like this.
-
-
-Mathematical expressions
-------------------------
-Use sphinx's built in math support:
-
-- **Inline math:** Use the ``:math:``
-  `role <https://www.sphinx-doc.org/en/master/usage/restructuredtext/roles.html#math>`__
-- **Math blocks:** Use the ``.. math::``
-  `directive <https://www.sphinx-doc.org/en/master/usage/restructuredtext/directives.html#math>`__
-
-In rare cases we want the rendering of the mathematical text in the
-documentation html to exactly match with the rendering of the mathematical
-expression in the Matplotlib figure. In these cases, you can use the
-`matplotlib.sphinxext.mathmpl` Sphinx extension (See also the
-:doc:`../users/explain/text/mathtext` tutorial.)
-
+See the :doc:`style guide <style_guide>` for the  ReST conventions used in the Matplotlib documentation.
 
 .. _internal-section-refs:
 
@@ -318,7 +229,7 @@ before the section
    Summary for pull request authors
    ================================
 
-and then link to with ``:ref:`label-name```
+and then link to it with ``:ref:`label-name```
 
 .. code-block:: rst
 
@@ -396,8 +307,8 @@ commands::
 Include figures and files
 -------------------------
 
-Image files can directly included in pages with the ``image::`` directive.
-e.g., :file:`tutorials/intermediate/constrainedlayout_guide.py` displays
+Image files can directly be included in pages with the ``image::`` directive.
+e.g., :file:`galleries/users_explain/axes/constrainedlayout_guide.py` displays
 a couple of static images::
 
   # .. image:: /_static/constrained_layout_1b.png
@@ -565,7 +476,6 @@ Do not use the ```default role``` or the ````literal```` role:
 .. code-block:: rst
 
   Neither `argument` nor ``argument`` should be used.
-
 
 Quotes for strings
 ^^^^^^^^^^^^^^^^^^
@@ -978,7 +888,6 @@ these ``*.rst`` files from the source location to the build location (see
 
 In the Python files, to exclude an example from having a plot generated, insert
 "sgskip" somewhere in the filename.
-
 
 The format of these files is relatively straightforward.  Properly
 formatted comment blocks are treated as ReST_ text, the code is

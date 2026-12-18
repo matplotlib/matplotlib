@@ -44,6 +44,36 @@ def _rotate_point(angle, x, y):
     return (cos * x - sin * y, sin * x + cos * y)
 
 
+def _get_font_height_metrics(font, fontsize, dpi,
+                             _cache=weakref.WeakKeyDictionary()):
+    """
+    Return the ascent, descent and line gap of *font*, in pixels, or
+    ``(None, None, None)`` if it carries neither metrics table.
+
+    Keyed on the font rather than on font properties, which resolve to a font
+    via the rcParams, and held weakly so that caching never keeps a font alive.
+    """
+    if (metrics := _cache.get(font)) is None:
+        metrics = _cache[font] = {}
+    if (key := (fontsize, dpi)) not in metrics:
+        possible = [
+            ('OS/2', 'sTypoLineGap', 'sTypoAscender', 'sTypoDescender'),
+            ('hhea', 'lineGap', 'ascent', 'descent')
+        ]
+        metrics[key] = (None, None, None)
+        for table_name, linegap_key, ascent_key, descent_key in possible:
+            table = font.get_sfnt_table(table_name)
+            if table is None:
+                continue
+            # Rescale to font size/DPI if the metrics were available.
+            units_per_em = font.get_sfnt_table('head')['unitsPerEm']
+            scale = 1 / units_per_em * fontsize * dpi / 72
+            metrics[key] = (table[ascent_key] * scale, -table[descent_key] * scale,
+                            table[linegap_key] * scale)
+            break
+    return metrics[key]
+
+
 def _get_text_metrics_with_cache(renderer, text, fontprop, ismath, dpi):
     """Call ``renderer.get_text_width_height_descent``, caching the results."""
 
@@ -134,7 +164,7 @@ def _get_text_metrics_function(input_renderer, _cache=weakref.WeakKeyDictionary(
 @_docstring.interpd
 @_api.define_aliases({
     "color": ["c"],
-    "fontproperties": ["font", "font_properties"],
+    "fontproperties": ["font_properties"],
     "fontfamily": ["family"],
     "fontname": ["name"],
     "fontsize": ["size"],
@@ -444,22 +474,8 @@ class Text(Artist):
                     self._fontproperties)
             if min_ascent is None:
                 font = get_font(fontManager._find_fonts_by_props(self._fontproperties))
-                possible = [
-                    ('OS/2', 'sTypoLineGap', 'sTypoAscender', 'sTypoDescender'),
-                    ('hhea', 'lineGap', 'ascent', 'descent')
-                ]
-                for table_name, linegap_key, ascent_key, descent_key in possible:
-                    table = font.get_sfnt_table(table_name)
-                    if table is None:
-                        continue
-                    # Rescale to font size/DPI if the metrics were available.
-                    fontsize = self._fontproperties.get_size_in_points()
-                    units_per_em = font.get_sfnt_table('head')['unitsPerEm']
-                    scale = 1 / units_per_em * fontsize * dpi / 72
-                    line_gap = table[linegap_key] * scale
-                    min_ascent = table[ascent_key] * scale
-                    min_descent = -table[descent_key] * scale
-                    break
+                min_ascent, min_descent, line_gap = _get_font_height_metrics(
+                    font, self._fontproperties.get_size_in_points(), dpi)
         if None in (min_ascent, min_descent):
             # Fallback to font measurement.
             _, h, min_descent = _get_text_metrics_with_cache(
@@ -879,6 +895,7 @@ class Text(Artist):
         gc = renderer.new_gc()
         gc.set_foreground(mcolors.to_rgba(self.get_color()), isRGBA=True)
         gc.set_alpha(self.get_alpha())
+        gc.set_blend_mode(self.get_blend_mode())
         gc.set_url(self._url)
         gc.set_antialiased(self._antialiased)
         gc.set_snap(self.get_snap())
@@ -1479,15 +1496,58 @@ class Text(Artist):
         """
         Set the font properties that control the text.
 
+        This method *replaces* all font properties. Any unspecified
+        attributes are reset to their defaults.
+
         Parameters
         ----------
         fp : `.font_manager.FontProperties` or `str` or `pathlib.Path`
             If a `str`, it is interpreted as a fontconfig pattern parsed by
             `.FontProperties`.  If a `pathlib.Path`, it is interpreted as the
             absolute path to a font file.
+
+        See Also
+        --------
+        set_font : Update only the font properties specified in the pattern.
         """
         self._fontproperties = FontProperties._from_any(fp).copy()
         self.stale = True
+
+    def set_font(self, fp):
+        """
+        Set the font.
+
+        .. versionchanged:: 3.12
+
+            If font is a str, this now only updates aspects of the font that are
+            specified in the pattern. Previously this was equivalent to
+            `.set_fontproperties`, which resets all non-specified aspects to
+            their default.
+
+            If you want to have the full reset, please use `.set_fontproperties`
+            instead.
+
+        Parameters
+        ----------
+        fp : `.font_manager.FontProperties` or `str` or `pathlib.Path` or dict
+
+            - If a `str`, it is parsed as a fontconfig pattern (see
+              `.FontProperties.set_fontconfig_pattern`).  Only the properties
+              explicitly stated in the pattern are changed; everything else is
+              preserved.
+            - If a `.FontProperties`, `pathlib.Path`, or `dict`, all font
+              properties are replaced (same as `set_fontproperties`).
+
+        See Also
+        --------
+        set_fontproperties : Replace *all* font properties at once.
+        set_fontfamily : Change only the font family.
+        """
+        if isinstance(fp, str):
+            self._fontproperties.set_fontconfig_pattern(fp)
+            self.stale = True
+        else:
+            self.set_fontproperties(fp)
 
     @_docstring.kwarg_doc("bool, default: :rc:`text.usetex`")
     def set_usetex(self, usetex):

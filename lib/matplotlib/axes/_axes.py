@@ -1998,7 +1998,7 @@ class Axes(_AxesBase):
 
         Other Parameters
         ----------------
-        linestyle : `~matplotlib.lines.Line2D` property, optional
+        linestyle : :mpltype:`linestyle`, optional
             The linestyle for plotting the data points.
             Only used if *usevlines* is ``False``.
 
@@ -2078,7 +2078,7 @@ class Axes(_AxesBase):
 
         Other Parameters
         ----------------
-        linestyle : `~matplotlib.lines.Line2D` property, optional
+        linestyle : :mpltype:`linestyle`, optional
             The linestyle for plotting the data points.
             Only used if *usevlines* is ``False``.
 
@@ -2374,7 +2374,7 @@ class Axes(_AxesBase):
 
         facecolor : :mpltype:`color` or list of :mpltype:`color`, optional
             The colors of the bar faces.
-            If both *color* and *facecolor are given, *facecolor* takes precedence.
+            If both *color* and *facecolor* are given, *facecolor* takes precedence.
 
         edgecolor : :mpltype:`color` or list of :mpltype:`color`, optional
             The colors of the bar edges.
@@ -2520,27 +2520,23 @@ class Axes(_AxesBase):
             height = self._convert_dx(height, y0, y, self.convert_yunits)
             if yerr is not None:
                 yerr = self._convert_dx(yerr, y0, y, self.convert_yunits)
+
+        # broadcast all args to make them iterable
+        x = np.atleast_1d(x)
+        args = (x, height, width, y, linewidth, hatch)
+        arg_names = ('x', 'height', 'width', 'y', 'linewidth', 'hatch')
         try:
-            x, height, width, y, linewidth, hatch = np.broadcast_arrays(
-                # Make args iterable too.
-                np.atleast_1d(x), height, width, y, linewidth, hatch
-            )
+            x, height, width, y, linewidth, hatch = np.broadcast_arrays(*args)
         except ValueError as e:
-            arg_map = {
-                "arg 0": "'x'",
-                "arg 1": "'height'",
-                "arg 2": "'width'",
-                "arg 3": "'y'",
-                "arg 4": "'linewidth'",
-                "arg 5": "'hatch'"
-            }
-            error_message = str(e)
-            for arg, name in arg_map.items():
-                error_message = error_message.replace(arg, name)
-            if error_message != str(e):
-                raise ValueError(error_message) from e
-            else:
-                raise
+            non_trivial_inputs = ", ".join(
+                f"{name} {np.shape(arg)}" for arg, name in zip(args, arg_names)
+                # only collect args that could contribute to a broadcast error
+                if any(dim != 1 for dim in np.shape(arg))
+            )
+            raise ValueError(
+                f"bar() failed on broadcasting inputs with the following shapes: "
+                f"{non_trivial_inputs}"
+            ) from e
 
         # Now that units have been converted, set the tick locations.
         if orientation == 'vertical':
@@ -2978,6 +2974,12 @@ class Axes(_AxesBase):
         A rectangle is drawn for each element of *xranges*. All rectangles
         have the same vertical position and size defined by *yrange*.
 
+        Note: Rectangles may become invisible if their width is smaller than the
+        resolution of the display. If you expect very narrow rectangles, consider
+        adding an edge with the same color as the facecolor by passing
+        ``edgecolor="face"`. The edge will always be drawn, making narrow rectangles
+        visible.
+
         Parameters
         ----------
         xranges : sequence of tuples (*xmin*, *xwidth*)
@@ -3363,6 +3365,7 @@ or pandas.DataFrame
             else:
                 bc = self.barh(lefts, hs, height=bar_width, align="edge",
                                label=label, color=color, **styles, **kwargs)
+            bc.group_positions = group_centers
             bar_containers.append(bc)
 
         if tick_labels is not None:
@@ -3859,7 +3862,7 @@ or pandas.DataFrame
             string with ``absval`` and/or ``frac`` placeholders.  For example, to label
             each wedge with its value and the percentage in brackets::
 
-                wedge_labels="{absval:d} ({frac:.0%})"
+                labels="{absval:d} ({frac:.0%})"
 
         distance : float, default: 0.6
             The radial position of the labels, relative to the pie radius. Values > 1
@@ -3938,7 +3941,6 @@ or pandas.DataFrame
         container.add_texts(texts)
 
         return texts
-
 
     @staticmethod
     def _errorevery_to_mask(x, errorevery):
@@ -4028,11 +4030,8 @@ or pandas.DataFrame
             The linewidth of the errorbar lines. If None, the linewidth of
             the current style is used.
 
-        elinestyle : str or tuple, default: 'solid'
+        elinestyle : :mpltype:`linestyle`, default: 'solid'
            The linestyle of the errorbar lines.
-           Valid values for linestyles include {'-', '--', '-.',
-            ':', '', (offset, on-off-seq)}. See `.Line2D.set_linestyle` for a
-            complete description.
 
         capsize : float, default: :rc:`errorbar.capsize`
             The length of the error bar caps in points.
@@ -4948,7 +4947,8 @@ or pandas.DataFrame
 
         # width
         if widths is None:
-            widths = [np.clip(0.15 * np.ptp(positions), 0.15, 0.5)] * N
+            widths = ([np.clip(0.15 * np.ptp(positions), 0.15, 0.5)] * N
+                      if N > 0 else [])
         elif np.isscalar(widths):
             widths = [widths] * N
         elif len(widths) != N:
@@ -5044,7 +5044,7 @@ or pandas.DataFrame
                 for artist, lbl in zip(box_or_med, label):
                     artist.set_label(lbl)
 
-        if manage_ticks:
+        if manage_ticks and N > 0:
             axis_name = "x" if orientation == 'vertical' else "y"
             interval = getattr(self.dataLim, f"interval{axis_name}")
             axis = self._axis_map[axis_name]
@@ -6238,6 +6238,11 @@ or pandas.DataFrame
             - (M, N): an image with scalar data. The values are mapped to
               colors using normalization and a colormap. See parameters *norm*,
               *cmap*, *vmin*, *vmax*.
+            - a (K, M, N) scalar array or a structured (M, N) array with K fields.
+              The K channels are mapped to colors using a `.MultiNorm` and a
+              `.BivarColormap` (K=2) or K-component `.MultivarColormap`.
+              This input option is only available when a `.BivarColormap` or
+              `.MultivarColormap` is provided to the *cmap* keyword argument.
             - (M, N, 3): an image with RGB values (0-1 float or 0-255 int).
             - (M, N, 4): an image with RGBA values (0-1 float or 0-255 int),
               i.e. including transparency.
@@ -6247,15 +6252,16 @@ or pandas.DataFrame
 
             Out-of-range RGB(A) values are clipped.
 
-        %(cmap_doc)s
+
+        %(multi_cmap_doc)s
+
+            Scalar colormaps are ignored if *X* is RGB(A).
+
+        %(multi_norm_doc)s
 
             This parameter is ignored if *X* is RGB(A).
 
-        %(norm_doc)s
-
-            This parameter is ignored if *X* is RGB(A).
-
-        %(vmin_vmax_doc)s
+        %(multi_vmin_vmax_doc)s
 
             This parameter is ignored if *X* is RGB(A).
 
@@ -6333,6 +6339,10 @@ or pandas.DataFrame
 
             See :doc:`/gallery/images_contours_and_fields/image_antialiasing` for
             a discussion of image antialiasing.
+
+            When using a `~matplotlib.colors.BivarColormap` or
+            `~matplotlib.colors.MultivarColormap`, 'data' is the only valid
+            interpolation_stage.
 
         alpha : float or array-like, optional
             The alpha blending value, between 0 (transparent) and 1 (opaque).
@@ -6439,6 +6449,7 @@ or pandas.DataFrame
         if aspect is not None:
             self.set_aspect(aspect)
 
+        X = mcolorizer._ensure_multivariate_data(X, im.norm.n_components)
         im.set_data(X)
         im.set_alpha(alpha)
         if im.get_clip_path() is None:
@@ -6508,62 +6519,87 @@ or pandas.DataFrame
         if X.shape != Y.shape:
             raise TypeError(f'Incompatible X, Y inputs to {funcname}; '
                             f'see help({funcname})')
+        if Nx == 1 or Ny == 1:
+            raise TypeError(
+                f"{funcname} requires the X and Y coordinates to each have at least "
+                f"two values to define a mesh, but X has {Nx} values and Y has {Ny} "
+                "values. If a single row or column of cells is intended, consider "
+                "using shading='flat' and specifying the cell edges in X and Y.")
 
         if shading == 'auto':
-            if ncols == Nx and nrows == Ny:
+            if (nrows, ncols) == (Ny, Nx):
                 shading = 'nearest'
-            else:
+            elif (nrows, ncols) == (Ny - 1, Nx - 1):
                 shading = 'flat'
+            else:
+                raise TypeError(
+                    f"Dimensions of C ({nrows}, {ncols}) are incompatible "
+                    f"with X ({Nx}) and Y ({Ny}) for shading='auto'. "
+                    f"With shading='auto', C.shape must be ({Ny}, {Nx}) "
+                    f"to select 'nearest' shading or ({Ny - 1}, {Nx - 1}) "
+                    f"to select 'flat' shading. Note that C uses "
+                    f"(rows, columns) = (Y, X) indexing. "
+                    f"See help({funcname})")
 
         if shading == 'flat':
             if (Nx, Ny) != (ncols + 1, nrows + 1):
-                raise TypeError(f"Dimensions of C {C.shape} should"
-                                f" be one smaller than X({Nx}) and Y({Ny})"
-                                f" while using shading='flat'"
-                                f" see help({funcname})")
-        else:    # ['nearest', 'gouraud']:
+                raise TypeError(f"Dimensions of C {C.shape} should "
+                                f"be one smaller than X({Nx}) and Y({Ny}) "
+                                f"for shading='flat'. "
+                                f"Note that C uses (rows, columns) = (Y, X) indexing. "
+                                f"See help({funcname})")
+        elif shading == 'nearest':
             if (Nx, Ny) != (ncols, nrows):
-                raise TypeError('Dimensions of C %s are incompatible with'
-                                ' X (%d) and/or Y (%d); see help(%s)' % (
-                                    C.shape, Nx, Ny, funcname))
-            if shading == 'nearest':
-                # grid is specified at the center, so define corners
-                # at the midpoints between the grid centers and then use the
-                # flat algorithm.
-                def _interp_grid(X, require_monotonicity=False):
-                    # helper for below. To ensure the cell edges are calculated
-                    # correctly, when expanding columns, the monotonicity of
-                    # X coords needs to be checked. When expanding rows, the
-                    # monotonicity of Y coords needs to be checked.
-                    if np.shape(X)[1] > 1:
-                        dX = np.diff(X, axis=1) * 0.5
-                        if (require_monotonicity and
-                                not (np.all(dX >= 0) or np.all(dX <= 0))):
-                            _api.warn_external(
-                                f"The input coordinates to {funcname} are "
-                                "interpreted as cell centers, but are not "
-                                "monotonically increasing or decreasing. "
-                                "This may lead to incorrectly calculated cell "
-                                "edges, in which case, please supply "
-                                f"explicit cell edges to {funcname}.")
+                raise TypeError(f"Dimensions of C {C.shape} are incompatible with "
+                                f"X ({Nx}) and Y ({Ny}) for "
+                                f"shading='nearest'. Expected C.shape to be "
+                                f"({Ny}, {Nx}). See help({funcname})")
+            # grid is specified at the center, so define corners
+            # at the midpoints between the grid centers and then use the
+            # flat algorithm.
+            def _interp_grid(X, require_monotonicity=False):
+                # helper for below. To ensure the cell edges are calculated
+                # correctly, when expanding columns, the monotonicity of
+                # X coords needs to be checked. When expanding rows, the
+                # monotonicity of Y coords needs to be checked.
+                dX = np.diff(X, axis=1) * 0.5
+                if (require_monotonicity and
+                        not (np.all(dX >= 0) or np.all(dX <= 0))):
+                    _api.warn_external(
+                        f"The input coordinates to {funcname} are "
+                        "interpreted as cell centers, but are not "
+                        "monotonically increasing or decreasing. "
+                        "This may lead to incorrectly calculated cell "
+                        "edges, in which case, please supply "
+                        f"explicit cell edges to {funcname}.")
 
-                        hstack = np.ma.hstack if np.ma.isMA(X) else np.hstack
-                        X = hstack((X[:, [0]] - dX[:, [0]],
-                                    X[:, :-1] + dX,
-                                    X[:, [-1]] + dX[:, [-1]]))
-                    else:
-                        # This is just degenerate, but we can't reliably guess
-                        # a dX if there is just one value.
-                        X = np.hstack((X, X))
-                    return X
+                hstack = np.ma.hstack if np.ma.isMA(X) else np.hstack
+                X = hstack((X[:, [0]] - dX[:, [0]],
+                            X[:, :-1] + dX,
+                            X[:, [-1]] + dX[:, [-1]]))
+                return X
 
-                if ncols == Nx:
-                    X = _interp_grid(X, require_monotonicity=True)
-                    Y = _interp_grid(Y)
-                if nrows == Ny:
-                    X = _interp_grid(X.T).T
-                    Y = _interp_grid(Y.T, require_monotonicity=True).T
-                shading = 'flat'
+            if ncols == Nx:
+                X = _interp_grid(X, require_monotonicity=True)
+                Y = _interp_grid(Y)
+            if nrows == Ny:
+                X = _interp_grid(X.T).T
+                Y = _interp_grid(Y.T, require_monotonicity=True).T
+            shading = 'flat'
+        elif shading == 'gouraud':
+            if (Nx, Ny) == (ncols + 1, nrows + 1):
+                # the center of each quad is the average of its four corners
+                X = 0.25 * (X[:-1, :-1] + X[:-1, 1:] + X[1:, 1:] + X[1:, :-1])
+                Y = 0.25 * (Y[:-1, :-1] + Y[:-1, 1:] + Y[1:, 1:] + Y[1:, :-1])
+            elif (Nx, Ny) != (ncols, nrows):
+                raise TypeError(f"Dimensions of C {C.shape} are incompatible with "
+                                f"X ({Nx}) and/or Y ({Ny}) for "
+                                f"shading='gouraud'. Expected C.shape to be "
+                                f"({Ny}, {Nx}) or ({Ny - 1}, {Nx - 1}). "
+                                f"See help({funcname})")
+        else:
+            # this should never happen because of the api check above
+            raise ValueError(f"Unknown shading mode: {shading}")
 
         C = cbook.safe_masked_invalid(C, copy=True)
         return X, Y, C, shading
@@ -6579,7 +6615,7 @@ or pandas.DataFrame
 
             pcolor([X, Y,] C, /, **kwargs)
 
-        *X* and *Y* can be used to specify the corners of the quadrilaterals.
+        *X* and *Y* can be used to specify the corners or centers of the quadrilaterals.
 
         The arguments *X*, *Y*, *C* are positional-only.
 
@@ -6594,34 +6630,59 @@ or pandas.DataFrame
 
         Parameters
         ----------
-        C : 2D array-like
-            The color-mapped values.  Color-mapping is controlled by *cmap*,
-            *norm*, *vmin*, and *vmax*.
+        C : 2D or 3D array-like
+            The mesh data. Supported array shapes are:
+
+            - (M, N) or M*N: a mesh with scalar data. The values are mapped to
+              colors using normalization and a colormap. See parameters *norm*,
+              *cmap*, *vmin*, *vmax*.
+            - a (K, M, N) scalar array or a structured (M, N) array with K fields.
+              The K channels are mapped to colors using a `.MultiNorm` and a
+              `.BivarColormap` (K=2) or K-component `.MultivarColormap`.
+              This input option is only available when a `.BivarColormap` or
+              `.MultivarColormap` is provided to the *cmap* keyword argument.
+            - (M, N, 3): an image with RGB values (0-1 float or 0-255 int).
+            - (M, N, 4): an image with RGBA values (0-1 float or 0-255 int),
+              i.e. including transparency.
+
+            The first two dimensions (M, N) define the rows and columns of
+            the mesh data.
 
         X, Y : array-like, optional
-            The coordinates of the corners of quadrilaterals of a pcolormesh::
+            The coordinates of the corners or centers of quadrilaterals of a
+            pcolormesh.
 
-                (X[i+1, j], Y[i+1, j])       (X[i+1, j+1], Y[i+1, j+1])
+            For the basic case where all the quadrilaterals are rectangular, *X* and
+            *Y* can be 1D::
+
+                        (X[j], Y[i+1])       (X[j+1], Y[i+1])
                                       ●╶───╴●
                                       │     │
+                                      ●╶───╴●
+                          (X[j], Y[i])       (X[j+1], Y[i])
+
+            *X* and *Y* may also be 2D arrays, which enables specifying arbitrary
+            quadrilaterals::
+
+                  (X[i+1, j], Y[i+1, j])       (X[i+1, j+1], Y[i+1, j+1])
+                                        ●╶───╴●
+                                       /     /
                                       ●╶───╴●
                     (X[i, j], Y[i, j])       (X[i, j+1], Y[i, j+1])
 
             Note that the column index corresponds to the x-coordinate, and
             the row index corresponds to y. For details, see the
-            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.
+            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.  The
+            supported shapes are therefore:
 
-            If ``shading='flat'`` the dimensions of *X* and *Y* should be one
-            greater than those of *C*, otherwise a TypeError is raised.  The
-            quadrilateral is colored due to the value at ``C[i, j]``.
+            - For corners: *X* has shape (N+1,) or (M+1, N+1) and *Y* has shape
+              (M+1,) or (M+1, N+1).  ``C[i, j]`` colors the quadrilateral between
+              corners ``[i, j]`` and ``[i+1, j+1]``.
+            - For centers: *X* has shape (N,) or (M, N) and *Y* has shape (M,) or
+              (M, N).  ``C[i, j]`` is centered on ``(X[i, j], Y[i, j])``.
 
-            If ``shading='nearest'``, the dimensions of *X* and *Y* should be
-            the same as those of *C* (if not, a TypeError will be raised). The
-            color ``C[i, j]`` will be centered on ``(X[i, j], Y[i, j])``.
-
-            If *X* and/or *Y* are 1-D arrays or column vectors they will be
-            expanded as needed into the appropriate 2D arrays, making a
-            rectangular grid.
+            The shapes of *X*, *Y* and *C* determine which case applies; see
+            *shading* to control this explicitly.
 
         shading : {'flat', 'nearest', 'auto'}, default: :rc:`pcolor.shading`
             The fill style for the quadrilateral. Possible values:
@@ -6639,11 +6700,11 @@ or pandas.DataFrame
             See :doc:`/gallery/images_contours_and_fields/pcolormesh_grids`
             for more description.
 
-        %(cmap_doc)s
+        %(multi_cmap_doc)s
 
-        %(norm_doc)s
+        %(multi_norm_doc)s
 
-        %(vmin_vmax_doc)s
+        %(multi_vmin_vmax_doc)s
 
         %(colorizer_doc)s
 
@@ -6718,8 +6779,19 @@ or pandas.DataFrame
         if shading is None:
             shading = mpl.rcParams['pcolor.shading']
         shading = shading.lower()
-        X, Y, C, shading = self._pcolorargs('pcolor', *args, shading=shading,
-                                            kwargs=kwargs)
+
+        mcolorizer.ColorizingArtist._check_exclusionary_keywords(colorizer,
+                                                                 vmin=vmin, vmax=vmax,
+                                                                 norm=norm, cmap=cmap)
+        if colorizer is None:
+            colorizer = mcolorizer.Colorizer(cmap=cmap, norm=norm)
+
+        C = mcolorizer._ensure_multivariate_data(args[-1],
+                                                 colorizer.cmap.n_variates)
+
+        X, Y, C, shading = self._pcolorargs('pcolor', *args[:-1], C,
+                                            shading=shading, kwargs=kwargs)
+
         linewidths = (0.25,)
         if 'linewidth' in kwargs:
             kwargs['linewidths'] = kwargs.pop('linewidth')
@@ -6754,9 +6826,7 @@ or pandas.DataFrame
         coords = stack([X, Y], axis=-1)
 
         collection = mcoll.PolyQuadMesh(
-            coords, array=C, cmap=cmap, norm=norm, colorizer=colorizer,
-            alpha=alpha, **kwargs)
-        collection._check_exclusionary_keywords(colorizer, vmin=vmin, vmax=vmax)
+            coords, array=C, colorizer=colorizer, alpha=alpha, **kwargs)
         collection._scale_norm(norm, vmin, vmax)
 
         coords = coords.reshape(-1, 2)  # flatten the grid structure; keep x, y
@@ -6775,7 +6845,7 @@ or pandas.DataFrame
 
             pcolormesh([X, Y,] C, /, **kwargs)
 
-        *X* and *Y* can be used to specify the corners of the quadrilaterals.
+        *X* and *Y* can be used to specify the corners or centers of the quadrilaterals.
 
         The arguments *X*, *Y*, *C* are positional-only.
 
@@ -6794,6 +6864,11 @@ or pandas.DataFrame
             - (M, N) or M*N: a mesh with scalar data. The values are mapped to
               colors using normalization and a colormap. See parameters *norm*,
               *cmap*, *vmin*, *vmax*.
+            - a (K, M, N) scalar array or a structured (M, N) array with K fields.
+              The K channels are mapped to colors using a `.MultiNorm` and a
+              `.BivarColormap` (K=2) or K-component `.MultivarColormap`.
+              This input option is only available when a `.BivarColormap` or
+              `.MultivarColormap` is provided to the *cmap* keyword argument.
             - (M, N, 3): an image with RGB values (0-1 float or 0-255 int).
             - (M, N, 4): an image with RGBA values (0-1 float or 0-255 int),
               i.e. including transparency.
@@ -6802,37 +6877,47 @@ or pandas.DataFrame
             the mesh data.
 
         X, Y : array-like, optional
-            The coordinates of the corners of quadrilaterals of a pcolormesh::
+            The coordinates of the corners or centers of quadrilaterals of a
+            pcolormesh.
 
-                (X[i+1, j], Y[i+1, j])       (X[i+1, j+1], Y[i+1, j+1])
+            For the basic case where all the quadrilaterals are rectangular, *X* and
+            *Y* can be 1D::
+
+                        (X[j], Y[i+1])       (X[j+1], Y[i+1])
                                       ●╶───╴●
                                       │     │
+                                      ●╶───╴●
+                          (X[j], Y[i])       (X[j+1], Y[i])
+
+            *X* and *Y* may also be 2D arrays, which enables specifying arbitrary
+            quadrilaterals::
+
+                  (X[i+1, j], Y[i+1, j])       (X[i+1, j+1], Y[i+1, j+1])
+                                        ●╶───╴●
+                                       /     /
                                       ●╶───╴●
                     (X[i, j], Y[i, j])       (X[i, j+1], Y[i, j+1])
 
             Note that the column index corresponds to the x-coordinate, and
             the row index corresponds to y. For details, see the
-            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.
+            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.  The
+            supported shapes are therefore:
 
-            If ``shading='flat'`` the dimensions of *X* and *Y* should be one
-            greater than those of *C*, otherwise a TypeError is raised. The
-            quadrilateral is colored due to the value at ``C[i, j]``.
+            - For corners: *X* has shape (N+1,) or (M+1, N+1) and *Y* has shape
+              (M+1,) or (M+1, N+1).  ``C[i, j]`` colors the quadrilateral between
+              corners ``[i, j]`` and ``[i+1, j+1]``.
+            - For centers: *X* has shape (N,) or (M, N) and *Y* has shape (M,) or
+              (M, N).  ``C[i, j]`` is centered on ``(X[i, j], Y[i, j])``.
 
-            If ``shading='nearest'`` or ``'gouraud'``, the dimensions of *X*
-            and *Y* should be the same as those of *C* (if not, a TypeError
-            will be raised).  For ``'nearest'`` the color ``C[i, j]`` is
-            centered on ``(X[i, j], Y[i, j])``.  For ``'gouraud'``, a smooth
-            interpolation is carried out between the quadrilateral corners.
+            The shapes of *X*, *Y* and *C* determine which case applies; see
+            *shading* to control this explicitly.
 
-            If *X* and/or *Y* are 1-D arrays or column vectors they will be
-            expanded as needed into the appropriate 2D arrays, making a
-            rectangular grid.
 
-        %(cmap_doc)s
+        %(multi_cmap_doc)s
 
-        %(norm_doc)s
+        %(multi_norm_doc)s
 
-        %(vmin_vmax_doc)s
+        %(multi_vmin_vmax_doc)s
 
         %(colorizer_doc)s
 
@@ -6861,11 +6946,16 @@ or pandas.DataFrame
             - 'nearest': Each grid point will have a color centered on it,
               extending halfway between the adjacent grid centers.  The
               dimensions of *X* and *Y* must be the same as *C*.
-            - 'gouraud': Each quad will be Gouraud shaded: The color of the
-              corners (i', j') are given by ``C[i', j']``. The color values of
-              the area in between is interpolated from the corner values.
-              The dimensions of *X* and *Y* must be the same as *C*. When
-              Gouraud shading is used, *edgecolors* is ignored.
+            - 'gouraud': If the mesh data is defined at the corners of grid
+              quadrilaterals, with *X*, *Y* and *C* having the same dimensions,
+              each grid quad will be Gouraud shaded. If the color values
+              are specified at the centers of grid quadrilaterals, *X* and *Y*
+              have dimensions one greater than those of *C*, and each colored
+              quadrilateral will use the grid quad centers as its corners, so
+              that it can be Gouraud shaded: The color of the corners (i', j')
+              are given by ``C[i', j']``, and the color values of the area
+              in between are interpolated from the corner values.
+              When Gouraud shading is used, *edgecolors* is ignored.
             - 'auto': Choose 'flat' if dimensions of *X* and *Y* are one
               larger than *C*.  Choose 'nearest' if dimensions are the same.
 
@@ -6956,7 +7046,16 @@ or pandas.DataFrame
         shading = mpl._val_or_rc(shading, 'pcolor.shading').lower()
         kwargs.setdefault('edgecolors', 'none')
 
-        X, Y, C, shading = self._pcolorargs('pcolormesh', *args,
+        mcolorizer.ColorizingArtist._check_exclusionary_keywords(colorizer,
+                                                                 vmin=vmin, vmax=vmax,
+                                                                 norm=norm, cmap=cmap)
+        if colorizer is None:
+            colorizer = mcolorizer.Colorizer(cmap=cmap, norm=norm)
+
+        C = mcolorizer._ensure_multivariate_data(args[-1],
+                                                 colorizer.cmap.n_variates)
+
+        X, Y, C, shading = self._pcolorargs('pcolormesh', *args[:-1], C,
                                             shading=shading, kwargs=kwargs)
         coords = np.stack([X, Y], axis=-1)
 
@@ -6964,8 +7063,7 @@ or pandas.DataFrame
 
         collection = mcoll.QuadMesh(
             coords, antialiased=antialiased, shading=shading,
-            array=C, cmap=cmap, norm=norm, colorizer=colorizer, alpha=alpha, **kwargs)
-        collection._check_exclusionary_keywords(colorizer, vmin=vmin, vmax=vmax)
+            array=C, colorizer=colorizer, alpha=alpha, **kwargs)
         collection._scale_norm(norm, vmin, vmax)
 
         coords = coords.reshape(-1, 2)  # flatten the grid structure; keep x, y
@@ -7249,7 +7347,7 @@ or pandas.DataFrame
             a subset of ``CS.levels``. If not given, all levels are labeled.
 
         **kwargs
-            All other parameters are documented in `~.ContourLabeler.clabel`.
+            All other parameters are documented in `~.ContourSet.clabel`.
         """
         return CS.clabel(levels, **kwargs)
 
@@ -8043,8 +8141,9 @@ such objects
             weights = np.take(weights, argsort)   # Reorder weights like we reordered x.
             cum_weights = np.cumsum(weights / np.sum(weights))
         if compress:
-            # Get indices of unique x values.
-            compress_idxs = [0, *(x[:-1] != x[1:]).nonzero()[0] + 1]
+            # Keep the last occurrence of each unique x value, as its entry in
+            # cum_weights includes the weights of all its duplicates.
+            compress_idxs = [*(x[:-1] != x[1:]).nonzero()[0], len(x) - 1]
             x = x[compress_idxs]
             cum_weights = cum_weights[compress_idxs]
         if orientation == "vertical":
@@ -8070,7 +8169,8 @@ such objects
     @_docstring.interpd
     def psd(self, x, NFFT=None, Fs=None, Fc=None, detrend=None,
             window=None, noverlap=None, pad_to=None,
-            sides=None, scale_by_freq=None, return_line=None, **kwargs):
+            sides=None, scale_by_freq=None, return_line=None, Funits=None,
+            **kwargs):
         r"""
         Plot the power spectral density.
 
@@ -8103,6 +8203,12 @@ such objects
 
         return_line : bool, default: False
             Whether to include the line object plotted in the returned values.
+
+        Funits : str, default: 'Hz'
+            Units for the sampling frequency *Fs*. It is used to label the
+            xaxis and yaxis.
+
+            .. versionadded:: 3.12
 
         Returns
         -------
@@ -8151,6 +8257,8 @@ such objects
         """
         if Fc is None:
             Fc = 0
+        if Funits is None:
+            Funits = 'Hz'
 
         pxx, freqs = mlab.psd(x=x, NFFT=NFFT, Fs=Fs, detrend=detrend,
                               window=window, noverlap=noverlap, pad_to=pad_to,
@@ -8158,12 +8266,12 @@ such objects
         freqs += Fc
 
         if scale_by_freq in (None, True):
-            psd_units = 'dB/Hz'
+            psd_units = 'dB/%s' % Funits
         else:
             psd_units = 'dB'
 
         line = self.plot(freqs, 10 * np.log10(pxx), **kwargs)
-        self.set_xlabel('Frequency')
+        self.set_xlabel('Frequency (%s)' % Funits)
         self.set_ylabel('Power Spectral Density (%s)' % psd_units)
         self.grid(True)
 
@@ -8911,6 +9019,9 @@ such objects
 
         """
         Z = np.asanyarray(Z)
+        if Z.ndim != 2:
+            if Z.ndim != 3 or Z.shape[2] not in (1, 3, 4):
+                raise TypeError(f"Invalid shape {Z.shape} for image data")
         kw = {'origin': 'upper',
               'interpolation': 'nearest',
               'aspect': 'equal',          # (already the imshow default)
@@ -9049,8 +9160,26 @@ such objects
 
         See Also
         --------
+        .cbook.violin_stats : calculate statistical properties of a dataset for violin
+            plotting.
         .Axes.violin : Draw a violin from pre-computed statistics.
         boxplot : Draw a box and whisker plot.
+
+        Notes
+        -----
+        The following calls are identical ::
+
+            ax.violinplot()
+
+        and ::
+
+            from matplotlib.cbook import violin_stats
+
+            stats = violin_stats()
+            ax.violin(stats)
+
+        `.violin_stats` gives you more control of the statistical calculations than
+        `.violinplot`.
         """
         vpstats = cbook.violin_stats(dataset, ("GaussianKDE", bw_method),
                                      points=points, quantiles=quantiles)
@@ -9190,6 +9319,22 @@ such objects
             Draw a violin plot from data instead of pre-computed statistics.
         .cbook.violin_stats:
             Calculate a *vpstats* dictionary from data, suitable for passing to violin.
+
+        Notes
+        -----
+        The following calls are identical ::
+
+            ax.violinplot()
+
+        and ::
+
+            from matplotlib.cbook import violin_stats
+
+            stats = violin_stats()
+            ax.violin(stats)
+
+        `.violin_stats` gives you more control of the statistical calculations than
+        `.violinplot`.
         """
 
         # Statistical quantities to be plotted on the violins

@@ -1,5 +1,8 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#ifdef PYBIND11_HAS_SUBINTERPRETER_SUPPORT
+#include <pybind11/subinterpreter.h>
+#endif
 
 #include <array>
 #include <limits>
@@ -129,18 +132,9 @@ Py_affine_transform(py::array_t<double, py::array::c_style | py::array::forcecas
 
         affine_transform_2d(vertices, trans, result_mutable);
         return result;
-    } else if (vertices_arr.ndim() == 1) {
-        auto vertices = vertices_arr.unchecked<1>();
-
-        py::ssize_t dims[] = { vertices.shape(0) };
-        py::array_t<double> result(dims);
-        auto result_mutable = result.mutable_unchecked<1>();
-
-        affine_transform_1d(vertices, trans, result_mutable);
-        return result;
     } else {
-        throw py::value_error(
-            "vertices must be 1D or 2D, not" + std::to_string(vertices_arr.ndim()) + "D");
+        throw py::value_error(mpl::format(
+            "vertices must be 2D, not {}D", vertices_arr.ndim()));
     }
 }
 
@@ -281,7 +275,7 @@ Py_is_sorted_and_has_non_nan(py::object obj)
     bool result;
 
     py::array array = py::array::ensure(obj);
-    if (array.ndim() != 1) {
+    if (!array || array.ndim() != 1) {
         throw std::invalid_argument("array must be 1D");
     }
 
@@ -297,13 +291,21 @@ Py_is_sorted_and_has_non_nan(py::object obj)
         result = is_sorted_and_has_non_nan<double>(array);
     } else {
         array = py::array_t<double>::ensure(obj);
+        if (!array) {
+            throw std::invalid_argument("Could not coerce array to double");
+        }
         result = is_sorted_and_has_non_nan<double>(array);
     }
 
     return result;
 }
 
+#ifdef PYBIND11_HAS_SUBINTERPRETER_SUPPORT
+PYBIND11_MODULE(_path, m,
+                py::mod_gil_not_used(), py::multiple_interpreters::per_interpreter_gil())
+#else
 PYBIND11_MODULE(_path, m, py::mod_gil_not_used())
+#endif
 {
     m.def("point_in_path", &Py_point_in_path,
           "x"_a, "y"_a, "radius"_a, "path"_a, "trans"_a);

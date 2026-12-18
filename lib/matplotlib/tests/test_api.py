@@ -130,7 +130,8 @@ def test_delete_parameter() -> None:
     def func2(**kwargs: Any) -> None:
         pass
 
-    for func in [func1, func2]:  # type: ignore[list-item]
+    funcs: list[Callable[..., None]] = [func1, func2]
+    for func in funcs:
         func()  # No warning.
         with pytest.warns(mpl.MatplotlibDeprecationWarning):
             func(foo="bar")

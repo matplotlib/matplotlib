@@ -24,9 +24,9 @@ import numpy as np
 from numpy.typing import NDArray
 from pyparsing import (
     Empty, Forward, Literal, Group, NotAny, OneOrMore, Optional,
-    ParseBaseException, ParseExpression, ParseFatalException,
-    ParserElement, ParseResults, QuotedString, Regex, StringEnd, ZeroOrMore,
-    pyparsing_common, nested_expr, one_of)
+    ParseBaseException, ParseException, ParseExpression, ParseFatalException,
+    ParserElement, ParseResults, QuotedString, Regex, StringEnd, Token,
+    ZeroOrMore, pyparsing_common, nested_expr, one_of)
 
 import matplotlib as mpl
 from . import cbook
@@ -364,6 +364,12 @@ class TruetypeFonts(Fonts, metaclass=abc.ABCMeta):
         self._fonts['default'] = default_font
         self._fonts['regular'] = default_font
 
+    def _normalize_font_pattern(self, pattern: str) -> str:
+        for option in ['stretch', 'style', 'variant', 'weight']:
+            if f':{option}=' not in pattern:
+                pattern = f'{pattern}:{option}=normal'
+        return pattern
+
     def _get_font(self, font: str) -> FT2Font:
         basename = self.fontmap.get(font, font)
         cached_font = self._fonts.get(basename)
@@ -492,7 +498,7 @@ class BakomaFonts(TruetypeFonts):
 
         super().__init__(default_font_prop, load_glyph_flags)
         for key, val in self._fontmap.items():
-            fullpath = findfont(val)
+            fullpath = findfont(self._normalize_font_pattern(val))
             self.fontmap[key] = fullpath
             self.fontmap[val] = fullpath
 
@@ -617,7 +623,7 @@ class UnicodeFonts(TruetypeFonts):
             }
 
             for size, name in stixsizedaltfonts.items():
-                fullpath = findfont(name)
+                fullpath = findfont(self._normalize_font_pattern(name))
                 self.fontmap[size] = fullpath
                 self.fontmap[name] = fullpath
 
@@ -719,7 +725,7 @@ class DejaVuFonts(UnicodeFonts, metaclass=abc.ABCMeta):
             '5': 'STIXSizeFiveSym',
         })
         for key, name in self._fontmap.items():
-            fullpath = findfont(name)
+            fullpath = findfont(self._normalize_font_pattern(name))
             self.fontmap[key] = fullpath
             self.fontmap[name] = fullpath
 
@@ -748,9 +754,9 @@ class DejaVuSerifFonts(DejaVuFonts):
     """
     _fontmap = {
         'rm': 'DejaVu Serif',
-        'it': 'DejaVu Serif:italic',
+        'it': 'DejaVu Serif:style=italic',
         'bf': 'DejaVu Serif:weight=bold',
-        'bfit': 'DejaVu Serif:italic:bold',
+        'bfit': 'DejaVu Serif:style=italic:weight=bold',
         'sf': 'DejaVu Sans',
         'tt': 'DejaVu Sans Mono',
         'ex': 'DejaVu Serif Display',
@@ -769,9 +775,9 @@ class DejaVuSansFonts(DejaVuFonts):
     """
     _fontmap = {
         'rm': 'DejaVu Sans',
-        'it': 'DejaVu Sans:italic',
+        'it': 'DejaVu Sans:style=italic',
         'bf': 'DejaVu Sans:weight=bold',
-        'bfit': 'DejaVu Sans:italic:bold',
+        'bfit': 'DejaVu Sans:style=italic:weight=bold',
         'sf': 'DejaVu Sans',
         'tt': 'DejaVu Sans Mono',
         'ex': 'DejaVu Sans Display',
@@ -796,11 +802,11 @@ class StixFonts(UnicodeFonts):
     """
     _fontmap = {
         'rm': 'STIXGeneral',
-        'it': 'STIXGeneral:italic',
+        'it': 'STIXGeneral:style=italic',
         'bf': 'STIXGeneral:weight=bold',
-        'bfit': 'STIXGeneral:italic:bold',
+        'bfit': 'STIXGeneral:style=italic:weight=bold',
         'nonunirm': 'STIXNonUnicode',
-        'nonuniit': 'STIXNonUnicode:italic',
+        'nonuniit': 'STIXNonUnicode:style=italic',
         'nonunibf': 'STIXNonUnicode:weight=bold',
         '0': 'STIXGeneral',
         '1': 'STIXSizeOneSym',
@@ -815,7 +821,7 @@ class StixFonts(UnicodeFonts):
     def __init__(self, default_font_prop: FontProperties, load_glyph_flags: LoadFlags):
         TruetypeFonts.__init__(self, default_font_prop, load_glyph_flags)
         for key, name in self._fontmap.items():
-            fullpath = findfont(name)
+            fullpath = findfont(self._normalize_font_pattern(name))
             self.fontmap[key] = fullpath
             self.fontmap[name] = fullpath
 
@@ -1873,6 +1879,50 @@ def Error(msg: str) -> ParserElement:
     return Empty().set_parse_action(raise_error)
 
 
+class _BracedText(Token):
+    r"""
+    Match a brace-delimited literal string, allowing nested braces.
+
+    This is similar to ``QuotedString("{", "\\", end_quote_char="}")``, except
+    that brace depth is tracked, so that the string does not end at the first
+    ``}``.  As in TeX, nested unescaped braces only group, and are not
+    rendered; a literal brace is written as ``\{`` or ``\}``.  A backslash
+    escapes the following character, which therefore does not affect depth.
+    """
+
+    _escapes = {"t": "\t", "n": "\n", "f": "\f", "r": "\r"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.mayReturnEmpty = True
+        self.mayIndexError = False
+
+    def parseImpl(self, instring: str, loc: int,
+                  do_actions: bool = True) -> tuple[int, str]:
+        if loc >= len(instring) or instring[loc] != "{":
+            raise ParseException(instring, loc, "Expected '{'", self)
+        chars = []
+        depth = 0
+        while loc < len(instring):
+            char = instring[loc]
+            if char == "\\" and loc + 1 < len(instring):
+                escaped = instring[loc + 1]
+                chars.append(self._escapes.get(escaped, escaped))
+                loc += 2
+                continue
+            loc += 1
+            if char == "{":
+                depth += 1
+                continue
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return loc, "".join(chars)
+                continue
+            chars.append(char)
+        raise ParseException(instring, loc, "Expected '}'", self)
+
+
 class ParserState:
     """
     Parser state.
@@ -2216,7 +2266,7 @@ class Parser:
             r"\underset",
             p.optional_group("annotation") + p.optional_group("body"))
 
-        p.text = cmd(r"\text", QuotedString('{', '\\', end_quote_char="}"))
+        p.text = cmd(r"\text", _BracedText())
 
         p.substack = cmd(r"\substack",
                            nested_expr(opener="{", closer="}",
@@ -2607,6 +2657,10 @@ class Parser:
         if napostrophes:
             if super is None:
                 super = Hlist([])
+            elif not isinstance(super, Hlist):
+                # A single-char superscript is a bare Char; wrap it so the
+                # prime glyphs can be appended.
+                super = Hlist([super])
             for i in range(napostrophes):
                 super.children.extend(self.symbol(s, loc, {"sym": "\\prime"}))
             # kern() and hpack() needed to get the metrics right after

@@ -4,7 +4,7 @@ import operator
 from unittest import mock
 
 import matplotlib as mpl
-from matplotlib.backend_bases import DrawEvent, KeyEvent, MouseEvent
+from matplotlib.backend_bases import DrawEvent, KeyEvent, MouseEvent, ResizeEvent
 import matplotlib.colors as mcolors
 import matplotlib.widgets as widgets
 import matplotlib.pyplot as plt
@@ -681,6 +681,108 @@ def test_span_selector_onselect(ax, interactive):
     onselect.assert_called_once()
 
 
+@pytest.mark.parametrize('selector_factory', [
+    lambda ax, onselect: widgets.SpanSelector(ax, onselect, 'horizontal'),
+    lambda ax, onselect: widgets.SpanSelector(ax, onselect, 'horizontal',
+                                              interactive=True),
+    lambda ax, onselect: widgets.RectangleSelector(ax, onselect),
+    lambda ax, onselect: widgets.RectangleSelector(ax, onselect,
+                                                   interactive=True),
+], ids=['SpanSelector', 'SpanSelector-interactive',
+        'RectangleSelector', 'RectangleSelector-interactive'])
+def test_selector_callback_exception_resets_state(ax, selector_factory):
+    # An exception from onselect must not leave the selector in a dragging
+    # state.
+    calls = 0
+
+    def onselect(*args):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("callback failure")
+
+    tool = selector_factory(ax, onselect)
+    # The default handler prints callback exceptions instead of raising them
+    # when a GUI framework is running; force propagation for this test.
+    ax.figure.canvas.callbacks.exception_handler = None
+
+    # Drag with the 'move' modifier held so that the 'move' state really is
+    # set when the callback raises.
+    with pytest.raises(RuntimeError, match="callback failure"):
+        click_and_drag(tool, start=(100, 100), end=(150, 150), key=' ')
+
+    assert tool._eventpress is None
+    assert tool._eventrelease is None
+    assert 'move' not in tool._state
+
+    # The selector can still be used after the callback raised.  Start away
+    # from the previous shape so an interactive selector creates a new one
+    # rather than moving the existing one.
+    click_and_drag(tool, start=(20, 20), end=(70, 70))
+    assert calls == 2
+    assert tool._selection_completed
+
+
+def test_lasso_selector_callback_exception_resets_state(ax):
+    # LassoSelector uses the shared release handler but has a different
+    # callback signature.
+    calls = 0
+
+    def onselect(verts):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("callback failure")
+
+    tool = widgets.LassoSelector(ax, onselect)
+    ax.figure.canvas.callbacks.exception_handler = None
+
+    with pytest.raises(RuntimeError, match="callback failure"):
+        click_and_drag(tool, start=(100, 100), end=(150, 150))
+
+    assert tool._eventpress is None
+    assert tool._eventrelease is None
+
+    click_and_drag(tool, start=(100, 100), end=(150, 150))
+    assert calls == 2
+
+
+def test_span_selector_callback_exception_does_not_leak_to_other_selector():
+    # A failed selector must not consume events that are meant for a selector
+    # on another Axes.
+    fig, (ax1, ax2) = plt.subplots(2, 1)
+    fig.canvas.draw()
+    # The default handler prints callback exceptions instead of raising them
+    # when a GUI framework is running; force propagation for this test.
+    fig.canvas.callbacks.exception_handler = None
+
+    top_calls = 0
+
+    def failing_onselect(vmin, vmax):
+        nonlocal top_calls
+        top_calls += 1
+        raise RuntimeError("callback failure")
+
+    selections = []
+    top = widgets.SpanSelector(ax1, failing_onselect, 'horizontal')
+    bottom = widgets.SpanSelector(
+        ax2, lambda vmin, vmax: selections.append((vmin, vmax)),
+        'horizontal')
+
+    with pytest.raises(RuntimeError, match="callback failure"):
+        click_and_drag(top, start=(0.2, 0.2), end=(0.5, 0.2))
+
+    top_extents = top.extents
+
+    click_and_drag(bottom, start=(0.2, 0.2), end=(0.6, 0.2))
+
+    # The failed selector must not react to the events on the other Axes.
+    assert top_calls == 1
+    assert top.extents == top_extents
+    assert selections == [(0.2, 0.6)]
+    assert bottom._selection_completed
+
+
 @pytest.mark.parametrize('ignore_event_outside', [True, False])
 def test_span_selector_ignore_outside(ax, ignore_event_outside):
     onselect = mock.Mock(spec=noop, return_value=None)
@@ -1096,6 +1198,8 @@ def test_TextBox(ax, toolbar):
     KeyEvent("key_press_event", ax.figure.canvas, "5")._process()
 
     assert text_change_event.call_count == 3
+
+    ResizeEvent("resize_event", ax.figure.canvas)._process()  # smoke test
 
 
 def test_RadioButtons(ax):
@@ -1758,14 +1862,21 @@ def test_polygon_selector_box_props_handle_props(ax):
 def test_polygon_selector_clear_method(ax):
     onselect = mock.Mock(spec=noop, return_value=None)
     tool = widgets.PolygonSelector(ax, onselect)
+    artist = tool._selection_artist
+
+    tool.clear()
+    assert not tool._selection_completed
+    x0, x1 = ax.get_xlim()
+    y0, y1 = ax.get_ylim()
+    center = [((x0 + x1) / 2, (y0 + y1) / 2)]
+    # Cursor resets to center of the axes when last position is unknown.
+    np.testing.assert_equal(artist.get_xydata(), center)
 
     for result in ([(50, 50), (150, 50), (50, 150), (50, 50)],
                    [(50, 50), (100, 50), (50, 150), (50, 50)]):
         for xy in result:
             for event in polygon_place_vertex(ax, xy):
                 event._process()
-
-        artist = tool._selection_artist
 
         assert tool._selection_completed
         assert tool.get_visible()
@@ -1775,7 +1886,8 @@ def test_polygon_selector_clear_method(ax):
 
         tool.clear()
         assert not tool._selection_completed
-        np.testing.assert_equal(artist.get_xydata(), [(0, 0)])
+        # Cursor resets to last known position.
+        np.testing.assert_equal(artist.get_xydata(), [result[-1]])
 
 
 @pytest.mark.parametrize("horizOn", [False, True])
