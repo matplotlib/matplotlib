@@ -27,7 +27,7 @@ reference.
 * `fontTools <https://fonttools.readthedocs.io/en/latest/>`_ (>= 4.28.2)
 * `kiwisolver <https://github.com/nucleic/kiwi>`_ (>= 1.3.1)
 * `NumPy <https://numpy.org>`_ (>= 2.0)
-* `packaging <https://pypi.org/project/packaging/>`_ (>= 20.0)
+* `packaging <https://pypi.org/project/packaging/>`_ (>= 23.2)
 * `Pillow <https://pillow.readthedocs.io/en/latest/>`_ (>= 9.0)
 * `pyparsing <https://pypi.org/project/pyparsing/>`_ (>= 3)
 
@@ -91,7 +91,7 @@ Animations
 ^^^^^^^^^^
 
 * ffmpeg_: for saving movies.
-* `ImageMagick <https://www.imagemagick.org/script/index.php>`_: for saving
+* `ImageMagick <https://imagemagick.org/>`_: for saving
   animated gifs.
 
 Font handling and rendering
@@ -110,7 +110,6 @@ C libraries
 Matplotlib brings its own copies of the following libraries:
 
 - ``Agg``: the Anti-Grain Geometry C++ rendering engine
-- ``ttconv``: a TrueType font utility
 
 Additionally, Matplotlib depends on:
 
@@ -237,13 +236,13 @@ when :ref:`installing Matplotlib for development <development-install>`, which
 means that the dependencies must be explicitly installed, either by :ref:`creating a virtual environment <dev-environment>`
 (recommended) or by manually installing the following packages:
 
-- `meson-python <https://meson-python.readthedocs.io/>`_ (>= 0.13.1).
-- `PyBind11 <https://pypi.org/project/pybind11/>`_ (>= 2.13.2). Used to connect C/C++ code
-  with Python.
+- `meson-python <https://meson-python.readthedocs.io/>`_ (>= 0.18.0).
+- `PyBind11 <https://pypi.org/project/pybind11/>`_ (>= 3.0.0). Used to connect C/C++ code
+  to Python.
 - `setuptools_scm <https://pypi.org/project/setuptools-scm/>`_ (>= 7).  Used to
   update the reported ``mpl.__version__`` based on the current git commit.
   Also a runtime dependency for editable installs.
-- NumPy_ (>= 1.22).  Also a runtime dependency.
+- NumPy_ (>= 2.0).  Also a runtime dependency.
 
 
 .. _compile-build-dependencies:
@@ -359,27 +358,21 @@ otherwise they must be installed manually:
 - pytest-xdist_ to run tests in parallel
 - pytest-xvfb_ to run tests without windows popping up (Linux)
 - pytz_ used to test pytz int
+- resvg-py_ used to render SVG files in image comparison tests
 - sphinx_ used to test our sphinx extensions
 - xarray_ used to test compatibility with xarray
 
 External tools
 ^^^^^^^^^^^^^^
 - Ghostscript_ (>= 9.0, to render PDF files)
-- Inkscape_ (to render SVG files)
 - `WenQuanYi Zen Hei`_ and `Noto Sans CJK`_ fonts for testing font fallback and
   non-Western fonts
 
 If any of these dependencies are not discovered, then the tests that rely on
 them will be skipped by pytest.
 
-.. note::
-
-  When installing Inkscape on Windows, make sure that you select “Add
-  Inkscape to system PATH”, either for all users or current user, or the
-  tests will not find it.
-
 .. _Ghostscript: https://ghostscript.com/
-.. _Inkscape: https://inkscape.org
+.. _resvg-py: https://pypi.org/project/resvg-py/
 .. _WenQuanYi Zen Hei: http://wenq.org/en/
 .. _nbconvert: https://pypi.org/project/nbconvert/
 .. _nbformat: https://pypi.org/project/nbformat/
@@ -476,7 +469,7 @@ Optional
 The documentation can be built without these packages, but the build
 process will raise various warnings:
 
-* Inkscape_
+* `Inkscape <https://inkscape.org>`_
 * `optipng <http://optipng.sourceforge.net>`_
 * ffmpeg_
 * the font `xkcd script <https://github.com/ipython/xkcd-font/>`_ or `Comic Neue <https://github.com/crozynski/comicneue>`_

@@ -87,8 +87,8 @@ our code consistent and mitigating the impact of changes.
 * :ref:`pr-guidelines`
 
 Code is contributed through pull requests, so we recommend that you start at
-:ref:`how-to-pull-request` If you get stuck, please reach out on the
-:ref:`contributor_incubator`
+:ref:`how-to-pull-request`. If you get stuck, please reach out on the
+:ref:`contributor_incubator`.
 
 .. _contribute_documentation:
 
@@ -104,7 +104,7 @@ you can:
 - Write or update an :ref:`example plot <gallery>`
 - Write or update a comprehensive :ref:`tutorial <tutorials>`
 
-Our code is documented inline in the source code files in :file:`matplotlib/lib`.
+Our code is documented inline in the source code files in :file:`lib/matplotlib`.
 Our website structure mirrors our folder structure, meaning that a narrative
 document's URL roughly corresponds to its location in our folder structure:
 
@@ -113,8 +113,8 @@ document's URL roughly corresponds to its location in our folder structure:
   .. grid-item:: using the library
 
       * :file:`galleries/plot_types/`
-      * :file:`users/getting_started/`
-      * :file:`galleries/user_explain/`
+      * :file:`doc/users/getting_started/`
+      * :file:`galleries/users_explain/`
       * :file:`galleries/tutorials/`
       * :file:`galleries/examples/`
       * :file:`doc/api/`
@@ -133,6 +133,7 @@ Other documentation is generated from the following external sources:
 * matplotlib.org homepage: https://github.com/matplotlib/mpl-brochure-site
 * cheat sheets: https://github.com/matplotlib/cheatsheets
 * third party packages: https://github.com/matplotlib/mpl-third-party
+* Matplotlib custom Sphinx theme: https://github.com/matplotlib/mpl-sphinx-theme
 
 Instructions and guidelines for contributing documentation are found in:
 
@@ -248,11 +249,11 @@ veteran contributors, who are keen to support onboarding of new folks and
 share their experience. You can find our community calendar link at the
 `Scientific Python website <https://scientific-python.org/calendars/>`_, and
 you can browse previous meeting notes on `GitHub
-<https://github.com/matplotlib/ProjectManagement/tree/master/new_contributor_meeting>`_.
+<https://github.com/matplotlib/ProjectManagement/tree/master/new_contributors_meeting>`_.
 We recommend joining the meeting to clarify any doubts, or lingering
 questions you might have, and to get to know a few of the people behind the
-GitHub handles 😉. You can reach out to us on `incubator chat`_ for any
-clarifications or suggestions. We ❤ feedback!
+GitHub handles 😉. You can reach out to us on for any clarifications or suggestions.
+We ❤ feedback!
 
 .. _contributor_incubator:
 
@@ -267,8 +268,8 @@ review process works, technical questions about the code, what makes for good
 documentation or a blog post, how to get involved in community work, or get a
 "pre-review" on your PR.
 
-To join, go to Discourse_ and click on the chat bubble icon next to the search
-icon at the top right of the page. Then, find the "Incubator" channel.
+To join, go to Discourse_ and click on the chat bubble icon :octicon:`chat;1em;sd-text-info`
+next to the search icon at the top right of the page. Then, find the "Incubator" channel.
 
 .. _Discourse: https://discourse.matplotlib.org/
 .. _development chat: https://discourse.matplotlib.org/chat/c/matplotlib/2
@@ -315,7 +316,7 @@ guide you through each step:
    * If there is no pull request, :ref:`create a new pull request <how-to-pull-request>`.
 5. Please familiarize yourself with the pull request template (see below),
    and ensure you understand/are able to complete the template when you open your pull request.
-   Additional information can be found in the `pull request guidelines <https://matplotlib.org/devdocs/devel/pr_guide.html>`_.
+   Additional information can be found in the `pull request guidelines <https://matplotlib.org/devdocs/devel/pr_guide_authors.html>`_.
 
 .. important::
 
@@ -340,9 +341,9 @@ When in doubt, we recommend going together! Get connected with our community of
 active contributors, many of whom felt just like you when they started out and
 are happy to welcome you and support you as you get to know how we work, and
 where things are. You can reach out on any of our :ref:`communication-channels`,
-including the chat space on Discourse_. For development questions we recommend
-reaching out on our `development chat`_ and for community questions reach out at
-the `community chat`_.
+including the chat space on Discourse_ :octicon:`chat;1em;sd-text-info`. For development
+questions we recommend reaching out on our `development chat`_ and for community
+questions reach out at the `community chat`_.
 
 .. _managing_issues_prs:
 

@@ -165,6 +165,10 @@ class AbstractMovieWriter(abc.ABC):
         dpi : float, default: ``fig.dpi``
             The DPI (or resolution) for the file.  This controls the size
             in pixels of the resulting movie file.
+
+        Notes
+        -----
+        Subclasses may allow additional parameters.
         """
         # Check that path is valid
         Path(outfile).parent.resolve(strict=True)
@@ -214,7 +218,7 @@ class AbstractMovieWriter(abc.ABC):
         """
         Context manager to facilitate writing the movie file.
 
-        ``*args, **kw`` are any parameters that should be passed to `setup`.
+        ``*args, **kwargs`` are any parameters that should be passed to `setup`.
         """
         if mpl.rcParams['savefig.bbox'] == 'tight':
             _log.info("Disabling savefig.bbox = 'tight', as it may cause "
@@ -360,7 +364,7 @@ class MovieWriter(AbstractMovieWriter):
 
     def _args(self):
         """Assemble list of encoder-specific command-line arguments."""
-        return NotImplementedError("args needs to be implemented by subclass.")
+        raise NotImplementedError("args needs to be implemented by subclass.")
 
     @classmethod
     def bin_path(cls):
@@ -946,11 +950,11 @@ class Animation:
             self._fig.canvas.mpl_disconnect(self._resize_id)
         self._fig.canvas.mpl_disconnect(self._close_id)
         self.event_source.remove_callback(self._step)
-        self.event_source = None
+        self.event_source.stop()
 
     def save(self, filename, writer=None, fps=None, dpi=None, codec=None,
              bitrate=None, extra_args=None, metadata=None, extra_anim=None,
-             savefig_kwargs=None, *, progress_callback=None):
+             savefig_kwargs=None, *, progress_callback=None, writer_setup_kwargs=None):
         """
         Save the animation as a movie file by drawing every frame.
 
@@ -962,7 +966,7 @@ class Animation:
         writer : `AbstractMovieWriter` subclass or str, default: :rc:`animation.writer`
             The writer used to grab the frames and create the movie file.
             This can be an instance of an `AbstractMovieWriter` subclass or a
-            string. The builtin writers are
+            string. The built-in writers are
 
             ==================  ==============================
             str                 class
@@ -1028,6 +1032,11 @@ class Animation:
             Example code to write the progress to stdout::
 
                 progress_callback = lambda i, n: print(f'Saving frame {i}/{n}')
+
+        writer_setup_kwargs :
+            `AbstractMovieWriter` subclasses can specify additional parameters in their
+            `~.AbstractMovieWriter.setup` methods. Additional keyword arguments
+            are passed to these setup functions.
 
         Notes
         -----
@@ -1115,7 +1124,7 @@ class Animation:
         # canvas._is_saving = True makes the draw_event animation-starting
         # callback a no-op; canvas.manager = None prevents resizing the GUI
         # widget (both are likewise done in savefig()).
-        with (writer.saving(self._fig, filename, dpi),
+        with (writer.saving(self._fig, filename, dpi, **(writer_setup_kwargs or {})),
               cbook._setattr_cm(self._fig.canvas, _is_saving=True, manager=None)):
             if not writer._supports_transparency():
                 facecolor = savefig_kwargs.get('facecolor',
@@ -1276,7 +1285,7 @@ class Animation:
         self._resize_id = self._fig.canvas.mpl_connect('resize_event',
                                                        self._on_resize)
 
-    def to_html5_video(self, embed_limit=None):
+    def to_html5_video(self, embed_limit=None, *, _writer_cls=None):
         """
         Convert the animation to an HTML5 ``<video>`` tag.
 
@@ -1319,10 +1328,11 @@ class Animation:
                 path = Path(tmpdir, "temp.m4v")
                 # We create a writer manually so that we can get the
                 # appropriate size for the tag
-                Writer = writers[mpl.rcParams['animation.writer']]
-                writer = Writer(codec='h264',
-                                bitrate=mpl.rcParams['animation.bitrate'],
-                                fps=1000. / self._interval)
+                if _writer_cls is None:
+                    _writer_cls = writers[mpl.rcParams['animation.writer']]
+                writer = _writer_cls(codec='h264',
+                                     bitrate=mpl.rcParams['animation.bitrate'],
+                                     fps=1000 / self._interval)
                 self.save(str(path), writer=writer)
                 # Now open and base64 encode.
                 vid64 = base64.encodebytes(path.read_bytes())
@@ -1401,10 +1411,19 @@ class Animation:
     def _repr_html_(self):
         """IPython display hook for rendering."""
         fmt = mpl.rcParams['animation.html']
+        if fmt == 'none':
+            return
+        kwargs = {}
+        if fmt == 'auto':
+            if writers.is_available('ffmpeg'):
+                fmt = 'html5'
+                kwargs['_writer_cls'] = writers['ffmpeg']
+            else:
+                fmt = 'jshtml'
         if fmt == 'html5':
-            return self.to_html5_video()
+            return self.to_html5_video(**kwargs)
         elif fmt == 'jshtml':
-            return self.to_jshtml()
+            return self.to_jshtml(**kwargs)
 
     def pause(self):
         """Pause the animation."""
@@ -1483,7 +1502,7 @@ class TimedAnimation(Animation):
                     # Remove the resize callback if we were blitting
                     self._fig.canvas.mpl_disconnect(self._resize_id)
                 self._fig.canvas.mpl_disconnect(self._close_id)
-                self.event_source = None
+                self.event_source.stop()
                 return False
 
         self.event_source.interval = self._interval

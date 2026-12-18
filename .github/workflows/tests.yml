@@ -75,18 +75,27 @@ jobs:
             pygobject-ver: '<3.52.0'
           - os: ubuntu-24.04
             python-version: '3.14'
+          - name-suffix: "Free-threaded"
+            os: ubuntu-24.04
+            python-version: '3.15t'
+          - os: ubuntu-24.04
+            python-version: '3.15'
           - os: ubuntu-24.04-arm
             python-version: '3.12'
-          - os: macos-14  # This runner is on M1 (arm64) chips.
+          - os: macos-15  # This runner is on M1 (arm64) chips.
             python-version: '3.12'
             # https://github.com/matplotlib/matplotlib/issues/29732
             pygobject-ver: '<3.52.0'
-          - os: macos-15  # This runner is on M1 (arm64) chips.
+          - os: macos-26  # This runner is on M1 (arm64) chips.
             python-version: '3.13'
             # https://github.com/matplotlib/matplotlib/issues/29732
             pygobject-ver: '<3.52.0'
-          - os: macos-15  # This runner is on M1 (arm64) chips.
+          - os: macos-26  # This runner is on M1 (arm64) chips.
             python-version: '3.14'
+            # https://github.com/matplotlib/matplotlib/issues/29732
+            pygobject-ver: '<3.52.0'
+          - os: macos-15  # This runner is on M1 (arm64) chips.
+            python-version: '3.15'
             # https://github.com/matplotlib/matplotlib/issues/29732
             pygobject-ver: '<3.52.0'
 
@@ -94,13 +103,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           allow-prereleases: true
+          cache: 'pip'
+          cache-dependency-path: |
+            pyproject.toml
+            ci/minver-requirements.txt
 
       - name: Install OS dependencies
         run: |
@@ -119,7 +133,6 @@ jobs:
               gir1.2-gtk-3.0 \
               gir1.2-gtk-4.0 \
               graphviz \
-              inkscape \
               language-pack-de \
               lcov \
               libcairo2 \
@@ -127,6 +140,7 @@ jobs:
               libffi-dev \
               libgeos-dev \
               libnotify4 \
+              librsvg2-common \
               libsdl2-2.0-0 \
               libxkbcommon-x11-0 \
               libxcb-cursor0 \
@@ -172,31 +186,18 @@ jobs:
               brew unlink ${python_package}
               brew link --overwrite ${python_package}
             done
+            # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
+            openssl_link="$(brew --prefix)/bin/openssl"
+            case "$(readlink "$openssl_link" 2>/dev/null)" in
+                */openssl@1.1/*) rm -f "$openssl_link" ;;
+            esac
             # Workaround for https://github.com/actions/runner-images/issues/10984
             brew uninstall --ignore-dependencies --force pkg-config@0.29.2
             brew install ccache ffmpeg ghostscript gobject-introspection gtk4 imagemagick ninja
-            brew install --cask font-noto-sans-cjk font-noto-sans-cjk-sc inkscape
+            brew install --cask font-noto-sans-cjk font-noto-sans-cjk-sc
             ;;
           esac
 
-      - name: Cache pip
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: startsWith(runner.os, 'Linux')
-        with:
-          path: ~/.cache/pip
-          key: |
-            ${{ matrix.os }}-py${{ matrix.python-version }}-pip-${{
-            hashFiles('pyproject.toml', 'ci/minver-requirements.txt') }}
-          restore-keys: |
-            ${{ matrix.os }}-py${{ matrix.python-version }}-pip-
-      - name: Cache pip
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: startsWith(runner.os, 'macOS')
-        with:
-          path: ~/Library/Caches/pip
-          key: ${{ matrix.os }}-py${{ matrix.python-version }}-pip-${{ hashFiles('pyproject.toml') }}
-          restore-keys: |
-            ${{ matrix.os }}-py${{ matrix.python-version }}-pip-
       - name: Cache ccache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -205,17 +206,16 @@ jobs:
           key: ${{ matrix.os }}-py${{ matrix.python-version }}-ccache-${{ hashFiles('src/*') }}
           restore-keys: |
             ${{ matrix.os }}-py${{ matrix.python-version }}-ccache-
-      - name: Cache Matplotlib
+
+      - name: Cache fontlist
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
-            ~/.cache/matplotlib
-            !~/.cache/matplotlib/tex.cache
-            !~/.cache/matplotlib/test_cache
-          key: 6-${{ matrix.os }}-py${{ matrix.python-version }}-mpl-${{ github.ref }}-${{ github.sha }}
+            ~/.cache/matplotlib/fontlist-*.json
+            ~/.matplotlib/fontlist-*.json
+          key: ${{ matrix.os }}-py${{ matrix.python-version }}-fontlist-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
-            6-${{ matrix.os }}-py${{ matrix.python-version }}-mpl-${{ github.ref }}-
-            6-${{ matrix.os }}-py${{ matrix.python-version }}-mpl-
+            ${{ matrix.os }}-py${{ matrix.python-version }}-fontlist-
 
       - name: Install Python dependencies
         run: |
@@ -238,7 +238,7 @@ jobs:
           # Sphinx is needed to run sphinxext tests
           python -m pip install --upgrade sphinx!=6.1.2
 
-          if [[ "${{ matrix.python-version }}" != '3.14t' ]]; then
+          if [[ "${{ matrix.python-version }}" != 3.*t && "${{ matrix.python-version }}" != 3.15 ]]; then
           # GUI toolkits are pip-installable only for some versions of Python
           # so don't fail if we can't install them.  Make it easier to check
           # whether the install was successful by trying to import the toolkit
@@ -277,7 +277,7 @@ jobs:
             echo 'wxPython is available' ||
             echo 'wxPython is not available'
 
-          fi  # Skip backends on Python 3.14t.
+          fi  # Skip backends on Python 3.*t.
 
       - name: Install the nightly dependencies
         # Only install the nightly dependencies during the scheduled event
@@ -299,7 +299,7 @@ jobs:
             export CPPFLAGS='-fprofile-instr-generate=default.%m.profraw'
             export CPPFLAGS="$CPPFLAGS -fcoverage-mapping"
           else
-            export CPPFLAGS='--coverage -fprofile-abs-path'
+            export CPPFLAGS='--coverage -fprofile-abs-path -fprofile-update=prefer-atomic'
           fi
 
           python -m pip install --no-deps --no-build-isolation --verbose \
@@ -317,8 +317,11 @@ jobs:
 
       - name: Run pytest
         run: |
-          if [[ "${{ matrix.python-version }}" == '3.14t' ]]; then
+          if [[ "${{ matrix.python-version }}" == 3.*t ]]; then
             export PYTHON_GIL=0
+          fi
+          if [[ "${{ matrix.python-version }}" == 3.15* ]]; then
+            export PYTEST_ADDOPTS="-k 'not test_backends_interactive'"
           fi
           pytest -rfEsXR -n auto \
             --maxfail=50 --timeout=300 --durations=25 \
@@ -378,14 +381,22 @@ jobs:
             xcrun llvm-cov export -format="lcov" build/*/src/*.so \
               -instr-profile default.profdata > info.lcov
           fi
+
+      - name: Upload macOS crash logs
+        if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: macos-crash-logs
+          path: ~/Library/Logs/DiagnosticReports/*
+
       - name: Upload code coverage
         if: ${{ !cancelled() && github.event_name != 'schedule' }}
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7.0.0
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
         with:
           name: "${{ matrix.python-version }} ${{ matrix.os }} ${{ matrix.name-suffix }}"
           token: ${{ secrets.CODECOV_TOKEN }}
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: failure()
         with:
           name: "${{ matrix.python-version }} ${{ matrix.os }} ${{ matrix.name-suffix }} result images"
