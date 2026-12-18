@@ -338,5 +338,5 @@ functions from ``matplotlib.pyplot``, ``numpy``, ``numpy.fft``, ``numpy.linalg``
 
 Such a pattern is considered bad practice in modern python, as it clutters
 the global namespace. Even more severely, in the case of ``pylab``, this will
-overwrite some builtin functions (e.g. the builtin ``sum`` will be replaced by
+overwrite some built-in functions (e.g. the built-in ``sum`` will be replaced by
 ``numpy.sum``), which can lead to unexpected behavior.

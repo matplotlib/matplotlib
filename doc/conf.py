@@ -305,7 +305,9 @@ sphinx_gallery_conf = {
     'filename_pattern': '^((?!sgskip).)*$',
     'gallery_dirs': gallery_dirs,
     'image_scrapers': (matplotlib_reduced_latex_scraper, ),
-    'image_srcset': ["2x"],
+    # Keep high-DPI images in deployed documentation, but avoid generating the
+    # additional renders for pull-request builds.
+    'image_srcset': ["2x"] if is_release_build else [],
     'junit': '../test-results/sphinx-gallery/junit.xml' if CIRCLECI else '',
     'matplotlib_animations': sg_matplotlib_animations,
     'min_reported_time': 1,
@@ -545,8 +547,8 @@ if include_analytics:
     }
 
 # Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
+# relative to this directory. They are copied after the built-in static files,
+# so a file named "default.css" will overwrite the built-in "default.css".
 html_static_path = ['_static']
 
 # If nonempty, this is the file name suffix for generated HTML files.  The
@@ -841,6 +843,16 @@ else:
     extensions.append('sphinx.ext.viewcode')
 
 
+def disable_warning_banner_for_devel(app, pagename, templatename, context, doctree):
+    """Hide the version warning on pages that redirect to devdocs.
+
+    The stable-version link on these pages leads back to the same development
+    page, so the warning is misleading.
+    """
+    if pagename.startswith('devel/'):
+        context['theme_show_version_warning_banner'] = False
+
+
 # -----------------------------------------------------------------------------
 # Sphinx setup
 # -----------------------------------------------------------------------------
@@ -854,4 +866,5 @@ def setup(app):
     app.connect('autodoc-process-bases', autodoc_process_bases)
     if sphinx.version_info[:2] < (7, 1):
         app.connect('html-page-context', add_html_cache_busting, priority=1000)
+    app.connect('html-page-context', disable_warning_banner_for_devel, priority=400)
     app.config.autodoc_use_legacy_class_based = True

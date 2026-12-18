@@ -6,7 +6,7 @@ from matplotlib import (
     widgets,
     _api,
 )
-from matplotlib.artist import Artist, BlendMode
+from matplotlib.artist import Artist
 from matplotlib.axes import Axes
 from matplotlib.backend_managers import ToolManager
 from matplotlib.backend_tools import Cursors, ToolBase
@@ -27,6 +27,7 @@ from .typing import (
     CloseEventType,
     ColorType,
     DrawEventType,
+    FillRuleType,
     JoinStyleType,
     KeyEventType,
     LineStyleType,
@@ -75,17 +76,17 @@ class RendererBase:
         master_transform: Transform,
         paths: Sequence[Path],
         all_transforms: Sequence[ArrayLike],
-        offsets: ArrayLike | Sequence[ArrayLike],
+        offsets: Sequence[ArrayLike],
         offset_trans: Transform,
-        facecolors: ColorType | Sequence[ColorType],
-        edgecolors: ColorType | Sequence[ColorType],
-        linewidths: float | Sequence[float],
-        linestyles: LineStyleType | Sequence[LineStyleType],
-        antialiaseds: bool | Sequence[bool],
-        urls: str | Sequence[str],
+        facecolors: Sequence[ColorType],
+        edgecolors: Sequence[ColorType],
+        linewidths: Sequence[float],
+        linestyles: Sequence[LineStyleType],
+        antialiaseds: Sequence[bool],
+        urls: Sequence[str | None],
         offset_position: Any,
         *,
-        hatchcolors: ColorType | Sequence[ColorType] | None = None,
+        hatchcolors: Sequence[ColorType] | None = None,
     ) -> None: ...
     def draw_quad_mesh(
         self,
@@ -94,11 +95,11 @@ class RendererBase:
         meshWidth,
         meshHeight,
         coordinates: ArrayLike,
-        offsets: ArrayLike | Sequence[ArrayLike],
+        offsets: Sequence[ArrayLike],
         offsetTrans: Transform,
         facecolors: Sequence[ColorType],
         antialiased: bool,
-        edgecolors: Sequence[ColorType] | ColorType | None,
+        edgecolors: Sequence[ColorType],
     ) -> None: ...
     def draw_gouraud_triangles(
         self,
@@ -159,6 +160,7 @@ class GraphicsContextBase:
     def restore(self) -> None: ...
     def get_alpha(self) -> float: ...
     def get_blend_mode(self) -> str: ...
+    def get_fill_rule(self) -> FillRuleType: ...
     def get_antialiased(self) -> int: ...
     def get_capstyle(self) -> Literal["butt", "projecting", "round"]: ...
     def get_clip_rectangle(self) -> Bbox | None: ...
@@ -174,7 +176,8 @@ class GraphicsContextBase:
     def get_gid(self) -> int | None: ...
     def get_snap(self) -> bool | None: ...
     def set_alpha(self, alpha: float) -> None: ...
-    def set_blend_mode(self, blend_mode: str | BlendMode) -> None: ...
+    def set_blend_mode(self, blend_mode: BlendModeType) -> None: ...
+    def set_fill_rule(self, fill_rule: FillRuleType) -> None: ...
     def set_antialiased(self, b: bool) -> None: ...
     def set_capstyle(self, cs: CapStyleType) -> None: ...
     def set_clip_rectangle(self, rectangle: Bbox | None) -> None: ...

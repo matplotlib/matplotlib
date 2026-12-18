@@ -27,7 +27,7 @@ clarity:
         The colored/patterned marker to the left of each legend label.
 
     legend label
-        The text which describes the handle represented by the key.
+        The text that describes the handle represented by the key.
 
     legend handle
         The original object which is used to generate an appropriate entry in
