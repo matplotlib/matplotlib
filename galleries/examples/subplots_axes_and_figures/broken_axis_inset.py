@@ -46,7 +46,7 @@ plt.show()
 #    The use of the following functions, methods, classes and modules is shown
 #    in this example:
 #
-#    - `matplotlib.axes.Axes.indicate_inset_zoom`
+#    - `matplotlib.axes.Axes.indicate_inset`
 #    - `matplotlib.inset.InsetIndicator`
 #
 # .. tags::
