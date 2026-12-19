@@ -6,11 +6,11 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-03-12T18:23:45.341770</dc:date>
+    <dc:date>2026-12-16T13:37:41.176062</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
-      <dc:title>Matplotlib v3.11.0.dev2071+g094de868c8, https://matplotlib.org/</dc:title>
+      <dc:title>Matplotlib v3.12.0.dev1029+gc9be5e627.d20261216, https://matplotlib.org/</dc:title>
      </cc:Agent>
     </dc:creator>
    </cc:Work>
@@ -30,7 +30,7 @@ z
   </g>
   <g id="text_1">
    <!-- $W^{3\beta}_{\delta_1 \rho_1 \sigma_2} = U^{3\beta}_{\delta_1 \rho_1} + \frac{1}{8 \pi 2} \int^{\alpha_2}_{\alpha_2} d \alpha^\prime_2 \left[\frac{ U^{2\beta}_{\delta_1 \rho_1} - \alpha^\prime_2U^{1\beta}_{\rho_1 \sigma_2} }{U^{0\beta}_{\rho_1 \sigma_2}}\right]$ -->
-   <g transform="translate(73.92 30.72) scale(0.12 -0.12)">
+   <g transform="translate(73.92 31.44) scale(0.12 -0.12)">
     <defs>
      <path id="DejaVuSerif-Italic-3a" d="M 4425 0 
 L 3913 0 
@@ -526,76 +526,76 @@ L 1811 -2522
 z
 " transform="scale(0.015625)"/>
     </defs>
-    <use xlink:href="#DejaVuSerif-Italic-3a" transform="translate(0 0.75875)"/>
-    <use xlink:href="#DejaVuSerif-16" transform="translate(109.962327 56.84) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(154.49846 56.84) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-Italic-32c" transform="translate(102.783203 -36.27875) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(144.926758 -46.778716) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(177.918701 -36.27875) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(219.071045 -46.778716) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-33b" transform="translate(252.062988 -36.27875) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(299.846191 -46.778716) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-20" transform="translate(354.398193 0.75875)"/>
-    <use xlink:href="#DejaVuSerif-Italic-38" transform="translate(457.1521 0.75875)"/>
-    <use xlink:href="#DejaVuSerif-16" transform="translate(548.608568 56.84) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(593.144701 56.84) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-Italic-32c" transform="translate(541.429443 -36.27875) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(583.572998 -46.778716) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(616.564941 -36.27875) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(657.717285 -46.778716) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-e" transform="translate(712.269287 0.75875)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(866.273193 35.13375) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-1b" transform="translate(821.273193 -35.569375) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-Italic-338" transform="translate(865.809326 -35.569375) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(911.815186 -35.569375) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerifDisplay-11" transform="translate(962.601318 0.75875)"/>
-    <use xlink:href="#DejaVuSerif-Italic-329" transform="translate(1049.345459 102.79) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(1096.615967 92.290034) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-329" transform="translate(1034.361084 -29.881875) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(1081.631592 -40.381841) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-47" transform="translate(1129.60791 0.75875)"/>
-    <use xlink:href="#DejaVuSerif-Italic-329" transform="translate(1193.621582 0.75875)"/>
-    <use xlink:href="#Cmsy10-49" transform="translate(1265.580316 42.282188) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(1261.150879 -34.670937) scale(0.7)"/>
-    <use xlink:href="#STIXSizeThreeSym-Regular-7" transform="translate(1308.282227 -47.7925) scale(0.947645)"/>
-    <use xlink:href="#DejaVuSerif-Italic-38" transform="translate(1362.665192 71.250469) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(1426.684719 110.507344) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(1457.860012 110.507344) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-32c" transform="translate(1421.659332 45.324219) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(1451.159821 37.974243) scale(0.343)"/>
-    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(1474.254181 45.324219) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(1503.060822 37.974243) scale(0.343)"/>
-    <use xlink:href="#DejaVuSerif-8cf" transform="translate(1541.247223 71.250469) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-Italic-329" transform="translate(1613.174957 71.250469) scale(0.7)"/>
-    <use xlink:href="#Cmsy10-49" transform="translate(1663.546071 100.316875) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(1660.445465 46.449688) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-38" transform="translate(1693.437408 71.250469) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(1757.456936 110.507344) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(1788.632229 110.507344) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(1752.431549 56.686094) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(1781.23819 49.336118) scale(0.343)"/>
-    <use xlink:href="#DejaVuSerif-Italic-33b" transform="translate(1804.33255 56.686094) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(1837.780792 49.336118) scale(0.343)"/>
-    <use xlink:href="#DejaVuSerif-Italic-38" transform="translate(1527.665192 -60.365781) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-13" transform="translate(1591.684719 -21.108906) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(1622.860012 -21.108906) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(1586.659332 -74.930156) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(1615.465973 -82.280132) scale(0.343)"/>
-    <use xlink:href="#DejaVuSerif-Italic-33b" transform="translate(1638.560333 -74.930156) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(1672.008575 -82.280132) scale(0.343)"/>
-    <use xlink:href="#STIXSizeThreeSym-Regular-9" transform="translate(1868.941803 -47.7925) scale(0.947645)"/>
-    <path d="M 821.273193 22.63375 
-L 821.273193 28.88375 
-L 956.351318 28.88375 
-L 956.351318 22.63375 
-L 821.273193 22.63375 
+    <use xlink:href="#DejaVuSerif-Italic-3a" transform="translate(0 0.415)"/>
+    <use xlink:href="#DejaVuSerif-16" transform="translate(109.962327 56.49625) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(154.49846 56.49625) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-Italic-32c" transform="translate(102.783203 -36.6225) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(144.926758 -47.122466) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(177.918701 -36.6225) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(219.071045 -47.122466) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-33b" transform="translate(252.062988 -36.6225) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(299.846191 -47.122466) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-20" transform="translate(354.398193 0.415)"/>
+    <use xlink:href="#DejaVuSerif-Italic-38" transform="translate(457.1521 0.415)"/>
+    <use xlink:href="#DejaVuSerif-16" transform="translate(548.608568 56.49625) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(593.144701 56.49625) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-Italic-32c" transform="translate(541.429443 -36.6225) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(583.572998 -47.122466) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(616.564941 -36.6225) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(657.717285 -47.122466) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-e" transform="translate(712.269287 0.415)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(866.273193 41.13375) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-1b" transform="translate(821.273193 -29.569375) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-Italic-338" transform="translate(865.809326 -29.569375) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(911.815186 -29.569375) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerifDisplay-11" transform="translate(962.601318 0.415)"/>
+    <use xlink:href="#DejaVuSerif-Italic-329" transform="translate(1049.345459 102.44625) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(1096.615967 91.946284) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-329" transform="translate(1034.361084 -30.225625) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(1081.631592 -40.725591) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-47" transform="translate(1129.60791 0.415)"/>
+    <use xlink:href="#DejaVuSerif-Italic-329" transform="translate(1193.621582 0.415)"/>
+    <use xlink:href="#Cmsy10-49" transform="translate(1265.580316 41.938438) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(1261.150879 -35.014687) scale(0.7)"/>
+    <use xlink:href="#STIXSizeThreeSym-Regular-7" transform="translate(1308.282227 -41.7925) scale(0.947645)"/>
+    <use xlink:href="#DejaVuSerif-Italic-38" transform="translate(1362.665192 77.250469) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(1426.684719 116.507344) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(1457.860012 116.507344) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-32c" transform="translate(1421.659332 51.324219) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(1451.159821 43.974243) scale(0.343)"/>
+    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(1474.254181 51.324219) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(1503.060822 43.974243) scale(0.343)"/>
+    <use xlink:href="#DejaVuSerif-8cf" transform="translate(1541.247223 77.250469) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-Italic-329" transform="translate(1613.174957 77.250469) scale(0.7)"/>
+    <use xlink:href="#Cmsy10-49" transform="translate(1663.546071 106.316875) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(1660.445465 52.449688) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-38" transform="translate(1693.437408 77.250469) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(1757.456936 116.507344) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(1788.632229 116.507344) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(1752.431549 62.686094) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(1781.23819 55.336118) scale(0.343)"/>
+    <use xlink:href="#DejaVuSerif-Italic-33b" transform="translate(1804.33255 62.686094) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(1837.780792 55.336118) scale(0.343)"/>
+    <use xlink:href="#DejaVuSerif-Italic-38" transform="translate(1527.665192 -54.365781) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-13" transform="translate(1591.684719 -15.108906) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-32a" transform="translate(1622.860012 -15.108906) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-Italic-339" transform="translate(1586.659332 -68.930156) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(1615.465973 -76.280132) scale(0.343)"/>
+    <use xlink:href="#DejaVuSerif-Italic-33b" transform="translate(1638.560333 -68.930156) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(1672.008575 -76.280132) scale(0.343)"/>
+    <use xlink:href="#STIXSizeThreeSym-Regular-9" transform="translate(1868.941803 -41.7925) scale(0.947645)"/>
+    <path d="M 821.273193 28.63375 
+L 821.273193 34.88375 
+L 956.351318 34.88375 
+L 956.351318 28.63375 
+L 821.273193 28.63375 
 z
 "/>
-    <path d="M 1362.665192 22.63375 
-L 1362.665192 28.88375 
-L 1862.691803 28.88375 
-L 1862.691803 22.63375 
-L 1362.665192 22.63375 
+    <path d="M 1362.665192 28.63375 
+L 1362.665192 34.88375 
+L 1862.691803 34.88375 
+L 1862.691803 28.63375 
+L 1362.665192 28.63375 
 z
 "/>
    </g>
