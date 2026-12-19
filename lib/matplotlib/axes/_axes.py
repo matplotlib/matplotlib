@@ -5928,10 +5928,12 @@ or pandas.DataFrame
         collection.hbar, collection.vbar = bars
 
         def on_changed(collection):
+            # Keep the marginals' colormaps in sync with the main collection,
+            # but leave their color limits untouched: the marginals have
+            # independent norms that autoscale to their own data, so copying
+            # the main's clim would distort them (gh:28633).
             collection.hbar.set_cmap(collection.get_cmap())
-            collection.hbar.set_cmap(collection.get_cmap())
-            collection.vbar.set_clim(collection.get_clim())
-            collection.vbar.set_clim(collection.get_clim())
+            collection.vbar.set_cmap(collection.get_cmap())
 
         collection.callbacks.connect('changed', on_changed)
 

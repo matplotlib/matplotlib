@@ -1113,6 +1113,39 @@ def test_hexbin_linear():
               reduce_C_function=np.sum)
 
 
+def test_hexbin_marginals_colormap_sync():
+    # gh:28633: changing the colormap of the main collection must propagate to
+    # the marginal (hbar/vbar) collections, without overwriting the color
+    # limits that the marginals autoscale independently.
+    np.random.seed(19680801)
+    n = 1000
+    x = np.random.standard_normal(n)
+    y = 2.0 + 3.0 * x + 4.0 * np.random.standard_normal(n)
+
+    fig, ax = plt.subplots()
+    h = ax.hexbin(x, y, gridsize=(10, 5), marginals=True,
+                  reduce_C_function=np.sum)
+    fig.colorbar(h.hbar)
+    fig.colorbar(h.vbar)
+    fig.colorbar(h)
+    # Resolve the marginal norms so that their limits are concrete.
+    fig.canvas.draw()
+
+    hbar_clim = h.hbar.get_clim()
+    vbar_clim = h.vbar.get_clim()
+
+    h.set_cmap('rainbow')
+
+    # All three collections (and hence their colorbars) must use the new
+    # colormap ...
+    assert h.get_cmap().name == 'rainbow'
+    assert h.hbar.get_cmap().name == 'rainbow'
+    assert h.vbar.get_cmap().name == 'rainbow'
+    # ... while the independently autoscaled marginal limits stay unchanged.
+    assert h.hbar.get_clim() == hbar_clim
+    assert h.vbar.get_clim() == vbar_clim
+
+
 def test_hexbin_log_clim():
     x, y = np.arange(200).reshape((2, 100))
     fig, ax = plt.subplots()
