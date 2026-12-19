@@ -172,9 +172,7 @@ def test_usetex_preamble_cache_invalidation():
     # Verify cache invalidation: all three post-change measurements agree.
     # If stale cache were reused, existing_width would equal cm_width while
     # the two new measurements would equal each other (but differ from cm_width).
-    assert existing_width == same_fig_width == new_fig_width, (
-        f"Widths diverge: existing={existing_width}, same_fig={same_fig_width}, "
-        f"new_fig={new_fig_width}. Expected all three equal after cache invalidation.")
+    assert existing_width == same_fig_width == new_fig_width
 
 
 @pytest.mark.parametrize(
