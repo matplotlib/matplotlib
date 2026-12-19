@@ -1,6 +1,7 @@
 import platform
 
 import numpy as np
+import pytest
 
 from matplotlib.testing.decorators import image_comparison, check_figures_equal
 import matplotlib.pyplot as plt
@@ -185,6 +186,22 @@ def test_tickedstroke(text_placeholders):
 
     ax3.set_xlim(0, 4)
     ax3.set_ylim(0, 4)
+
+
+@pytest.mark.parametrize('bad', [np.nan, np.inf, -np.inf])
+@check_figures_equal()
+def test_tickedstroke_nonfinite(fig_test, fig_ref, bad):
+    # A non-finite value splits the line in two, and each piece gets its own
+    # ticks, the same as drawing the two pieces separately.
+    pe = [path_effects.withTickedStroke()]
+    ax = fig_test.subplots()
+    ax.plot([0, 1, 2, 3, 4, 5], [0, 1, 2, bad, 4, 5], path_effects=pe)
+    ax.set(xlim=(-1, 6), ylim=(-1, 6))
+
+    ax = fig_ref.subplots()
+    ax.plot([0, 1, 2], [0, 1, 2], color='C0', path_effects=pe)
+    ax.plot([4, 5], [4, 5], color='C0', path_effects=pe)
+    ax.set(xlim=(-1, 6), ylim=(-1, 6))
 
 
 @image_comparison(['spaces_and_newlines.png'], remove_text=True, style='mpl20')
