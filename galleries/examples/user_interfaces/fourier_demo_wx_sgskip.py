@@ -5,6 +5,8 @@ Fourier Demo WX
 
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/fourier_wx_4.2.3.png'
+
 import wx
 
 import numpy as np

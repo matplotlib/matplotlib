@@ -21,6 +21,8 @@ This was derived from embedding_in_wx and dynamic_image_wxagg.
 Thanks to matplotlib and wx teams for creating such great software!
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/embedding_wx3_4.2.3.png'
+
 import wx
 import wx.xrc as xrc
 
