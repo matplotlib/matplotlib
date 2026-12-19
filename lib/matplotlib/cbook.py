@@ -327,13 +327,18 @@ class CallbackRegistry:
         if _is_finalizing():
             # Weakrefs can't be properly torn down at that point anymore.
             return
-        cid = self._func_cid_map.pop((signal, proxy), None)
-        if cid is not None:
-            del self.callbacks[signal][cid]
-            self._pickled_cids.discard(cid)
-        else:  # Not found
+        try:
+            cid = self._func_cid_map[signal, proxy]
+        except KeyError:
             return
-        if len(self.callbacks[signal]) == 0:  # Clean up empty dicts
+        callbacks = self.callbacks.get(signal)
+        if callbacks is None or cid not in callbacks:
+            # The callbacks may be temporarily hidden by blocked().
+            return
+        self._func_cid_map.pop((signal, proxy))
+        del callbacks[cid]
+        self._pickled_cids.discard(cid)
+        if not callbacks:  # Clean up empty dicts
             del self.callbacks[signal]
 
     @_api.rename_parameter("3.11", "cid", "cid_or_func")
@@ -422,6 +427,11 @@ class CallbackRegistry:
             yield
         finally:
             self.callbacks = orig
+            # Remove callbacks that were garbage-collected while blocked.
+            for signal, callbacks in list(orig.items()):
+                for proxy in list(callbacks.values()):
+                    if proxy() is None:
+                        self._remove_proxy(signal, proxy)
 
 
 class silent_list(list):

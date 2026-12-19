@@ -567,6 +567,38 @@ def test_callbackregistry_blocking():
         cb.process("test2")
 
 
+@pytest.mark.parametrize("signal", [None, "test"])
+def test_callbackregistry_blocking_weakref_gc(signal):
+    import gc
+
+    cb = cbook.CallbackRegistry()
+
+    class Listener:
+        def __init__(self):
+            self.me = self
+
+        def callback(self):
+            pass
+
+    listener = Listener()
+    cb.connect("test", listener.callback)
+    del listener
+
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        with cb.blocked(signal=signal):
+            gc.collect()
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+    # All callback references should be cleaned up.
+    assert cb.callbacks == {}
+    assert [*cb._func_cid_map] == []
+    assert cb._pickled_cids == set()
+
+
 @pytest.mark.parametrize('line, result', [
     ('a : no_comment', 'a : no_comment'),
     ('a : "quoted str"', 'a : "quoted str"'),
