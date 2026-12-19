@@ -426,12 +426,12 @@ def get_matching_signature(method, trees):
                 continue
             if item.name == method.__name__:
                 return update_sig_from_node(item, sig), []
-    # Methods like stackplot are module-level functions assigned to Axes, so
+    # Methods like table are module-level functions assigned to Axes, so
     # their annotations are in the stub of their own module.
     nodes = get_ast_tree(inspect.unwrap(method))
     if len(nodes) > 1:
         return sig, nodes
-    return update_sig_from_node(nodes[0], sig, skip_stub_only=True), []
+    return update_sig_from_node(nodes[0], sig), []
 
 
 def format_overload(node, name):
@@ -441,7 +441,7 @@ def format_overload(node, name):
     return ast.unparse(node) + "\n"
 
 
-def update_sig_from_node(node, sig, skip_stub_only=False):
+def update_sig_from_node(node, sig):
     params = dict(sig.parameters)
     args = node.args
     allargs = (
@@ -456,7 +456,7 @@ def update_sig_from_node(node, sig, skip_stub_only=False):
             continue
         if param.annotation is None:
             continue
-        if skip_stub_only and param.arg not in params:  # passed via **kwargs
+        if param.arg not in params:  # stub-only, passed via **kwargs
             continue
         annotation = direct_repr(ast.unparse(param.annotation))
         params[param.arg] = params[param.arg].replace(annotation=annotation)
