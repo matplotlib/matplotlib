@@ -352,7 +352,7 @@ jobs:
           if [[ "${{ matrix.python-version }}" == 3.15* ]]; then
             export PYTEST_ADDOPTS="-k 'not test_backends_interactive'"
           fi
-          pytest -rfEsXR -n auto \
+          pytest -rfEsXR -n 2 \
             --maxfail=50 --timeout=300 --durations=25 \
             --cov-report=xml --cov=lib --log-level=DEBUG --color=yes
 
