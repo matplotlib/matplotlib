@@ -1994,7 +1994,12 @@ class _AxesBase(martist.Artist):
             if self in self._twinned_axes:
                 raise RuntimeError("Adjustable 'box' is not allowed in a "
                                    "twinned Axes; use 'datalim' instead")
-            box_aspect = aspect * self.get_data_ratio()
+            # With aspect='auto' there is no data aspect to enforce, so
+            # the fixed box aspect (which is set in this case, as the
+            # aspect == 'auto' and _box_aspect is None case returned
+            # above) determines the Axes box.
+            box_aspect = (self._box_aspect if aspect == 'auto'
+                          else aspect * self.get_data_ratio())
             pb = position.frozen()
             pb1 = pb.shrunk_to_aspect(box_aspect, pb, fig_aspect)
             self._set_position(pb1.anchored(self.get_anchor(), pb), 'active')
