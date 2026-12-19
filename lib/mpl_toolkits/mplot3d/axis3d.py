@@ -497,12 +497,16 @@ class Axis(maxis.XAxis):
         points = deltas_per_point * deltas
         # All coordinates below are in transformed coordinates for proper projection
         for tick in ticks:
+            # 3D ticks stay 'inout' unless set with tick_params, so the
+            # xtick.direction rcParam doesn't change existing 3D plots.
+            tick_kw = self._major_tick_kw if tick._major else self._minor_tick_kw
+            direction = tick_kw.get('tickdir', 'inout')
             # Get tick line positions
             pos = edgep1.copy()
             pos[index] = axis_trans.transform([tick.get_loc()])[0]
-            pos[tickdir] = out_tickdir
+            pos[tickdir] = out_tickdir if direction != 'in' else edgep1_tickdir
             x1, y1, z1 = proj3d.proj_transform(*pos, self.axes.M)
-            pos[tickdir] = in_tickdir
+            pos[tickdir] = in_tickdir if direction != 'out' else edgep1_tickdir
             x2, y2, z2 = proj3d.proj_transform(*pos, self.axes.M)
 
             # Get position of label
