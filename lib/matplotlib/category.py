@@ -224,6 +224,10 @@ class UnitData:
             If elements in *data* are neither str nor bytes.
         """
         data = np.atleast_1d(np.array(data, dtype=object))
+        # reject arrays with dimension >1 (gh#32678)
+        if data.ndim > 1:
+            raise TypeError(
+                'Categorical arrays with ndim > 1 are not supported')
         # check if convertible to number:
         convertible = True
         for val in OrderedDict.fromkeys(data):
