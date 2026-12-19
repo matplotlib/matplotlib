@@ -1,13 +1,14 @@
 import numpy as np
+import pytest
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.projections import PolarAxes
-from matplotlib.testing.decorators import image_comparison
+from matplotlib.testing.decorators import check_figures_equal, image_comparison
 from matplotlib.transforms import Affine2D
 
-from mpl_toolkits.axisartist import (AxisArtistHelperRectlinear, GridHelperCurveLinear,
-                                     HostAxes)
+from mpl_toolkits.axisartist import (Axes, AxisArtistHelperRectlinear,
+                                     GridHelperCurveLinear, HostAxes)
 from mpl_toolkits.axisartist.axis_artist import (AxisArtist, AxisLabel,
                                                  LabelBase, Ticks, TickLabels)
 
@@ -117,3 +118,81 @@ def test_axisartist_tightbbox():
     tight_points = ax.axis['lon'].get_tightbbox(renderer).get_points()
     for point in tight_points:
         assert ax.bbox.contains(*point)
+
+
+def _add_floating_axis(fig, label="time [s]", **kwargs):
+    ax = fig.add_subplot(axes_class=Axes, **kwargs)
+    ax.axis["y=0"] = ax.new_floating_axis(nth_coord=0, value=0)
+    ax.axis["y=0"].label.set_text(label)
+    ax.plot([0, 10], [-1, 1])
+    return ax
+
+
+@pytest.mark.parametrize("draw_first", [False, True])
+@check_figures_equal()
+def test_floating_axis_label_out_of_view(fig_test, fig_ref, draw_first):
+    # GH#32814: the label of an out-of-view floating axis must not be drawn,
+    # whether or not the figure was drawn while the axis was in view.
+    ax = _add_floating_axis(fig_test)
+    if draw_first:
+        fig_test.canvas.draw()
+    ax.set_ylim(0.2, 1.0)
+
+    ax = _add_floating_axis(fig_ref, label="")
+    ax.set_ylim(0.2, 1.0)
+
+
+@check_figures_equal()
+def test_floating_axis_label_back_in_view(fig_test, fig_ref):
+    ax = _add_floating_axis(fig_test)
+    ax.set_ylim(0.2, 1.0)
+    fig_test.canvas.draw()
+    ax.set_ylim(-1, 1)
+
+    ax = _add_floating_axis(fig_ref)
+    ax.set_ylim(-1, 1)
+
+
+def test_floating_axis_label_tightbbox():
+    fig = plt.figure()
+    ax = _add_floating_axis(fig)
+    axis = ax.axis["y=0"]
+    label = axis.label
+    renderer = fig.canvas.get_renderer()
+
+    ax.set_ylim(-1, 1)
+    fig.canvas.draw()
+    assert axis.get_tightbbox(renderer).contains(
+        *label.get_window_extent(renderer).corners().mean(axis=0))
+
+    # Out of view: the label does not contribute to the tight bbox, and its
+    # visibility flag is left untouched.
+    ax.set_ylim(0.2, 1.0)
+    fig.canvas.draw()
+    assert label.get_visible()
+    assert axis.get_tightbbox(renderer) is None
+
+    # An explicitly hidden label stays hidden when the axis is back in view.
+    label.set_visible(False)
+    ax.set_ylim(-1, 1)
+    fig.canvas.draw()
+    assert not label.get_visible()
+    bbox_hidden = axis.get_tightbbox(renderer)
+
+    label.set_visible(True)
+    fig.canvas.draw()
+    bbox_shown = axis.get_tightbbox(renderer)
+    assert bbox_shown.height > bbox_hidden.height
+
+
+def test_floating_axis_label_constrained_layout():
+    # The label of an out-of-view axis must not take up layout space.
+    heights = []
+    for label_visible in [True, False]:
+        fig = plt.figure(figsize=(4, 3), layout="constrained")
+        ax = _add_floating_axis(fig, label="a long label " * 3)
+        ax.set_ylim(0.2, 1.0)
+        ax.axis["y=0"].label.set_visible(label_visible)
+        fig.canvas.draw()
+        heights.append(ax.get_position().height)
+    assert heights[0] == pytest.approx(heights[1])

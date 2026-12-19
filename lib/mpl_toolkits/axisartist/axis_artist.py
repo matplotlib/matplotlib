@@ -1030,8 +1030,14 @@ class AxisArtist(martist.Artist):
         self.label.set_pad(labelpad)
 
     def _update_label(self, renderer):
+        """
+        Update the label position; return whether the label should be drawn.
+
+        The label is not drawn if it is invisible or if the axis is out of
+        the view limits (i.e., the helper returns no label position).
+        """
         if not self.label.get_visible():
-            return
+            return False
 
         if self._ticklabel_add_angle != self._axislabel_add_angle:
             axislabel_pad = max(
@@ -1055,17 +1061,18 @@ class AxisArtist(martist.Artist):
         xy, angle_tangent = \
             self._axis_artist_helper.get_axislabel_pos_angle(self.axes)
         if xy is None:
-            return
+            return False
 
         angle_label = angle_tangent - 90
 
         x, y = xy
         self.label._ref_angle = angle_label + self._axislabel_add_angle
         self.label.set(x=x, y=y)
+        return True
 
     def _draw_label(self, renderer):
-        self._update_label(renderer)
-        self.label.draw(renderer)
+        if self._update_label(renderer):
+            self.label.draw(renderer)
 
     def set_label(self, s):
         # docstring inherited
@@ -1076,7 +1083,7 @@ class AxisArtist(martist.Artist):
             return
         self._axis_artist_helper.update_lim(self.axes)
         self._update_ticks(renderer)
-        self._update_label(renderer)
+        draw_label = self._update_label(renderer)
 
         self.line.set_path(self._axis_artist_helper.get_line(self.axes))
         if self.get_axisline_style() is not None:
@@ -1085,7 +1092,7 @@ class AxisArtist(martist.Artist):
         bb = [
             *self.major_ticklabels.get_window_extents(renderer),
             *self.minor_ticklabels.get_window_extents(renderer),
-            self.label.get_window_extent(renderer),
+            self.label.get_window_extent(renderer) if draw_label else None,
             self.offsetText.get_window_extent(renderer),
             self.line.get_tightbbox(renderer),
         ]
