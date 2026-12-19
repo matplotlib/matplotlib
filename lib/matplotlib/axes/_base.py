@@ -2523,8 +2523,19 @@ class _AxesBase(martist.Artist):
                 ((not patch.get_width()) and (not patch.get_height()))):
             return
 
-        p = patch.get_path()
-        extent_vertices = p._extent_vertices(simplify=False)
+        if (isinstance(patch, mpatches.FancyArrowPatch)
+                and patch._posA_posB is not None):
+            # Validate the connection style / path (e.g. Angle3 parallel lines),
+            # but autoscale using only the data endpoints: the curved path and
+            # arrowhead are computed in display coordinates using the current
+            # (pre-autoscale) transform and can distort data limits (#19723).
+            patch.get_path()
+            extent_vertices = np.asarray(
+                [patch._convert_xy_units(pos) for pos in patch._posA_posB]
+            )
+        else:
+            p = patch.get_path()
+            extent_vertices = p._extent_vertices(simplify=False)
 
         patch_trf = patch.get_transform()
         updatex, updatey = patch_trf.contains_branch_separately(self.transData)

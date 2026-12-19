@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 import platform
 import matplotlib.pyplot as plt
@@ -219,3 +220,20 @@ def test_invalid_intersection():
     p2 = mpatches.FancyArrowPatch((.2, .2), (.5, .5),
                                   connectionstyle=conn_style_2)
     plt.gca().add_patch(p2)
+
+
+@pytest.mark.parametrize("rad", [0.3, -0.3, 0.0])
+def test_fancyarrowpatch_autoscale_arc3(rad):
+    # Regression test for #19723: autoscaling a long curved FancyArrowPatch
+    # should use its data endpoints rather than the pre-autoscale display arc.
+    fig, ax = plt.subplots()
+    fap = mpatches.FancyArrowPatch(
+        (10, 10), (20, 2e4),
+        mutation_scale=50,
+        connectionstyle=f"arc3,rad={rad}",
+    )
+    ax.add_patch(fap)
+    ax.autoscale_view()
+    np.testing.assert_allclose(ax.dataLim.bounds, (10.0, 10.0, 10.0, 19990.0))
+    np.testing.assert_allclose(ax.get_xlim(), (9.5, 20.5))
+    np.testing.assert_allclose(ax.get_ylim(), (-989.5, 20999.5))
