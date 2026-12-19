@@ -222,6 +222,24 @@ class HostAxesBase:
             restore.remove("right")
         self.axis[tuple(restore)].set_visible(True)
         self.axis[tuple(restore)].toggle(ticklabels=False, label=False)
+        # A twin is not in the figure's axes stack, so the shared-axes links
+        # have to be broken here, the way FigureBase._remove_axes does for a
+        # regular Axes.  Otherwise the removed twin stays a sibling of the host
+        # along the shared axis, and changing a limit on the host propagates to
+        # an Axes that no longer has a figure.
+        for name in ax._axis_names:
+            grouper = ax._shared_axes[name]
+            siblings = grouper.get_siblings(ax, include_self=False)
+            if not siblings:
+                continue
+            grouper.remove(ax)
+            # Formatters and locators may previously have been associated with
+            # the removed axis.  Update them to point to an axis still there.
+            remaining_axis = siblings[0]._axis_map[name]
+            remaining_axis.get_major_formatter().set_axis(remaining_axis)
+            remaining_axis.get_major_locator().set_axis(remaining_axis)
+            remaining_axis.get_minor_formatter().set_axis(remaining_axis)
+            remaining_axis.get_minor_locator().set_axis(remaining_axis)
 
     def get_tightbbox(self, renderer=None, *, call_axes_locator=True,
                       bbox_extra_artists=None):
