@@ -96,6 +96,44 @@ extern NSData * _Nullable MPLGetBufferWithPyObject(
 
 
 /*
+    Returns a rectangle of size 'size' centered in 'bounds'.
+    For example: { 60, 40 } centered in { 20, 20, 80, 80 } is { 30, 40, 60, 40 }
+*/
+extern CGRect MPLGetCenteredRect(CGRect bounds, CGSize size);
+
+
+/*
+    Returns an NSColor in the sRGB color space.
+    For example: 'MPLGetRGBColor(0xFF0000, 1.0)' is opaque red.
+*/
+extern NSColor *MPLGetRGBColor(int rgb, CGFloat alpha);
+
+
+/*
+    Returns whether the NSView's effectiveAppearance is light, dark,
+    high-contrast light, or high-contrast dark.
+*/
+typedef NS_ENUM(NSInteger, MPLViewAppearance) {
+    MPLViewAppearanceLight,
+    MPLViewAppearanceDark,
+    MPLViewAppearanceHighContrastLight,
+    MPLViewAppearanceHighContrastDark
+};
+
+extern MPLViewAppearance MPLGetViewAppearance(NSView *view);
+
+
+/*
+    Adds a continuous rounded rectangle path to the context and closes it.
+*/
+extern void MPLAddContinuousRoundedRect(
+    CGContextRef context, CGRect rect,
+    CGFloat topLeftRadius, CGFloat topRightRadius,
+    CGFloat bottomLeftRadius, CGFloat bottomRightRadius
+);
+
+
+/*
     Create a sRGB+alpha image of the specified width, height, and scale factor.
     (0, 0) corresponds to the upper-left corner.
 */
