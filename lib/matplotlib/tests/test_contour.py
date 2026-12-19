@@ -635,6 +635,26 @@ def test_contourf_legend_elements():
                for a, c in zip(artists, expected_colors))
 
 
+def test_contourf_hatched_legend_elements_after_draw():
+    # legend_elements() used to raise IndexError after drawing a hatched
+    # contourf, because drawing band-by-band left only the last band's
+    # facecolor behind.
+    fig, ax = plt.subplots()
+    x, y = np.meshgrid(np.linspace(-3, 5, 50), np.linspace(-2, 3, 40))
+    z = np.cos(x) + np.sin(y)
+    cs = ax.contourf(x, y, z, 5, colors="none",
+                     hatches=[".", "/", "\\", None, "*"])
+    expected_colors = cs.get_facecolor().copy()
+    fig.canvas.draw()
+    assert_array_equal(cs.get_facecolor(), expected_colors)
+    artists, labels = cs.legend_elements()
+    assert len(artists) == len(labels) == len(expected_colors)
+    assert all(same_color(artist.get_facecolor(), color)
+               for artist, color in zip(artists, expected_colors))
+    assert [artist.get_hatch() for artist in artists] == [
+        ".", "/", "\\", None, "*", "."]
+
+
 def test_contour_legend_elements():
     x = np.arange(1, 10)
     y = x.reshape(-1, 1)

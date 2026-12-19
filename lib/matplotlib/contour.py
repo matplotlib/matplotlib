@@ -1346,16 +1346,25 @@ class ContourSet(mcoll.Collection):
         edgecolors = self.get_edgecolors()
         if edgecolors.size == 0:
             edgecolors = ("none",)
-        for idx in range(n_paths):
-            with self._cm_set(
-                paths=[paths[idx]],
-                hatch=self.hatches[idx % len(self.hatches)],
-                array=[self.get_array()[idx]],
-                linewidths=[self.get_linewidths()[idx % len(self.get_linewidths())]],
-                linestyles=[self.get_linestyles()[idx % len(self.get_linestyles())]],
-                edgecolors=edgecolors[idx % len(edgecolors)],
-            ):
-                super().draw(renderer)
+        try:
+            for idx in range(n_paths):
+                with self._cm_set(
+                    paths=[paths[idx]],
+                    hatch=self.hatches[idx % len(self.hatches)],
+                    array=[self.get_array()[idx]],
+                    linewidths=[self.get_linewidths()[
+                        idx % len(self.get_linewidths())]],
+                    linestyles=[self.get_linestyles()[
+                        idx % len(self.get_linestyles())]],
+                    edgecolors=edgecolors[idx % len(edgecolors)],
+                ):
+                    super().draw(renderer)
+        finally:
+            # Drawing each band with a single-element array recomputes the
+            # mapped colors for that band only; restore the colors for the
+            # full array so that e.g. legend_elements() works after drawing.
+            self.update_scalarmappable()
+        self.stale = False
 
 
 @_docstring.interpd
