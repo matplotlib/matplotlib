@@ -1587,6 +1587,9 @@ class FillBetweenPolyCollection(PolyCollection):
         if self._interpolate:
             start = self._get_interpolating_points(t, f1, f2, idx0)
             end = self._get_interpolating_points(t, f1, f2, idx1)
+            # Intersections can extend beyond the samples selected by where.
+            self._bbox.update_from_data_xy(
+                self._fix_pts_xy_order(np.array([start, end])), ignore=False)
         else:
             # Handle scalar f2 (e.g. 0): the fill should go all
             # the way down to 0 even if none of the dep1 sample points do.
