@@ -1,6 +1,7 @@
 import platform
 
 import numpy as np
+import pytest
 
 from matplotlib.testing.decorators import image_comparison, check_figures_equal
 import matplotlib.pyplot as plt
@@ -231,3 +232,20 @@ def test_simple_line_shadow(fig_test, fig_ref):
             path_effects.SimpleLineShadow(offset=(0, 0), shadow_color='blue')])
 
     ax_ref.plot(x, y, linewidth=5, color='blue', alpha=0.3)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf])
+@check_figures_equal()
+def test_tickedstroke_nonfinite(fig_test, fig_ref, bad):
+    # Non-finite values should split the ticked line like a normal line (#32689)
+    pe = [path_effects.withTickedStroke()]
+
+    ax_test = fig_test.add_subplot()
+    ax_test.plot([0, 1, 2, 3, 4], [0, 1, bad, 3, 4], color="C0", path_effects=pe)
+
+    ax_ref = fig_ref.add_subplot()
+    ax_ref.plot([0, 1], [0, 1], color="C0", path_effects=pe)
+    ax_ref.plot([3, 4], [3, 4], color="C0", path_effects=pe)
+
+    for ax in (ax_test, ax_ref):
+        ax.set(xlim=(-1, 5), ylim=(-1, 5))
