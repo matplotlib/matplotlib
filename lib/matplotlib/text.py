@@ -775,20 +775,24 @@ class Text(Artist):
         """
         if rotation > 270:
             quad = rotation - 270
-            h1 = (y0 - figure_box.y0) / math.cos(math.radians(quad))
-            h2 = (figure_box.x1 - x0) / math.cos(math.radians(90 - quad))
+            num1, num2 = y0 - figure_box.y0, figure_box.x1 - x0
         elif rotation > 180:
             quad = rotation - 180
-            h1 = (x0 - figure_box.x0) / math.cos(math.radians(quad))
-            h2 = (y0 - figure_box.y0) / math.cos(math.radians(90 - quad))
+            num1, num2 = x0 - figure_box.x0, y0 - figure_box.y0
         elif rotation > 90:
             quad = rotation - 90
-            h1 = (figure_box.y1 - y0) / math.cos(math.radians(quad))
-            h2 = (x0 - figure_box.x0) / math.cos(math.radians(90 - quad))
+            num1, num2 = figure_box.y1 - y0, x0 - figure_box.x0
         else:
-            h1 = (figure_box.x1 - x0) / math.cos(math.radians(rotation))
-            h2 = (figure_box.y1 - y0) / math.cos(math.radians(90 - rotation))
+            quad = rotation
+            num1, num2 = figure_box.x1 - x0, figure_box.y1 - y0
 
+        # A zero denominator means the text runs parallel to the
+        # corresponding side of the box, so that side does not limit the
+        # distance; report infinity for it instead of dividing by zero.
+        den1 = math.cos(math.radians(quad))
+        den2 = math.sin(math.radians(quad))
+        h1 = num1 / den1 if den1 != 0 else np.inf
+        h2 = num2 / den2 if den2 != 0 else np.inf
         return min(h1, h2)
 
     def _get_rendered_text_width(self, text):
