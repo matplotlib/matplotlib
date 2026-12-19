@@ -387,3 +387,17 @@ def draw_quiverkey_setzorder(fig, zorder=None):
 def test_quiverkey_zorder(fig_test, fig_ref, zorder):
     draw_quiverkey_zorder_argument(fig_test, zorder=zorder)
     draw_quiverkey_setzorder(fig_ref, zorder=zorder)
+
+
+@pytest.mark.parametrize("labelpos", ["N", "S", "E", "W"])
+def test_quiverkey_get_window_extent(labelpos):
+    fig, ax = plt.subplots()
+    q = ax.quiver([0], [0], [1], [0])
+    qk = ax.quiverkey(q, 0.5, 0.5, 1, "1 unit", labelpos=labelpos)
+    fig.canvas.draw()
+    bbox = qk.get_window_extent()
+    text_bbox = qk.text.get_window_extent()
+    # The key must enclose its label, and also include the arrow.
+    assert bbox.x0 <= text_bbox.x0 and bbox.x1 >= text_bbox.x1
+    assert bbox.y0 <= text_bbox.y0 and bbox.y1 >= text_bbox.y1
+    assert bbox.width * bbox.height > text_bbox.width * text_bbox.height
