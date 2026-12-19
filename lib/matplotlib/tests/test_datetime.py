@@ -501,11 +501,34 @@ class TestDatetimePlotting:
         ax2.fill_betweenx(y_dates, x_values1, x_values2)
         ax3.fill_betweenx(y_dates, x_dates1, x_dates2)
 
-    @pytest.mark.xfail(reason="Test for hexbin not written yet")
     @mpl.style.context("default")
     def test_hexbin(self):
+        mpl.rcParams["date.converter"] = 'concise'
+        np.random.seed(19680801)
+
+        dates = np.arange(np.datetime64('2022-01-01'), np.datetime64('2023-12-31'),
+                          np.timedelta64(1, 'D'))
+        n = dates.shape[0]
+        x = np.random.standard_normal(n)
+        y = np.random.standard_normal(n)
+
+        fig, (ax1, ax2, ax3) = plt.subplots(3, 1, layout="constrained")
+        ax1.hexbin(dates, y, marginals=True, gridsize=(10, 6))
+        ax2.hexbin(x, dates, marginals=True, gridsize=(10, 6))
+        ax3.hexbin(dates, dates, marginals=True, gridsize=(10, 6))
+
+    @mpl.style.context("default")
+    def test_hexbin_datetime64_extent_raises(self):
+        # hexbin does not unit-convert *extent*; it must be given as floats
+        # (e.g. from mpl.dates.date2num), so datetime64 limits raise.
+        dates = np.arange(np.datetime64('2022-01-01'), np.datetime64('2023-12-31'),
+                          np.timedelta64(1, 'D'))
+        y = np.random.default_rng(19680801).standard_normal(dates.shape[0])
+        extent = [np.datetime64('2022-03-01'), np.datetime64('2023-06-01'), -2, 2]
+
         fig, ax = plt.subplots()
-        ax.hexbin(...)
+        with pytest.raises(TypeError):
+            ax.hexbin(dates, y, gridsize=(10, 6), extent=extent)
 
     @mpl.style.context("default")
     def test_hist(self):
