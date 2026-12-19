@@ -1898,7 +1898,7 @@ class FixedLocator(Locator):
         ticks = self.locs[::step]
         for i in range(1, step):
             ticks1 = self.locs[i::step]
-            if np.abs(ticks1).min() < np.abs(ticks).min():
+            if np.abs(ticks1.astype(float)).min() < np.abs(ticks.astype(float)).min():
                 ticks = ticks1
         return self.raise_if_exceeds(ticks)
 

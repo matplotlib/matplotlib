@@ -599,6 +599,14 @@ class TestFixedLocator:
         ):
             mticker.FixedLocator([value])
 
+    def test_subsampling_int8_min(self):
+        for first in (-128, -127):
+            locs = np.array([first, 0, 1], dtype=np.int8)
+            assert_array_equal(
+                mticker.FixedLocator(locs, nbins=2).tick_values(None, None),
+                [0],
+            )
+
 
 class TestIndexLocator:
     def test_set_params(self):
