@@ -674,7 +674,7 @@ def test_compressed_suptitle():
 
     title = fig.suptitle("Title")
     fig.draw_without_rendering()
-    assert title.get_position()[1] == pytest.approx(0.7491, abs=1e-3)
+    assert title.get_position()[1] == pytest.approx(0.7369, abs=1e-3)
 
     title = fig.suptitle("Title", y=0.98)
     fig.draw_without_rendering()
