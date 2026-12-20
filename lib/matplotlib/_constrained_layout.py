@@ -141,12 +141,8 @@ def do_constrained_layout(fig, h_pad, w_pad,
                 else:
                     _api.warn_external(warn_collapsed)
 
-                if ((suptitle := fig._suptitle) is not None and
-                        suptitle.get_in_layout() and suptitle._autopos):
-                    x, _ = suptitle.get_position()
-                    suptitle.set_position(
-                        (x, layoutgrids[fig].get_inner_bbox().y1 + h_pad))
-                    suptitle.set_verticalalignment('bottom')
+                compress_move_suplabels(layoutgrids[fig], fig, h_pad, w_pad)
+
         else:
             _api.warn_external(warn_collapsed)
         reset_margins(layoutgrids, fig)
@@ -299,6 +295,28 @@ def compress_fixed_aspect(layoutgrids, fig):
     layoutgrids[fig].increase_margin('top', h)
     layoutgrids[fig].increase_margin('bottom', h)
     return layoutgrids
+
+
+def compress_move_suplabels(layoutgrid, fig, h_pad, w_pad):
+    """Move figure level title and labels close to the axes."""
+    for name in ('_suptitle', '_supxlabel', '_supylabel'):
+        suplabel = getattr(fig, name)
+        if suplabel is None or not suplabel.get_in_layout() or not suplabel._autopos:
+            continue
+
+        x, y = suplabel.get_position()
+        match name:
+            case '_suptitle':
+                suplabel.set_position((x, layoutgrid.get_inner_bbox().y1 + h_pad))
+                suplabel.set_verticalalignment('bottom')
+
+            case '_supxlabel':
+                suplabel.set_position((x, layoutgrid.get_inner_bbox().y0 - h_pad))
+                suplabel.set_verticalalignment('top')
+
+            case '_supylabel':
+                suplabel.set_position((layoutgrid.get_inner_bbox().x0 - w_pad, y))
+                suplabel.set_horizontalalignment('right')
 
 
 def get_margin_from_padding(obj, *, w_pad=0, h_pad=0,

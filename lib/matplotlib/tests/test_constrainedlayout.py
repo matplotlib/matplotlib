@@ -685,6 +685,46 @@ def test_compressed_suptitle():
     assert title.get_position()[1] == 0.98
 
 
+def test_compressed_supylabel():
+    fig, ax_arr = plt.subplots(nrows=2, figsize=(4, 4), layout="compressed")
+
+    for ax in ax_arr:
+        ax.axis("equal")
+        ax.set_box_aspect(1)
+
+    label = fig.supylabel("Title")
+    fig.draw_without_rendering()
+    assert label.get_position()[0] == pytest.approx(0.2158, abs=1e-3)
+
+    label = fig.supylabel("Title", x=0.02)
+    fig.draw_without_rendering()
+    assert label.get_position()[0] == 0.02
+
+    label = fig.supylabel("Title", in_layout=False)
+    fig.draw_without_rendering()
+    assert label.get_position()[0] == 0.02
+
+
+def test_compressed_supxlabel():
+    fig, ax_arr = plt.subplots(ncols=2, figsize=(4, 4), layout="compressed")
+
+    for ax in ax_arr:
+        ax.axis("equal")
+        ax.set_box_aspect(1)
+
+    label = fig.supxlabel("Title")
+    fig.draw_without_rendering()
+    assert label.get_position()[1] == pytest.approx(0.3217, abs=1e-3)
+
+    label = fig.supxlabel("Title", y=0.02)
+    fig.draw_without_rendering()
+    assert label.get_position()[1] == 0.02
+
+    label = fig.supxlabel("Title", in_layout=False)
+    fig.draw_without_rendering()
+    assert label.get_position()[1] == 0.01
+
+
 @image_comparison(['test_compressed_suptitle_colorbar.png'], style='mpl20')
 def test_compressed_suptitle_colorbar():
     """Test that colorbars align with axes in compressed layout with suptitle."""
