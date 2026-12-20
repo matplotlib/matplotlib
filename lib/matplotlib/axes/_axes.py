@@ -2845,6 +2845,14 @@ class Axes(_AxesBase):
         -------
         list of `.Annotation`
             A list of `.Annotation` instances for the labels.
+
+        Examples
+        --------
+        Override the automatic label alignment::
+
+            fig, ax = plt.subplots()
+            bars = ax.bar(["A", "B", "C"], [3, 5, 4])
+            ax.bar_label(bars, ha="left", va="top")
         """
         a, b = self.yaxis.get_view_interval()
         y_inverted = a > b
