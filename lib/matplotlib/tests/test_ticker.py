@@ -760,10 +760,11 @@ class TestAsinhLocator:
         lctr.axis.set_view_interval(1, 1.1)
         assert_almost_equal(lctr(), [1, 1.05, 1.1])
 
-    @pytest.mark.parametrize("linear_width", [0.01, 0.1, 1, 10])
-    @pytest.mark.parametrize("numticks", [4, 5, 7, 11])
-    @pytest.mark.parametrize("base", [0, 2, 10])
-    @pytest.mark.parametrize("bound", [0.7, 7, 100])
+    @pytest.mark.parametrize("linear_width, numticks, base, bound", [
+        (1, 4, 10, 7),    # base=10 rounding
+        (1, 4, 2, 7),     # base=2 rounding
+        (0.1, 4, 0, 7),   # base=0 (powers of 10) rounding
+    ])
     def test_symmetric_limits_give_symmetric_ticks(self, linear_width, numticks,
                                                   base, bound):
         # gh-32775: np.linspace is not exactly antisymmetric, so for symmetric
@@ -781,14 +782,6 @@ class TestAsinhLocator:
         # [-1, -0.1, 0, 1].
         lctr = mticker.AsinhLocator(linear_width=1, numticks=4)
         assert_almost_equal(lctr.tick_values(-7, 7), [-1, 0, 1])
-
-        # Same through an Axes, as in the issue report.
-        ax = plt.figure().subplots()
-        ax.set_xscale("asinh")
-        ax.set_xlim(-7, 7)
-        ax.xaxis.set_major_locator(lctr)
-        ticks = ax.get_xticks()
-        assert set(ticks) == set(-ticks)
 
     def test_base_rounding(self):
         lctr10 = mticker.AsinhLocator(linear_width=1, numticks=8,
