@@ -40,5 +40,5 @@ This glossary defines concepts and terminology specific to Matplotlib.
         the ticks and axis label.
 
     Artist
-        The base class for all graphical element that can be drawn.
+        The base class for all graphical elements that can be drawn.
         Examples are Lines, Rectangles, Text, Ticks, Legend, Axes, ...
