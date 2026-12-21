@@ -287,14 +287,43 @@ def compress_fixed_aspect(layoutgrids, fig):
     if gs is None:
         raise ValueError('Cannot do compressed layout if no Axes '
                          'are part of a gridspec.')
-    w = np.sum(extraw) / 2
-    layoutgrids[fig].increase_margin('left', w)
-    layoutgrids[fig].increase_margin('right', w)
 
-    h = np.sum(extrah) / 2
-    layoutgrids[fig].increase_margin('top', h)
-    layoutgrids[fig].increase_margin('bottom', h)
+    w = np.sum(extraw)
+    if w > 0:
+        compress_update_figure_margin(layoutgrids, 'left', 'right', fig, gs, w)
+
+    h = np.sum(extrah)
+    if h > 0:
+        compress_update_figure_margin(layoutgrids, 'top', 'bottom', fig, gs, h)
+
     return layoutgrids
+
+
+def compress_update_figure_margin(layoutgrids, todo1, todo2, fig, gs, delta):
+    """
+    Increase figure margins by delta.  todo1 and todo2 are either 'left' and 'right'
+    or 'top' and 'bottom'.  If possible the new total of the figure margin and outer
+    axes margin will be the same on both sides, so the axes are centered in the figure.
+    """
+    # Space for axes decorations
+    axes_outer1 = layoutgrids[gs].get_margins(todo1, 0)
+    axes_outer2 = layoutgrids[gs].get_margins(todo2, -1)
+
+    # Current total margins on each side of figure
+    current1 = layoutgrids[fig].get_margins(todo1, 0) + axes_outer1
+    current2 = layoutgrids[fig].get_margins(todo2, 0) + axes_outer2
+
+    # Aim to make total margin on each side the same size
+    new_target = (current1 + current2 + delta) / 2
+
+    if new_target < current1:
+        layoutgrids[fig].increase_margin(todo2, delta)
+    elif new_target < current2:
+        layoutgrids[fig].increase_margin(todo1, delta)
+    else:
+        # Increase figure margins on both sides so totals match
+        layoutgrids[fig].edit_margin(todo1, new_target - axes_outer1, 0)
+        layoutgrids[fig].edit_margin(todo2, new_target - axes_outer2, 0)
 
 
 def compress_move_suplabels(layoutgrid, fig, h_pad, w_pad):
