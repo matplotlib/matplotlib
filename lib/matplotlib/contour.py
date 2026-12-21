@@ -1352,8 +1352,12 @@ class ContourSet(mcoll.Collection):
                     paths=[paths[idx]],
                     hatch=self.hatches[idx % len(self.hatches)],
                     array=[self.get_array()[idx]],
-                    linewidths=[self.get_linewidths()[idx % len(self.get_linewidths())]],
-                    linestyles=[self.get_linestyles()[idx % len(self.get_linestyles())]],
+                    linewidths=[
+                        self.get_linewidths()[idx % len(self.get_linewidths())]
+                    ],
+                    linestyles=[
+                        self.get_linestyles()[idx % len(self.get_linestyles())]
+                    ],
                     edgecolors=edgecolors[idx % len(edgecolors)],
                 ):
                     super().draw(renderer)
