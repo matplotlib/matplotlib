@@ -1356,6 +1356,8 @@ class ContourSet(mcoll.Collection):
                 edgecolors=edgecolors[idx % len(edgecolors)],
             ):
                 super().draw(renderer)
+        # Restore facecolors for the full array after per-level draws.
+        self.update_scalarmappable()
 
 
 @_docstring.interpd

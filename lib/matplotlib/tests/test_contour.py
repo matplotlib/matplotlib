@@ -635,6 +635,25 @@ def test_contourf_legend_elements():
                for a, c in zip(artists, expected_colors))
 
 
+@pytest.mark.parametrize("colors", ["none", None])
+def test_contourf_hatched_legend_elements_after_draw(colors):
+    x, y = np.meshgrid(np.linspace(-3, 5, 10), np.linspace(-2, 3, 10))
+    z = np.cos(x) + np.sin(y)
+    fig, ax = plt.subplots()
+    cs = ax.contourf(
+        x, y, z, 5, colors=colors, hatches=[".", "/", "\\", None, "*"]
+    )
+    artists_before, labels_before = cs.legend_elements()
+    fig.canvas.draw()
+    artists_after, labels_after = cs.legend_elements()
+
+    assert labels_after == labels_before
+    assert len(artists_after) == len(artists_before)
+    for a_before, a_after in zip(artists_before, artists_after):
+        assert same_color(a_after.get_facecolor(), a_before.get_facecolor())
+        assert a_after.get_hatch() == a_before.get_hatch()
+
+
 def test_contour_legend_elements():
     x = np.arange(1, 10)
     y = x.reshape(-1, 1)
