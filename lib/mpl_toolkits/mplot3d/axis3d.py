@@ -492,6 +492,13 @@ class Axis(maxis.XAxis):
         edgep1_tickdir = edgep1[tickdir]
         out_tickdir = edgep1_tickdir + tick_out
         in_tickdir = edgep1_tickdir - tick_in
+        # in_tickdir does not always point into the box (it depends on the
+        # view and the ticks position), so take the end nearer the center.
+        inner, outer = sorted([in_tickdir, out_tickdir],
+                              key=lambda v: abs(v - centers[tickdir]))
+        tick_ends = {'inout': (out_tickdir, in_tickdir),
+                     'in': (edgep1_tickdir, inner),
+                     'out': (outer, edgep1_tickdir)}
 
         default_label_offset = 8.  # A rough estimate
         points = deltas_per_point * deltas
@@ -500,13 +507,13 @@ class Axis(maxis.XAxis):
             # 3D ticks stay 'inout' unless set with tick_params, so the
             # xtick.direction rcParam doesn't change existing 3D plots.
             tick_kw = self._major_tick_kw if tick._major else self._minor_tick_kw
-            direction = tick_kw.get('tickdir', 'inout')
+            start, end = tick_ends[tick_kw.get('tickdir', 'inout')]
             # Get tick line positions
             pos = edgep1.copy()
             pos[index] = axis_trans.transform([tick.get_loc()])[0]
-            pos[tickdir] = out_tickdir if direction != 'in' else edgep1_tickdir
+            pos[tickdir] = start
             x1, y1, z1 = proj3d.proj_transform(*pos, self.axes.M)
-            pos[tickdir] = in_tickdir if direction != 'out' else edgep1_tickdir
+            pos[tickdir] = end
             x2, y2, z2 = proj3d.proj_transform(*pos, self.axes.M)
 
             # Get position of label

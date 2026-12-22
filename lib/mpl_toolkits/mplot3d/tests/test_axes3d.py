@@ -1701,32 +1701,35 @@ def test_ax3d_tickcolour():
 
 
 @pytest.mark.parametrize("axis", ["x", "y", "z"])
-def test_tick_direction(axis):
-    # GH#21729
+@pytest.mark.parametrize("position", ["default", "lower", "upper"])
+def test_tick_direction(axis, position):
+    # GH#21729: 'in' ticks point into the box, away from the tick labels.
     def tick_ends(direction=None):
         fig = plt.figure()
         ax = fig.add_subplot(projection='3d')
+        ax_axis = getattr(ax, f"{axis}axis")
+        if position != 'default':
+            ax_axis.set_ticks_position(position)
         if direction is not None:
             ax.tick_params(axis=axis, direction=direction)
         fig.canvas.draw()
-        tick = getattr(ax, f"{axis}axis").get_major_ticks()[1]
-        return np.column_stack(tick.tick1line.get_data())  # outer end, inner end
+        tick = ax_axis.get_major_ticks()[1]
+        # signed distance of each tick end from the axis line, > 0 on the
+        # side of the tick label
+        p0, p1 = np.column_stack(ax_axis.line.get_data())
+        normal = np.array([p0[1] - p1[1], p1[0] - p0[0]])
+        side = np.sign(normal @ (np.array(tick.label1.get_position()) - p0))
+        return side * (np.column_stack(tick.tick1line.get_data()) - p0) @ normal
 
-    outer, inner = tick_ends()
+    inout = tick_ends()
+    assert inout.min() < 0 < inout.max()
     with mpl.rc_context({'xtick.direction': 'in', 'ytick.direction': 'in'}):
-        np.testing.assert_allclose(tick_ends(), [outer, inner])
-    np.testing.assert_allclose(tick_ends('inout'), [outer, inner])
-
-    edge, in_end = tick_ends('in')
-    out_end, edge2 = tick_ends('out')
-    np.testing.assert_allclose(in_end, inner)
-    np.testing.assert_allclose(out_end, outer)
-    np.testing.assert_allclose(edge, edge2)
-    # the axis edge lies on the default tick, between its two ends
-    assert np.hypot(*(outer - edge)) > 0 and np.hypot(*(edge - inner)) > 0
-    np.testing.assert_allclose(
-        np.hypot(*(outer - edge)) + np.hypot(*(edge - inner)),
-        np.hypot(*(outer - inner)))
+        np.testing.assert_allclose(tick_ends(), inout)
+    np.testing.assert_allclose(tick_ends('inout'), inout)
+    np.testing.assert_allclose(np.sort(tick_ends('in')), [inout.min(), 0],
+                               atol=1e-12)
+    np.testing.assert_allclose(np.sort(tick_ends('out')), [0, inout.max()],
+                               atol=1e-12)
 
 
 @check_figures_equal()
