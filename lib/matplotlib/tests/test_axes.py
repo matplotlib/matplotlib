@@ -10172,6 +10172,14 @@ def test_ecdf(fig_test, fig_ref):
                     ds="steps-post", ls=":")
 
 
+def test_ecdf_pandas_weights(pd):
+    df = pd.DataFrame({"x": [3, 1, 2], "w": [1, 2, 5]}, index=[10, 11, 12])
+    fig, ax = plt.subplots()
+    line = ax.ecdf("x", weights="w", data=df)
+    np.testing.assert_allclose(line.get_xdata(), [1, 1, 2, 3])
+    np.testing.assert_allclose(line.get_ydata(), [0, 2/8, 7/8, 1])
+
+
 def test_ecdf_invalid():
     with pytest.raises(ValueError):
         plt.ecdf([1, np.nan])
