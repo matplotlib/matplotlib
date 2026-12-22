@@ -69,6 +69,32 @@ def test_date2num_NaT_scalar(units):
     assert np.isnan(tmpl)
 
 
+@pytest.mark.parametrize("kind", ["index", "series", "array"])
+def test_date2num_pandas_timezone_does_not_box(pd, monkeypatch, kind):
+    utc = [
+        datetime.datetime(2024, 11, 3, 5, 30, tzinfo=datetime.timezone.utc),
+        datetime.datetime(2024, 11, 3, 6, 30, tzinfo=datetime.timezone.utc),
+    ]
+    index = pd.DatetimeIndex(utc).tz_convert(zoneinfo.ZoneInfo("America/New_York"))
+    # The same local clock time occurs at two distinct instants during the fold.
+    assert index[0].hour == index[1].hour == 1
+    assert index[0].utcoffset() != index[1].utcoffset()
+    data = {"index": index, "series": pd.Series(index), "array": index.array}[kind]
+
+    seen = []
+    original = pd.arrays.DatetimeArray.to_numpy
+
+    def record_dtype(self, dtype=None, *args, **kwargs):
+        seen.append(None if dtype is None else np.dtype(dtype))
+        return original(self, dtype, *args, **kwargs)
+
+    monkeypatch.setattr(pd.arrays.DatetimeArray, "to_numpy", record_dtype)
+    expected = np.array([d.timestamp() / 86400 for d in utc])
+    np.testing.assert_array_equal(mdates.date2num(data), expected)
+    assert all(dtype is not None and np.issubdtype(dtype, np.datetime64)
+               for dtype in seen)
+
+
 def test_date2num_masked():
     # Without tzinfo
     base = datetime.datetime(2022, 12, 15)
