@@ -751,6 +751,8 @@ class ScalarFormatter(Formatter):
 
     def format_data(self, value):
         # docstring inherited
+        if value == 0:  # log10 is undefined at zero.
+            return self._format_maybe_minus_and_locale("%d", 0)
         e = math.floor(math.log10(abs(value)))
         s = round(value / 10**e, 10)
         significand = self._format_maybe_minus_and_locale(

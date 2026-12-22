@@ -834,6 +834,8 @@ class TestScalarFormatter:
     ]
 
     format_data = [
+        (0, "0"),
+        (-0.0, "0"),
         (.1, "1e-1"),
         (.11, "1.1e-1"),
         (1e8, "1e8"),
