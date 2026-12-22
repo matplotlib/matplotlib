@@ -403,7 +403,8 @@ def datestr2num(d, default=None):
 
 def _unpack_pandas_datetime64(d):
     """Use Pandas' UTC ndarray for ordinary homogeneous timezone data."""
-    if not type(d).__module__.startswith("pandas."):
+    module = type(d).__module__
+    if module != "pandas" and not module.startswith("pandas."):
         return d
     pd = sys.modules.get("pandas")
     if (pd is None
