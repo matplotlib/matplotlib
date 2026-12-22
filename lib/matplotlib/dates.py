@@ -177,6 +177,7 @@ import datetime
 import functools
 import logging
 import re
+import sys
 import zoneinfo
 
 from dateutil.rrule import (rrule, MO, TU, WE, TH, FR, SA, SU, YEARLY,
@@ -400,6 +401,38 @@ def datestr2num(d, default=None):
         return date2num(_dateutil_parser_parse_np_vectorized(d))
 
 
+def _unpack_pandas_datetime64(d):
+    """Use Pandas' UTC ndarray for ordinary homogeneous timezone data."""
+    if not type(d).__module__.startswith("pandas."):
+        return d
+    pd = sys.modules.get("pandas")
+    if (pd is None
+            or type(d) not in (pd.Series, pd.DatetimeIndex, pd.arrays.DatetimeArray)
+            or d.ndim != 1 or not d.size
+            or not isinstance(d.dtype, pd.DatetimeTZDtype)):
+        return d
+    tz = d.dtype.tz
+    pytz = sys.modules.get("pytz")
+    if (type(tz) not in (datetime.timezone, zoneinfo.ZoneInfo)
+            and not (pytz is not None and (
+                tz is pytz.UTC or type(tz).__module__ == "pytz.tzfile"
+            ))):
+        return d
+
+    # Retain the object path for NaT and for wide dates near or beyond the
+    # boundaries of the standard datetime calendar. For ns the range is safe.
+    unit = d.dtype.unit
+    if unit == "ns":
+        dates = d.to_numpy(dtype="datetime64[us]")
+        return d if np.isnat(dates.min()) else dates
+    dates = d.to_numpy(dtype=f"datetime64[{unit}]")
+    lo, hi = dates.min(), dates.max()
+    if (np.isnat(lo) or lo < np.datetime64("0002", unit)
+            or hi >= np.datetime64("9999", unit)):
+        return d
+    return dates.astype("datetime64[us]", copy=False)
+
+
 def date2num(d):
     """
     Convert datetime objects to Matplotlib dates.
@@ -422,7 +455,7 @@ def date2num(d):
     For details see the module docstring.
     """
     # Unpack in case of e.g. Pandas or xarray object
-    d = cbook._unpack_to_numpy(d)
+    d = cbook._unpack_to_numpy(_unpack_pandas_datetime64(d))
 
     # make an iterable, but save state to unpack later:
     iterable = np.iterable(d)
