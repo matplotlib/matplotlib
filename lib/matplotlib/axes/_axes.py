@@ -68,6 +68,13 @@ def _make_axes_method(func):
     return func
 
 
+def _get_clipped_extent(artist, renderer):
+    # Module-level (not a lambda in bar_label) so that figures can be pickled.
+    return (mtransforms.Bbox.intersection(artist.get_window_extent(renderer),
+                                          artist.get_clip_box())
+            or mtransforms.Bbox.null())
+
+
 class _GroupedBarReturn:
     """
     A provisional result object for `.Axes.grouped_bar`.
@@ -2907,12 +2914,7 @@ class Axes(_AxesBase):
 
             if label_type == "center":
                 xy = (0.5, 0.5)
-                kwargs["xycoords"] = (
-                    lambda r, b=bar:
-                        mtransforms.Bbox.intersection(
-                            b.get_window_extent(r), b.get_clip_box()
-                        ) or mtransforms.Bbox.null()
-                )
+                kwargs["xycoords"] = functools.partial(_get_clipped_extent, bar)
             else:  # edge
                 if orientation == "vertical":
                     xy = xc, endpt
