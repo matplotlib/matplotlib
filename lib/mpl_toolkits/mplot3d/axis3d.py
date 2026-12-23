@@ -407,32 +407,14 @@ class Axis(maxis.XAxis):
         """
         _api.check_in_list(('upper', 'lower', 'default'), position=position)
 
-        # TODO: Move somewhere else where it's triggered less:
-        tickdirs_base = [v["tickdir"] for v in self._AXINFO.values()]  # default
-        elev_mod = np.mod(self.axes.elev + 180, 360) - 180
-        azim_mod = np.mod(self.axes.azim, 360)
-        if position == 'upper':
-            if elev_mod >= 0:
-                tickdirs_base = [2, 2, 0]
-            else:
-                tickdirs_base = [1, 0, 0]
-            if 0 <= azim_mod < 180:
-                tickdirs_base[2] = 1
-        elif position == 'lower':
-            if elev_mod >= 0:
-                tickdirs_base = [1, 0, 1]
-            else:
-                tickdirs_base = [2, 2, 1]
-            if 0 <= azim_mod < 180:
-                tickdirs_base[2] = 0
-        info_i = [v["i"] for v in self._AXINFO.values()]
-
-        i = self._axinfo["i"]
-        vert_ax = self.axes._vertical_axis
-        j = vert_ax - 2
-        # default: tickdir = [[1, 2, 1], [2, 2, 0], [1, 0, 0]][vert_ax][i]
-        tickdir = np.roll(info_i, -j)[np.roll(tickdirs_base, j)][i]
-        return tickdir
+        mins, maxs, _, highs = self._get_coord_info()
+        minmax = np.where(highs, maxs, mins)
+        maxmin = np.where(~highs, maxs, mins)
+        edgep1, _ = self._get_axis_line_edge_points(minmax, maxmin, position)
+        # The axis line lies on exactly one of the other two axes' panes. Its grid
+        # lines on that pane, and so the ticks, run along the remaining direction.
+        i, j = np.delete([0, 1, 2], self._axinfo["i"])
+        return i if edgep1[i] != minmax[i] else j
 
     def active_pane(self):
         mins, maxs, tc, highs = self._get_coord_info()
