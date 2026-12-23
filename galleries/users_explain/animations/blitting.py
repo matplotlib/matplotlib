@@ -85,6 +85,16 @@ ax.draw_artist(ln)
 # renderer to the GUI framework so you can see it
 fig.canvas.blit(fig.bbox)
 
+
+def on_draw(event):
+    """Callback to register with 'draw_event' so animated artists stay visible on redraws."""
+    global bg
+    bg = fig.canvas.copy_from_bbox(fig.bbox)
+    ax.draw_artist(ln)
+
+
+fig.canvas.mpl_connect("draw_event", on_draw)
+
 for j in range(100):
     # reset the background back in the canvas state, screen unchanged
     fig.canvas.restore_region(bg)
