@@ -2869,6 +2869,11 @@ class Axes(_AxesBase):
             barlinecols = lines[2]  # 0: data_line, 1: caplines, 2: barlinecols
             barlinecol = barlinecols[0]  # the "LineCollection" of error bars
             errs = barlinecol.get_segments()
+            # Restore skipped positions so each segment lines up with its bar.
+            mask = getattr(errorbar, "_errorevery_mask", None)
+            if mask is not None:
+                segments = iter(errs)
+                errs = [next(segments) if show else None for show in mask]
         else:
             errs = []
 
@@ -4359,6 +4364,8 @@ or pandas.DataFrame
             (data_line, tuple(caplines), tuple(barcols)),
             has_xerr=(xerr is not None), has_yerr=(yerr is not None),
             label=label)
+        if not everymask.all():
+            errorbar_container._errorevery_mask = everymask
         self.add_container(errorbar_container)
 
         return errorbar_container  # (l0, caplines, barcols)

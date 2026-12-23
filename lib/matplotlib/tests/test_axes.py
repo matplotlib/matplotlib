@@ -9586,6 +9586,22 @@ def test_centered_bar_label_label_beyond_limits():
     fig.draw_without_rendering()
 
 
+@pytest.mark.parametrize("errorevery, expected", [
+    (2, [11, -20, 33]),
+    ((1, 2), [10, -22, 30]),
+])
+@pytest.mark.parametrize("horizontal", [False, True])
+def test_bar_label_errorevery(horizontal, errorevery, expected):
+    ax = plt.gca()
+    bar = ax.barh if horizontal else ax.bar
+    errors = {"xerr" if horizontal else "yerr": [1, 2, 3]}
+    bars = bar([0, 1, 2], [10, -20, 30], **errors,
+               error_kw={"errorevery": errorevery})
+    labels = ax.bar_label(bars)
+    axis = 0 if horizontal else 1
+    assert [label.xy[axis] for label in labels] == expected
+
+
 def test_bar_label_location_errorbars():
     ax = plt.gca()
     xs, heights = [1, 2], [3, -4]
