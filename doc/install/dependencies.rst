@@ -238,7 +238,7 @@ means that the dependencies must be explicitly installed, either by :ref:`creati
 
 - `meson-python <https://meson-python.readthedocs.io/>`_ (>= 0.18.0).
 - `PyBind11 <https://pypi.org/project/pybind11/>`_ (>= 3.0.0). Used to connect C/C++ code
-  with Python.
+  to Python.
 - `setuptools_scm <https://pypi.org/project/setuptools-scm/>`_ (>= 7).  Used to
   update the reported ``mpl.__version__`` based on the current git commit.
   Also a runtime dependency for editable installs.

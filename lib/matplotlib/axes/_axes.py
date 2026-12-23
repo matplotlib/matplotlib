@@ -2837,21 +2837,15 @@ class Axes(_AxesBase):
 
         **kwargs
             Any remaining keyword arguments are passed through to
-            `.Axes.annotate`. The alignment parameters (
-            *horizontalalignment* / *ha*, *verticalalignment* / *va*) are
-            not supported because the labels are automatically aligned to
-            the bars.
+            `.Axes.annotate`. The alignment parameters
+            (*horizontalalignment* / *ha*, *verticalalignment* / *va*)
+            override the default automatic alignment when provided.
 
         Returns
         -------
         list of `.Annotation`
             A list of `.Annotation` instances for the labels.
         """
-        for key in ['horizontalalignment', 'ha', 'verticalalignment', 'va']:
-            if key in kwargs:
-                raise ValueError(
-                    f"Passing {key!r} to bar_label() is not supported.")
-
         a, b = self.yaxis.get_view_interval()
         y_inverted = a > b
         c, d = self.xaxis.get_view_interval()
@@ -2958,9 +2952,14 @@ class Axes(_AxesBase):
                     lbl = fmt(dat)
                 else:
                     raise TypeError("fmt must be a str or callable")
+            ann_kwargs = dict(kwargs)
+            if 'ha' not in ann_kwargs and 'horizontalalignment' not in ann_kwargs:
+                ann_kwargs['ha'] = ha
+            if 'va' not in ann_kwargs and 'verticalalignment' not in ann_kwargs:
+                ann_kwargs['va'] = va
             annotation = self.annotate(lbl,
                                        xy, xytext, textcoords="offset points",
-                                       ha=ha, va=va, **kwargs)
+                                       **ann_kwargs)
             annotations.append(annotation)
 
         return annotations
@@ -6615,7 +6614,7 @@ or pandas.DataFrame
 
             pcolor([X, Y,] C, /, **kwargs)
 
-        *X* and *Y* can be used to specify the corners of the quadrilaterals.
+        *X* and *Y* can be used to specify the corners or centers of the quadrilaterals.
 
         The arguments *X*, *Y*, *C* are positional-only.
 
@@ -6649,29 +6648,40 @@ or pandas.DataFrame
             the mesh data.
 
         X, Y : array-like, optional
-            The coordinates of the corners of quadrilaterals of a pcolormesh::
+            The coordinates of the corners or centers of quadrilaterals of a
+            pcolormesh.
 
-                (X[i+1, j], Y[i+1, j])       (X[i+1, j+1], Y[i+1, j+1])
+            For the basic case where all the quadrilaterals are rectangular, *X* and
+            *Y* can be 1D::
+
+                        (X[j], Y[i+1])       (X[j+1], Y[i+1])
                                       ●╶───╴●
                                       │     │
+                                      ●╶───╴●
+                          (X[j], Y[i])       (X[j+1], Y[i])
+
+            *X* and *Y* may also be 2D arrays, which enables specifying arbitrary
+            quadrilaterals::
+
+                  (X[i+1, j], Y[i+1, j])       (X[i+1, j+1], Y[i+1, j+1])
+                                        ●╶───╴●
+                                       /     /
                                       ●╶───╴●
                     (X[i, j], Y[i, j])       (X[i, j+1], Y[i, j+1])
 
             Note that the column index corresponds to the x-coordinate, and
             the row index corresponds to y. For details, see the
-            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.
+            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.  The
+            supported shapes are therefore:
 
-            If ``shading='flat'`` the dimensions of *X* and *Y* should be one
-            greater than those of *C*, otherwise a TypeError is raised.  The
-            quadrilateral is colored due to the value at ``C[i, j]``.
+            - For corners: *X* has shape (N+1,) or (M+1, N+1) and *Y* has shape
+              (M+1,) or (M+1, N+1).  ``C[i, j]`` colors the quadrilateral between
+              corners ``[i, j]`` and ``[i+1, j+1]``.
+            - For centers: *X* has shape (N,) or (M, N) and *Y* has shape (M,) or
+              (M, N).  ``C[i, j]`` is centered on ``(X[i, j], Y[i, j])``.
 
-            If ``shading='nearest'``, the dimensions of *X* and *Y* should be
-            the same as those of *C* (if not, a TypeError will be raised). The
-            color ``C[i, j]`` will be centered on ``(X[i, j], Y[i, j])``.
-
-            If *X* and/or *Y* are 1-D arrays or column vectors they will be
-            expanded as needed into the appropriate 2D arrays, making a
-            rectangular grid.
+            The shapes of *X*, *Y* and *C* determine which case applies; see
+            *shading* to control this explicitly.
 
         shading : {'flat', 'nearest', 'auto'}, default: :rc:`pcolor.shading`
             The fill style for the quadrilateral. Possible values:
@@ -6834,7 +6844,7 @@ or pandas.DataFrame
 
             pcolormesh([X, Y,] C, /, **kwargs)
 
-        *X* and *Y* can be used to specify the corners of the quadrilaterals.
+        *X* and *Y* can be used to specify the corners or centers of the quadrilaterals.
 
         The arguments *X*, *Y*, *C* are positional-only.
 
@@ -6866,37 +6876,41 @@ or pandas.DataFrame
             the mesh data.
 
         X, Y : array-like, optional
-            The coordinates of the corners of quadrilaterals of a pcolormesh::
+            The coordinates of the corners or centers of quadrilaterals of a
+            pcolormesh.
 
-                (X[i+1, j], Y[i+1, j])       (X[i+1, j+1], Y[i+1, j+1])
+            For the basic case where all the quadrilaterals are rectangular, *X* and
+            *Y* can be 1D::
+
+                        (X[j], Y[i+1])       (X[j+1], Y[i+1])
                                       ●╶───╴●
                                       │     │
+                                      ●╶───╴●
+                          (X[j], Y[i])       (X[j+1], Y[i])
+
+            *X* and *Y* may also be 2D arrays, which enables specifying arbitrary
+            quadrilaterals::
+
+                  (X[i+1, j], Y[i+1, j])       (X[i+1, j+1], Y[i+1, j+1])
+                                        ●╶───╴●
+                                       /     /
                                       ●╶───╴●
                     (X[i, j], Y[i, j])       (X[i, j+1], Y[i, j+1])
 
             Note that the column index corresponds to the x-coordinate, and
             the row index corresponds to y. For details, see the
-            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.
+            :ref:`Notes <axes-pcolormesh-grid-orientation>` section below.  The
+            supported shapes are therefore:
 
-            If ``shading='flat'`` the dimensions of *X* and *Y* should be one
-            greater than those of *C*, otherwise a TypeError is raised. The
-            quadrilateral is colored due to the value at ``C[i, j]``.
+            - For corners: *X* has shape (N+1,) or (M+1, N+1) and *Y* has shape
+              (M+1,) or (M+1, N+1).  ``C[i, j]`` colors the quadrilateral between
+              corners ``[i, j]`` and ``[i+1, j+1]``.
+            - For centers: *X* has shape (N,) or (M, N) and *Y* has shape (M,) or
+              (M, N).  ``C[i, j]`` is centered on ``(X[i, j], Y[i, j])``.
 
-            If ``shading='nearest'`` the dimensions of *X* and *Y* should be
-            the same as those of *C*, otherwise a TypeError is raised. The
-            color ``C[i, j]`` is centered on ``(X[i, j], Y[i, j])``.
+            The shapes of *X*, *Y* and *C* determine which case applies; see
+            *shading* to control this explicitly.
 
-            If ``shading='gouraud'`` the dimensions of *X* and *Y* should be
-            the same as those of *C* or be one greater than those of *C*,
-            otherwise a TypeError is raised. If the dimensions of *X* and *Y*
-            are one greater, they are internally converted to match the shape
-            of *C* by replacing each quadrilateral with a point at its center,
-            computed as the average of their four corners. In both cases a
-            smooth interpolation is carried out between the quadrilateral corners.
-
-            If *X* and/or *Y* are 1-D arrays or column vectors they will be
-            expanded as needed into the appropriate 2D arrays, making a
-            rectangular grid.
 
         %(multi_cmap_doc)s
 

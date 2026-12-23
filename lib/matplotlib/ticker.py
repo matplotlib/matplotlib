@@ -3,7 +3,7 @@ Tick locating and formatting
 ============================
 
 This module contains classes for configuring tick locating and formatting.
-Generic tick locators and formatters are provided, as well as domain specific
+Generic tick locators and formatters are provided, as well as domain-specific
 custom ones.
 
 Although the locators know nothing about major or minor ticks, they are used

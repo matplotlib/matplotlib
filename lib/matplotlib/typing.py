@@ -12,8 +12,8 @@ downstream libraries.
 """
 from collections.abc import Hashable, Sequence
 import pathlib
-from typing import Any, Literal
-from collections.abc import Callable, Mapping
+from typing import Any, Literal, Protocol
+from collections.abc import Callable, Iterator, Mapping
 
 from . import path
 from ._enums import JoinStyle, CapStyle
@@ -22,7 +22,14 @@ from .backend_bases import RendererBase
 from .markers import MarkerStyle
 from .transforms import Bbox, Transform
 
-type DataParamType = Mapping[str, Any] | None
+
+class _TableLike(Protocol):
+    # e.g. pandas.DataFrame or a structured array, which aren't Mappings.
+    def __getitem__(self, key: str, /) -> Any: ...
+    def __iter__(self) -> Iterator[Any]: ...
+
+
+type DataParamType = Mapping[str, Any] | _TableLike | None
 """The type of the *data* parameter in plotting functions."""
 
 type RGBColorType = tuple[float, float, float] | str
@@ -423,6 +430,8 @@ type RcKeyType = Literal[
     "lines.scale_dashes",
     "lines.solid_capstyle",
     "lines.solid_joinstyle",
+    "macos.appearance",
+    "macos.window_mode",
     "macosx.window_mode",
     "markers.fillstyle",
     "mathtext.bf",
@@ -576,6 +585,7 @@ type RcGroupKeyType = Literal[
     "keymap",
     "legend",
     "lines",
+    "macos",
     "macosx",
     "markers",
     "mathtext",

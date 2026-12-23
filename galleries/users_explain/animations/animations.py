@@ -171,7 +171,7 @@ plt.show()
 # =================
 #
 # Animation objects can be saved to disk using various multimedia writers
-# (ex: Pillow, *ffpmeg*, *imagemagick*). Not all video formats are supported
+# (ex: Pillow, *FFmpeg*, *ImageMagick*). Not all video formats are supported
 # by all writers. There are 4 major types of writers:
 #
 # - `~matplotlib.animation.PillowWriter` - Uses the Pillow library to
@@ -219,7 +219,7 @@ plt.show()
 # To save animations using any of the writers, we can use the
 # `.animation.Animation.save` method. It takes the *filename* that we want to
 # save the animation as and the *writer*, which is either a string or a writer
-# object. It also takes an *fps* argument. This argument is different than the
+# object. It also takes an *fps* argument. This argument differs from the
 # *interval* argument that `~.animation.FuncAnimation` or
 # `~.animation.ArtistAnimation` uses. *fps* determines the frame rate that the
 # **saved** animation uses, whereas *interval* determines the frame rate that

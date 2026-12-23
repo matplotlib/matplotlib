@@ -494,6 +494,8 @@ def _get_executable_info(name):
         return info
     elif name == "python":  # Used to test timeout
         return impl([sys.executable, "--version"], "(?m)^Python(?: .*)? (.+)", "3")
+    elif name == "pdflatex":
+        return impl(["pdflatex", "-version"], r"pdfTeX .*-(\d+\.\d+\.\d+)")
     else:
         raise ValueError(f"Unknown executable: {name!r}")
 
@@ -1232,8 +1234,9 @@ def use(backend, *, force=True):
         backend names, which are case-insensitive:
 
         - interactive backends:
-          GTK3Agg, GTK3Cairo, GTK4Agg, GTK4Cairo, MacOSX, nbAgg, notebook, QtAgg,
-          QtCairo, TkAgg, TkCairo, WebAgg, WX, WXAgg, WXCairo, Qt5Agg, Qt5Cairo
+          GTK3Agg, GTK3Cairo, GTK4Agg, GTK4Cairo, macOS, MacOSX,
+          nbAgg, notebook, QtAgg, QtCairo, TkAgg, TkCairo, WebAgg, WX, WXAgg,
+          WXCairo, Qt5Agg, Qt5Cairo
 
         - non-interactive backends:
           agg, cairo, pdf, pgf, ps, svg, template

@@ -1021,6 +1021,13 @@ def test_ft2font_get_path():
     np.testing.assert_array_equal(codes, expected_codes)
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS Helvetica only")
+def test_fallback_to_auto_hinter():
+    fig = plt.figure(figsize=(2, 1))
+    fig.text(0.1, 0.5, "yield", fontfamily="Helvetica", fontsize=5)
+    fig.savefig(io.BytesIO(), format="png")
+
+
 @pytest.mark.parametrize('fmt', ['pdf', 'png', 'ps', 'raw', 'svg'])
 def test_fallback_smoke(fmt):
     fonts, test_str = _gen_multi_font_text()
@@ -1122,3 +1129,25 @@ def test_layout_cache_fallback_size():
             item.ft_object.set_size(40, 100)
             break
     assert [item.x for item in items()] != first
+
+
+def test_layout_direction():
+    # Direction decides which side the Latin word lands on.
+    ft = fm.get_font(fm.findfont('DejaVu Sans'))
+    ft.set_size(12, 72)
+
+    def latin_left(text, direction):
+        items = ft._layout(text, ft2font.LoadFlags.DEFAULT, direction=direction)
+        latin = [item.x for item in items if item.char.isascii() and item.char != ' ']
+        urdu = [item.x for item in items if not item.char.isascii()]
+        return max(latin) < min(urdu)
+
+    Direction = ft2font.Direction
+    assert latin_left('Python اردو', Direction.DEFAULT)
+    assert not latin_left('Python اردو', Direction.RTL)  # Also checks the cache.
+    assert latin_left('اردو Python', Direction.DEFAULT)
+    assert not latin_left('اردو Python', Direction.LTR)
+
+    ft.set_text('Python اردو', direction=Direction.RTL)
+    with pytest.raises(TypeError):
+        ft.set_text('Python اردو', direction='rtl')

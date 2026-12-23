@@ -1204,8 +1204,7 @@ class Colorbar:
                 self._set_scale('function', functions=funcs)
             elif self.spacing == 'proportional':
                 self._set_scale('linear')
-        elif getattr(self.norm, '_scale', None):
-            # use the norm's scale (if it exists and is not None):
+        elif self.norm._scale is not None:
             self._set_scale(self.norm._scale)
         elif type(self.norm) is colors.Normalize:
             # plain Normalize:

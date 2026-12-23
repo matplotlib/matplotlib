@@ -84,7 +84,7 @@ plt.show()                           # Show the figure.
 # provide scales for the data in the Axes. Each :class:`~.axes.Axes` also
 # has a title
 # (set via :meth:`~matplotlib.axes.Axes.set_title`), an x-label (set via
-# :meth:`~matplotlib.axes.Axes.set_xlabel`), and a y-label set via
+# :meth:`~matplotlib.axes.Axes.set_xlabel`), and a y-label (set via
 # :meth:`~matplotlib.axes.Axes.set_ylabel`).
 #
 # The `~.axes.Axes` methods are the primary interface for configuring
@@ -209,20 +209,19 @@ plt.legend()
 #    You may find older examples that use the ``pylab`` interface,
 #    via ``from pylab import *``. This approach is strongly deprecated.
 #
-# Making a helper functions
-# -------------------------
+# Making a helper function
+# ------------------------
 #
 # If you need to make the same plots over and over again with different data
 # sets, or want to easily wrap Matplotlib methods, use the recommended
-# signature function below.
+# function signature below.
 
 
 def my_plotter(ax, data1, data2, param_dict):
     """
     A helper function to make a graph.
     """
-    out = ax.plot(data1, data2, **param_dict)
-    return out
+    return ax.plot(data1, data2, **param_dict)
 
 # %%
 # which you would then use twice to populate two subplots:
@@ -233,7 +232,7 @@ my_plotter(ax1, data1, data2, {'marker': 'x'})
 my_plotter(ax2, data3, data4, {'marker': 'o'})
 
 # %%
-# Note that if you want to install these as a python package, or any other
+# Note that if you want to install these as a Python package, or any other
 # customizations you could use one of the many templates on the web;
 # Matplotlib has one at `mpl-cookiecutter
 # <https://github.com/matplotlib/matplotlib-extension-cookiecutter>`_

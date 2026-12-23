@@ -323,7 +323,11 @@ jobs:
           if [[ "${{ matrix.python-version }}" == 3.15* ]]; then
             export PYTEST_ADDOPTS="-k 'not test_backends_interactive'"
           fi
-          pytest -rfEsXR -n auto \
+          # -noreset: pytest-xvfb (via pyvirtualdisplay) never reads Xvfb's stderr
+          # pipe; on ubuntu-24.04 each server reset adds ~1 KiB of xkbcomp warnings
+          # to it, and once it is full (~56 resets) xkbcomp and Xvfb deadlock,
+          # blocking all GUI tests.
+          pytest -rfEsXR -n auto -o xvfb_args=-noreset \
             --maxfail=50 --timeout=300 --durations=25 \
             --cov-report=xml --cov=lib --log-level=DEBUG --color=yes
 
