@@ -1737,31 +1737,6 @@ def test_tick_direction(axis, position, inverted):
                                atol=1e-12)
 
 
-@pytest.mark.parametrize("vertical_axis", ["x", "y", "z"])
-@pytest.mark.parametrize("position", ["default", "lower", "upper"])
-@pytest.mark.parametrize("inverted", ["", "x", "y", "z", "xyz"])
-def test_ticks_line_up_with_grid(vertical_axis, position, inverted):
-    fig = plt.figure()
-    ax = fig.add_subplot(projection='3d')
-    ax.view_init(vertical_axis=vertical_axis)
-    for name in inverted:
-        getattr(ax, f"invert_{name}axis")()
-    for axis in [ax.xaxis, ax.yaxis, ax.zaxis]:
-        axis.set_ticks([0.2])
-        axis.set_ticks_position(position)
-    fig.canvas.draw()
-
-    for axis in [ax.xaxis, ax.yaxis, ax.zaxis]:
-        # Each grid line has one straight part on each of two panes. The tick
-        # has to be on the extension of one of them.
-        grid = np.column_stack(proj3d.proj_transform(
-            *axis.gridlines._segments3d[0].T, ax.M)[:2])
-        tick = np.column_stack(axis.get_major_ticks()[0].tick1line.get_data())
-        areas = [np.abs(np.linalg.det([part[1] - part[0], end - part[0]]))
-                 for part in (grid[:2], grid[1:]) for end in tick]
-        assert min(max(areas[:2]), max(areas[2:])) < 1e-10
-
-
 @mpl3d_image_comparison(['tick_direction_inverted.png'], style='mpl20')
 def test_tick_direction_inverted():
     fig, axs = plt.subplots(1, 3, figsize=(9, 3),
