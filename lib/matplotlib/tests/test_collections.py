@@ -66,7 +66,7 @@ def generate_EventCollection_plot():
     return ax, coll, props
 
 
-@image_comparison(['EventCollection_plot__default.png'])
+@image_comparison(['EventCollection_plot__default.png'], style='mpl20')
 def test__EventCollection__get_props():
     _, coll, props = generate_EventCollection_plot()
     # check that the default segments have the correct coordinates
@@ -92,7 +92,7 @@ def test__EventCollection__get_props():
         np.testing.assert_array_equal(color, props['color'])
 
 
-@image_comparison(['EventCollection_plot__set_positions.png'])
+@image_comparison(['EventCollection_plot__set_positions.png'], style='mpl20')
 def test__EventCollection__set_positions():
     splt, coll, props = generate_EventCollection_plot()
     new_positions = np.hstack([props['positions'], props['extra_positions']])
@@ -106,7 +106,7 @@ def test__EventCollection__set_positions():
     splt.set_xlim(-1, 90)
 
 
-@image_comparison(['EventCollection_plot__add_positions.png'])
+@image_comparison(['EventCollection_plot__add_positions.png'], style='mpl20')
 def test__EventCollection__add_positions():
     splt, coll, props = generate_EventCollection_plot()
     new_positions = np.hstack([props['positions'],
@@ -124,7 +124,7 @@ def test__EventCollection__add_positions():
     splt.set_xlim(-1, 35)
 
 
-@image_comparison(['EventCollection_plot__append_positions.png'])
+@image_comparison(['EventCollection_plot__append_positions.png'], style='mpl20')
 def test__EventCollection__append_positions():
     splt, coll, props = generate_EventCollection_plot()
     new_positions = np.hstack([props['positions'],
@@ -140,7 +140,7 @@ def test__EventCollection__append_positions():
     splt.set_xlim(-1, 90)
 
 
-@image_comparison(['EventCollection_plot__extend_positions.png'])
+@image_comparison(['EventCollection_plot__extend_positions.png'], style='mpl20')
 def test__EventCollection__extend_positions():
     splt, coll, props = generate_EventCollection_plot()
     new_positions = np.hstack([props['positions'],
@@ -156,7 +156,7 @@ def test__EventCollection__extend_positions():
     splt.set_xlim(-1, 90)
 
 
-@image_comparison(['EventCollection_plot__switch_orientation.png'])
+@image_comparison(['EventCollection_plot__switch_orientation.png'], style='mpl20')
 def test__EventCollection__switch_orientation():
     splt, coll, props = generate_EventCollection_plot()
     new_orientation = 'vertical'
@@ -173,7 +173,7 @@ def test__EventCollection__switch_orientation():
     splt.set_xlim(0, 2)
 
 
-@image_comparison(['EventCollection_plot__switch_orientation__2x.png'])
+@image_comparison(['EventCollection_plot__switch_orientation__2x.png'], style='mpl20')
 def test__EventCollection__switch_orientation_2x():
     """
     Check that calling switch_orientation twice sets the orientation back to
@@ -194,7 +194,7 @@ def test__EventCollection__switch_orientation_2x():
     splt.set_title('EventCollection: switch_orientation 2x')
 
 
-@image_comparison(['EventCollection_plot__set_orientation.png'])
+@image_comparison(['EventCollection_plot__set_orientation.png'], style='mpl20')
 def test__EventCollection__set_orientation():
     splt, coll, props = generate_EventCollection_plot()
     new_orientation = 'vertical'
@@ -211,7 +211,7 @@ def test__EventCollection__set_orientation():
     splt.set_xlim(0, 2)
 
 
-@image_comparison(['EventCollection_plot__set_linelength.png'])
+@image_comparison(['EventCollection_plot__set_linelength.png'], style='mpl20')
 def test__EventCollection__set_linelength():
     splt, coll, props = generate_EventCollection_plot()
     new_linelength = 15
@@ -226,7 +226,7 @@ def test__EventCollection__set_linelength():
     splt.set_ylim(-20, 20)
 
 
-@image_comparison(['EventCollection_plot__set_lineoffset.png'])
+@image_comparison(['EventCollection_plot__set_lineoffset.png'], style='mpl20')
 def test__EventCollection__set_lineoffset():
     splt, coll, props = generate_EventCollection_plot()
     new_lineoffset = -5.
@@ -245,11 +245,12 @@ def test__EventCollection__set_lineoffset():
     'EventCollection_plot__set_linestyle.png',
     'EventCollection_plot__set_linestyle.png',
     'EventCollection_plot__set_linewidth.png',
-])
+], style='mpl20')
 def test__EventCollection__set_prop():
     for prop, value, expected in [
-            ('linestyle', 'dashed', [(0, (6.0, 6.0))]),
-            ('linestyle', (0, (6., 6.)), [(0, (6.0, 6.0))]),
+            ('linestyle', 'dashed', [(0, [7.4, 3.2])]),
+            # Dashes are scaled by linewidth.
+            ('linestyle', (0, (3.7, 1.6)), [(0, [7.4, 3.2])]),
             ('linewidth', 5, 5),
     ]:
         splt, coll, _ = generate_EventCollection_plot()
@@ -258,7 +259,7 @@ def test__EventCollection__set_prop():
         splt.set_title(f'EventCollection: set_{prop}')
 
 
-@image_comparison(['EventCollection_plot__set_color.png'])
+@image_comparison(['EventCollection_plot__set_color.png'], style='mpl20')
 def test__EventCollection__set_color():
     splt, coll, _ = generate_EventCollection_plot()
     new_color = np.array([0, 1, 1, 1])
@@ -391,6 +392,7 @@ def test_barb_limits():
 
 
 @image_comparison(['EllipseCollection_test_image.png'], remove_text=True,
+                  style='_classic_test',
                   tol=0 if platform.machine() == 'x86_64' else 0.021)
 def test_EllipseCollection():
     # Test basic functionality
@@ -408,7 +410,6 @@ def test_EllipseCollection():
         ww, hh, aa, units='x', offsets=XY, offset_transform=ax.transData,
         facecolors='none')
     ax.add_collection(ec)
-    ax.autoscale_view()
 
 
 def test_EllipseCollection_setter_getter():
@@ -456,7 +457,7 @@ def test_EllipseCollection_setter_getter():
 
 @image_comparison(['polycollection_close.png'], remove_text=True, style='mpl20')
 def test_polycollection_close():
-    from mpl_toolkits.mplot3d import Axes3D  # type: ignore[import]
+    from mpl_toolkits.mplot3d import Axes3D
     plt.rcParams['axes3d.automargin'] = True
 
     vertsQuad = [
@@ -492,7 +493,7 @@ def test_polycollection_close():
     ax.set_ylim3d(0, 4)
 
 
-@check_figures_equal(extensions=["png"])
+@check_figures_equal()
 def test_scalarmap_change_cmap(fig_test, fig_ref):
     # Ensure that changing the colormap of a 3D scatter after draw updates the colors.
 
@@ -514,7 +515,8 @@ def test_scalarmap_change_cmap(fig_test, fig_ref):
     ax_ref.scatter(x, y, z, c=c, s=40, cmap='viridis')
 
 
-@image_comparison(['regularpolycollection_rotate.png'], remove_text=True)
+@image_comparison(['regularpolycollection_rotate.png'], remove_text=True,
+                  style='_classic_test')
 def test_regularpolycollection_rotate():
     xx, yy = np.mgrid[:10, :10]
     xy_points = np.transpose([xx.flatten(), yy.flatten()])
@@ -525,11 +527,11 @@ def test_regularpolycollection_rotate():
         col = mcollections.RegularPolyCollection(
             4, sizes=(100,), rotation=alpha,
             offsets=[xy], offset_transform=ax.transData)
-        ax.add_collection(col, autolim=True)
-    ax.autoscale_view()
+        ax.add_collection(col)
 
 
-@image_comparison(['regularpolycollection_scale.png'], remove_text=True)
+@image_comparison(['regularpolycollection_scale.png'], remove_text=True,
+                  style='_classic_test')
 def test_regularpolycollection_scale():
     # See issue #3860
 
@@ -554,7 +556,7 @@ def test_regularpolycollection_scale():
     circle_areas = [np.pi / 2]
     squares = SquareCollection(
         sizes=circle_areas, offsets=xy, offset_transform=ax.transData)
-    ax.add_collection(squares, autolim=True)
+    ax.add_collection(squares)
     ax.axis([-1, 1, -1, 1])
 
 
@@ -648,7 +650,7 @@ def test_linestyle_single_dashes():
     plt.draw()
 
 
-@image_comparison(['size_in_xy.png'], remove_text=True)
+@image_comparison(['size_in_xy.png'], remove_text=True, style='_classic_test')
 def test_size_in_xy():
     fig, ax = plt.subplots()
 
@@ -702,6 +704,17 @@ def test_set_wrong_linestyle():
         c.set_linestyle('fuzzy')
 
 
+@pytest.mark.parametrize('ls', ['', ' ', 'none'])
+def test_scatter_empty_linestyle_pdf(ls):
+    # Regression test: '', ' ', and 'none' are documented "draw nothing"
+    # linestyle aliases but were not recognized by _get_dash_pattern, causing
+    # savefig to PDF to crash with "zero-size array to reduction operation maximum".
+    plt.switch_backend('pdf')
+    fig, ax = plt.subplots()
+    ax.scatter([0, 1], [0, 1], ls=ls)
+    fig.savefig(io.BytesIO())
+
+
 @mpl.style.context('default')
 def test_capstyle():
     col = mcollections.PathCollection([])
@@ -722,7 +735,7 @@ def test_joinstyle():
     assert col.get_joinstyle() == 'miter'
 
 
-@image_comparison(['cap_and_joinstyle.png'])
+@image_comparison(['cap_and_joinstyle.png'], style='mpl20')
 def test_cap_and_joinstyle_image():
     fig, ax = plt.subplots()
     ax.set_xlim([-0.5, 1.5])
@@ -899,17 +912,24 @@ def test_collection_set_array():
 
 
 def test_blended_collection_autolim():
-    a = [1, 2, 4]
-    height = .2
-
-    xy_pairs = np.column_stack([np.repeat(a, 2), np.tile([0, height], len(a))])
-    line_segs = xy_pairs.reshape([len(a), 2, 2])
-
     f, ax = plt.subplots()
+
+    # sample data to give initial data limits
+    ax.plot([2, 3, 4], [0.4, 0.6, 0.5])
+    np.testing.assert_allclose((ax.dataLim.xmin, ax.dataLim.xmax), (2, 4))
+    data_ymin, data_ymax = ax.dataLim.ymin, ax.dataLim.ymax
+
+    # LineCollection with vertical lines spanning the Axes vertical, using transAxes
+    x = [1, 2, 3, 4, 5]
+    vertical_lines = [np.array([[xi, 0], [xi, 1]]) for xi in x]
     trans = mtransforms.blended_transform_factory(ax.transData, ax.transAxes)
-    ax.add_collection(LineCollection(line_segs, transform=trans))
-    ax.autoscale_view(scalex=True, scaley=False)
-    np.testing.assert_allclose(ax.get_xlim(), [1., 4.])
+    ax.add_collection(LineCollection(vertical_lines, transform=trans))
+
+    # check that the x data limits are updated to include the LineCollection
+    np.testing.assert_allclose((ax.dataLim.xmin, ax.dataLim.xmax), (1, 5))
+    # check that the y data limits are not updated (because they are not transData)
+    np.testing.assert_allclose((ax.dataLim.ymin, ax.dataLim.ymax),
+                               (data_ymin, data_ymax))
 
 
 def test_singleton_autolim():
@@ -1309,8 +1329,7 @@ def test_set_offset_units():
     np.testing.assert_allclose(off0, sc.get_offsets())
 
 
-@image_comparison(baseline_images=["test_check_masked_offsets"],
-                  extensions=["png"], remove_text=True, style="mpl20")
+@image_comparison(["test_check_masked_offsets.png"], remove_text=True, style="mpl20")
 def test_check_masked_offsets():
     # Check if masked data is respected by scatter
     # Ref: Issue #24545

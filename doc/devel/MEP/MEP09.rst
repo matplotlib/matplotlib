@@ -143,7 +143,7 @@ mixin must also support the following protocol:
 
 Which returns a list of artists that will be used to draw the highlight.
 
-If the object that is the target of the mixin is not an matplotlib
+If the object that is the target of the mixin is not a matplotlib
 artist, the following protocols must also be implemented.  Doing so is
 usually fairly trivial, as there has to be an artist *somewhere* that
 is being drawn.  Typically your object would just route these calls to

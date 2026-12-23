@@ -2,17 +2,19 @@
 name: PR cleanliness
 on: [pull_request]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   pr_clean:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          fetch-depth: '0'
+          fetch-depth: 0
+          filter: tree:0
           persist-credentials: false
       - name: Check for added-and-deleted files
         run: |

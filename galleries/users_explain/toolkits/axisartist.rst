@@ -8,7 +8,7 @@ The axisartist toolkit
 
 .. warning::
    *axisartist* uses a custom Axes class
-   (derived from the Matplotlib's original Axes class).
+   (derived from Matplotlib's original Axes class).
    As a side effect, some commands (mostly tick-related) do not work.
 
 The *axisartist* contains a custom Axes class that is meant to support
@@ -31,7 +31,7 @@ axisartist
 ==========
 
 The *axisartist* module provides a custom (and very experimental) Axes
-class, where each axis (left, right, top, and bottom) have a separate
+class, where each axis (left, right, top, and bottom) has a separate
 associated artist which is responsible for drawing the axis-line, ticks,
 ticklabels, and labels.  You can also create your own axis, which can pass
 through a fixed position in the axes coordinate, or a fixed position
@@ -50,7 +50,7 @@ To create an Axes, ::
 
   import mpl_toolkits.axisartist as AA
   fig = plt.figure()
-  fig.add_axes([0.1, 0.1, 0.8, 0.8], axes_class=AA.Axes)
+  fig.add_axes((0.1, 0.1, 0.8, 0.8), axes_class=AA.Axes)
 
 or to create a subplot ::
 
@@ -131,7 +131,7 @@ few things that mpl_toolkits.axisartist.Axes is different from original
 Axes from Matplotlib.
 
 * Axis elements (axis line(spine), ticks, ticklabel and axis labels)
-  are drawn by a AxisArtist instance. Unlike Axis, left, right, top
+  are drawn by an AxisArtist instance. Unlike Axis, left, right, top
   and bottom axis are drawn by separate artists. And each of them may
   have different tick location and different tick labels.
 
@@ -249,13 +249,13 @@ example, to turn ticklabels of "top" and "right" axis on, ::
       ax.axis["top", "right"].toggle(ticklabels=True)
 
 Note that ``ax.axis["top", "right"]`` returns a simple proxy object that
-translate above code to something like below. ::
+translates the above code into something like the following. ::
 
       for n in ["top", "right"]:
           ax.axis[n].toggle(ticklabels=True)
 
 So, any return values in the for loop are ignored. And you should not
-use it anything more than a simple method.
+use it for anything more than a simple method.
 
 Like the list indexing ":" means all items, i.e., ::
 
@@ -287,16 +287,16 @@ HowTo
 
     ax.axis[:].major_ticklabels.set_color("r")
 
-4. To change the tick size (length), you need to use
-   axis.major_ticks.set_ticksize method. To change the direction of
-   the ticks (ticks are in opposite direction of ticklabels by
-   default), use axis.major_ticks.set_tick_out method.
+4. To change the tick size (length), use ``axis.major_ticks.set_ticksize``.
+
+   To change the direction of the ticks, use
+   ``axis.major_ticks.set_tick_direction``.
 
    To change the pad between ticks and ticklabels, use
-   axis.major_ticklabels.set_pad method.
+   ``axis.major_ticklabels.set_pad``.
 
-   To change the pad between ticklabels and axis label,
-   axis.label.set_pad method.
+   To change the pad between ticklabels and axis label, use
+   ``axis.label.set_pad``.
 
 Rotation and alignment of TickLabels
 ====================================
@@ -398,15 +398,14 @@ axis_direction of ticks, ticklabels, and axis-label does not affect
 them.
 
 If you want to make ticks outward and ticklabels inside the axes,
-use invert_ticklabel_direction method. ::
+use `.AxisArtist.invert_ticklabel_direction`::
 
    ax.axis[:].invert_ticklabel_direction()
 
-A related method is "set_tick_out". It makes ticks outward (as a
-matter of fact, it makes ticks toward the opposite direction of the
-default direction). ::
+A related method is `.Ticks.set_tick_direction`. It can make ticks point "in",
+"out", or "inout" (crossing the axis halfway)::
 
-   ax.axis[:].major_ticks.set_tick_out(True)
+   ax.axis[:].major_ticks.set_tick_direction("inout")
 
 .. figure:: /gallery/axisartist/images/sphx_glr_simple_axis_direction03_001.png
    :target: /gallery/axisartist/simple_axis_direction03.html
@@ -416,32 +415,33 @@ So, in summary,
 
 * AxisArtist's methods
 
-  - set_axis_direction: "left", "right", "bottom", or "top"
-  - set_ticklabel_direction: "+" or "-"
-  - set_axislabel_direction: "+" or "-"
-  - invert_ticklabel_direction
+  - `~.AxisArtist.set_axis_direction`: "left", "right", "bottom", or "top"
+  - `~.AxisArtist.set_ticklabel_direction`: "+" or "-"
+  - `~.AxisArtist.set_axislabel_direction`: "+" or "-"
+  - `~.AxisArtist.invert_ticklabel_direction`
 
 * Ticks' methods (major_ticks and minor_ticks)
 
-  - set_tick_out: True or False
-  - set_ticksize: size in points
+  - `~.Ticks.set_tick_direction`: "in", "out", or "inout"
+  - `~.Ticks.set_ticksize`: size in points
 
 * TickLabels' methods (major_ticklabels and minor_ticklabels)
 
-  - set_axis_direction: "left", "right", "bottom", or "top"
-  - set_rotation: angle with respect to the reference direction
-  - set_ha and set_va: see below
+  - `~.TickLabels.set_axis_direction`: "left", "right", "bottom", or "top"
+  - `~.Text.set_rotation`: angle with respect to the reference direction
+  - `~.Text.set_horizontalalignment` and `~.Text.set_verticalalignment`: see below
 
-* AxisLabels' methods (label)
+* AxisLabel' methods (label)
 
-  - set_axis_direction: "left", "right", "bottom", or "top"
-  - set_rotation: angle with respect to the reference direction
-  - set_ha and set_va
+  - `~.AxisLabel.set_axis_direction`: "left", "right", "bottom", or "top"
+  - `~.Text.set_rotation`: angle with respect to the reference direction
+  - `~.Text.set_horizontalalignment` and
+    `~.Text.set_verticalalignment`
 
 Adjusting ticklabels alignment
 ------------------------------
 
-Alignment of TickLabels are treated specially. See below
+The alignment of TickLabels is handled specially. See below
 
 .. figure:: /gallery/axisartist/images/sphx_glr_demo_ticklabel_alignment_001.png
    :target: /gallery/axisartist/demo_ticklabel_alignment.html
@@ -517,7 +517,7 @@ required. ::
                                                      )
 
     # Find a grid values appropriate for the coordinate (degree,
-    # minute, second). The argument is a approximate number of grids.
+    # minute, second). The argument is an approximate number of grids.
     grid_locator1 = angle_helper.LocatorDMS(12)
 
     # And also uses an appropriate formatter.  Note that the acceptable Locator
@@ -566,16 +566,19 @@ way is to add it as an item of Axes's axis attribute.::
 
 See the first example of this page.
 
-Current limitations and TODO's
+Current limitations and TODOs
 ==============================
 
-The code need more refinement. Here is a incomplete list of issues and TODO's
+The toolkit still requires further refinement. The following is an incomplete
+list of known limitations and areas for future improvement.
 
-* No easy way to support a user customized tick location (for
-  curvilinear grid). A new Locator class needs to be created.
+* There is currently no straightforward way to support user-defined tick
+  locations for curvilinear grids. A new ``Locator`` class would be required.
 
-* FloatingAxis may have coordinate limits, e.g., a floating axis of x = 0,
-  but y only spans from 0 to 1.
+* ``FloatingAxis`` cannot currently define coordinate limits. For example, a
+  floating axis at ``x = 0`` cannot easily be restricted to span only
+  ``y = 0`` to ``1``.
 
-* The location of axislabel of FloatingAxis needs to be optionally
-  given as a coordinate value. ex, a floating axis of x=0 with label at y=1
+* The location of a ``FloatingAxis`` axis label should optionally be
+  specifiable using a coordinate value, for example placing the label of
+  ``x = 0`` at ``y = 1``.

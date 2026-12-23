@@ -8,7 +8,7 @@ The Matplotlib developer community develops, maintains, and supports Matplotlib
 and its extensions to provide data visualization tools for the Scientific
 Python Ecosystem.
 
-Adapting the requirements :ref:`laid out by John Hunter <project_history>`
+Adapting the requirements :ref:`laid out by John Hunter <project_history>`,
 Matplotlib should:
 
 * Support users of the Scientific Python ecosystem;

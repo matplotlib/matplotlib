@@ -14,6 +14,7 @@ pattern_to_class = {
     'O': 'LargeCircles',
     '.': 'SmallFilledCircles',
     '*': 'Stars',
+    '_': 'Dashes',
 }
 
 for i, (hatch, classes) in enumerate(pattern_to_class.items()):

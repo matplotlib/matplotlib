@@ -25,10 +25,10 @@ others run web application servers to dynamically serve up graphs.
 
 To support all of these use cases, Matplotlib can target different
 outputs, and each of these capabilities is called a backend; the
-"frontend" is the user facing code, i.e., the plotting code, whereas the
-"backend" does all the hard work behind-the-scenes to make the figure.
+"frontend" is the user-facing code, i.e., the plotting code, whereas the
+"backend" does all the hard work behind the scenes to make the figure.
 There are two types of backends: user interface backends (for use in
-PyQt/PySide, PyGObject, Tkinter, wxPython, or macOS/Cocoa); also referred to
+PyQt/PySide, PyGObject, Tkinter, wxPython, or macOS/Cocoa; also referred to
 as "interactive backends") and hardcopy backends to make image files
 (PNG, SVG, PDF, PS; also referred to as "non-interactive backends").
 
@@ -101,8 +101,8 @@ Here is a detailed description of the configuration methods:
 
 .. _the-builtin-backends:
 
-The builtin backends
---------------------
+The built-in backends
+---------------------
 
 By default, Matplotlib should automatically select a default backend which
 allows both interactive work and plotting from scripts, with output to the
@@ -115,8 +115,8 @@ Linux package named ``python-tk`` (or similar).
 If, however, you want to write graphical user interfaces, or a web
 application server
 (:doc:`/gallery/user_interfaces/web_application_server_sgskip`), or need a
-better understanding of what is going on, read on. To make things easily
-more customizable for graphical user interfaces, Matplotlib separates
+better understanding of what is going on, read on. To make graphical
+user interfaces more customizable, Matplotlib separates
 the concept of the renderer (the thing that actually does the drawing)
 from the canvas (the place where the drawing goes).  The canonical
 renderer for user interfaces is ``Agg`` which uses the `Anti-Grain
@@ -202,7 +202,7 @@ wxAgg     Agg rendering to a wxWidgets_ canvas (requires wxPython_ 4).
 ========= ================================================================
 
 .. note::
-   The names of builtin backends are case-insensitive; e.g., 'QtAgg' and
+   The names of built-in backends are case-insensitive; e.g., 'QtAgg' and
    'qtagg' are equivalent.
 
 .. _`Anti-Grain Geometry`: http://agg.sourceforge.net/antigrain.com/
@@ -220,7 +220,7 @@ wxAgg     Agg rendering to a wxWidgets_ canvas (requires wxPython_ 4).
 .. _`Qt for Python`: https://doc.qt.io/qtforpython/
 .. _Qt: https://qt.io/
 .. _GTK: https://www.gtk.org/
-.. _Tk: https://www.tcl.tk/
+.. _Tk: https://www.tcl-lang.org/
 .. _wxWidgets: https://www.wxwidgets.org/
 .. _ipympl: https://www.matplotlib.org/ipympl
 
@@ -252,6 +252,35 @@ backend, use ``module://name.of.the.backend`` as the backend name, e.g.
 ``matplotlib.use('module://name.of.the.backend')``.
 
 Information for backend implementers is available at :ref:`writing_backend_interface`.
+
+Backend API versions
+--------------------
+Matplotlib aims to maintain backward compatibility on backends. Nevertheless, we
+want to be able to evolve the backend API to support new features. Defining backend
+API versions will help to communicate which API is supported by a given version of
+Matplotlib.
+
+The following backend API versions exist
+
+.. list-table::
+   :header-rows: 1
+
+   * - API version
+     - Supported since
+     - Description
+   * - 1.0
+     - Matplotlib 3.10
+     - This is the starting point for systematic definition of backend versions.
+       Most of the API will work far back, but there is no benefit in retroactively
+       uncovering all prior the changes.
+   * - 1.1
+     - Matplotlib 3.11
+     - `.RendererBase.draw_path_collection` gained a new optional parameter
+       *hatchcolor*. The presence of the parameter is inferred by introspection, so
+       that matplotlib 3.11+ will still work with backends implementing API version
+       1.0.
+
+There is currently no plan to remove support for older API versions.
 
 .. _figures-not-showing:
 
@@ -292,7 +321,7 @@ program that can be run to test basic functionality.  If this test fails, try re
 QtAgg, QtCairo, Qt5Agg, and Qt5Cairo
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Test ``PyQt6`` (if you have ``PyQt5``, ``PySide2`` or ``PySide6`` installed
+Test ``PyQt6`` (if you have ``PyQt5`` or ``PySide6`` installed
 rather than ``PyQt6``, just change the import accordingly):
 
 .. code-block:: bash

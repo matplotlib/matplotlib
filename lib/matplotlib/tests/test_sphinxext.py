@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 
-from matplotlib.testing import subprocess_run_for_testing
+from matplotlib.testing import subprocess_run_for_testing, is_ci_environment
 import pytest
 
 
@@ -16,31 +16,56 @@ pytest.importorskip('sphinx', minversion='4.1.3')
 tinypages = Path(__file__).parent / 'data/tinypages'
 
 
-def build_sphinx_html(source_dir, doctree_dir, html_dir, extra_args=None):
-    # Build the pages with warnings turned into errors
+def build_sphinx_html(
+        source_dir, doctree_dir, html_dir, extra_args=None, expected_returncode=0):
+    # Build the pages with warnings turned into errors.
     extra_args = [] if extra_args is None else extra_args
     cmd = [sys.executable, '-msphinx', '-W', '-b', 'html',
            '-d', str(doctree_dir), str(source_dir), str(html_dir), *extra_args]
+    timeout = 60
+    if is_ci_environment():
+        timeout *= 6
     # On CI, gcov emits warnings (due to agg headers being included with the
     # same name in multiple extension modules -- but we don't care about their
     # coverage anyways); hide them using GCOV_ERROR_FILE.
     proc = subprocess_run_for_testing(
-        cmd, capture_output=True, text=True,
+        cmd, capture_output=True, text=True, timeout=timeout,
         env={**os.environ, "MPLBACKEND": "", "GCOV_ERROR_FILE": os.devnull}
     )
     out = proc.stdout
     err = proc.stderr
 
-    assert proc.returncode == 0, \
+    assert proc.returncode == expected_returncode, \
         f"sphinx build failed with stdout:\n{out}\nstderr:\n{err}\n"
-    if err:
+    if expected_returncode == 0 and err:
         pytest.fail(f"sphinx build emitted the following warnings:\n{err}")
 
-    assert html_dir.is_dir()
+    if expected_returncode == 0:
+        assert html_dir.is_dir()
+    return proc
+
+
+def test_plot_directive_exception_fails_build(tmp_path):
+    shutil.copyfile(tinypages / 'conf.py', tmp_path / 'conf.py')
+    shutil.copytree(tinypages / '_static', tmp_path / '_static')
+    (tmp_path / 'index.rst').write_text("""
+.. plot::
+
+    raise RuntimeError("plot directive failure")
+""")
+
+    proc = build_sphinx_html(
+        tmp_path, tmp_path / 'doctrees', tmp_path / '_build' / 'html',
+        expected_returncode=1)
+
+    assert "Exception occurred in plotting index-1" in proc.stderr
+    assert "RuntimeError: plot directive failure" in proc.stderr
 
 
 def test_tinypages(tmp_path):
-    shutil.copytree(tinypages, tmp_path, dirs_exist_ok=True)
+    shutil.copytree(tinypages, tmp_path, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns('_build', 'doctrees',
+                                                   'plot_directive'))
     html_dir = tmp_path / '_build' / 'html'
     img_dir = html_dir / '_images'
     doctree_dir = tmp_path / 'doctrees'
@@ -92,6 +117,11 @@ def test_tinypages(tmp_path):
     assert filecmp.cmp(range_6, plot_file(17))
     # plot 22 is from the range6.py file again, but a different function
     assert filecmp.cmp(range_10, img_dir / 'range6_range10.png')
+    # plots 23--25 use a custom basename
+    assert filecmp.cmp(range_6, img_dir / 'custom-basename-6.png')
+    assert filecmp.cmp(range_4, img_dir / 'custom-basename-4.png')
+    assert filecmp.cmp(range_4, img_dir / 'custom-basename-4-6_00.png')
+    assert filecmp.cmp(range_6, img_dir / 'custom-basename-4-6_01.png')
 
     # Modify the included plot
     contents = (tmp_path / 'included_plot_21.rst').read_bytes()
@@ -176,12 +206,61 @@ def test_show_source_link_false(tmp_path, plot_html_show_source_link):
     assert len(list(html_dir.glob("**/index-1.py"))) == 0
 
 
+def test_plot_html_show_source_link_custom_basename(tmp_path):
+    # Test that source link filename includes .py extension when using custom basename
+    shutil.copyfile(tinypages / 'conf.py', tmp_path / 'conf.py')
+    shutil.copytree(tinypages / '_static', tmp_path / '_static')
+    doctree_dir = tmp_path / 'doctrees'
+    (tmp_path / 'index.rst').write_text("""
+.. plot::
+    :filename-prefix: custom-name
+
+    plt.plot(range(2))
+""")
+    html_dir = tmp_path / '_build' / 'html'
+    build_sphinx_html(tmp_path, doctree_dir, html_dir)
+
+    # Check that source file with .py extension is generated
+    assert len(list(html_dir.glob("**/custom-name.py"))) == 1
+
+    # Check that the HTML contains the correct link with .py extension
+    html_content = (html_dir / 'index.html').read_text()
+    assert 'custom-name.py' in html_content
+
+
+def test_plot_html_code_caption(tmp_path):
+    # Test that :code-caption: option adds caption to code block
+    shutil.copyfile(tinypages / 'conf.py', tmp_path / 'conf.py')
+    shutil.copytree(tinypages / '_static', tmp_path / '_static')
+    doctree_dir = tmp_path / 'doctrees'
+    (tmp_path / 'index.rst').write_text("""
+.. plot::
+    :include-source:
+    :code-caption: Example plotting code
+
+    import matplotlib.pyplot as plt
+    plt.plot([1, 2, 3], [1, 4, 9])
+""")
+    html_dir = tmp_path / '_build' / 'html'
+    build_sphinx_html(tmp_path, doctree_dir, html_dir)
+
+    # Check that the HTML contains the code caption
+    html_content = (html_dir / 'index.html').read_text(encoding='utf-8')
+    assert 'Example plotting code' in html_content
+    # Verify the caption is associated with the code block
+    # (appears in a caption element)
+    assert '<p class="caption"' in html_content or 'caption' in html_content.lower()
+
+
 def test_srcset_version(tmp_path):
+    shutil.copytree(tinypages, tmp_path, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns('_build', 'doctrees',
+                                                   'plot_directive'))
     html_dir = tmp_path / '_build' / 'html'
     img_dir = html_dir / '_images'
     doctree_dir = tmp_path / 'doctrees'
 
-    build_sphinx_html(tinypages, doctree_dir, html_dir,
+    build_sphinx_html(tmp_path, doctree_dir, html_dir,
                       extra_args=['-D', 'plot_srcset=2x'])
 
     def plot_file(num, suff=''):
@@ -213,3 +292,51 @@ def test_srcset_version(tmp_path):
     st = ('srcset="../_images/nestedpage2-index-2.png, '
           '../_images/nestedpage2-index-2.2x.png 2.00x"')
     assert st in (html_dir / 'nestedpage2/index.html').read_text(encoding='utf-8')
+
+
+def test_plot_skip_execution(tmp_path):
+    # test that modifying plot_exclude_patterns in config leads to skipping files
+    shutil.copyfile(tinypages / 'conf.py', tmp_path / 'conf.py')
+    shutil.copytree(tinypages / '_static', tmp_path / '_static')
+    shutil.copyfile(tinypages / 'range4.py', tmp_path / 'range4.py')
+    shutil.copyfile(tinypages / 'range6.py', tmp_path / 'range6.py')
+
+    html_dir = tmp_path / '_build' / 'html'
+    img_dir = html_dir / '_images'
+    doctree_dir = tmp_path / 'doctrees'
+
+    (tmp_path / 'index.rst').write_text("""
+.. plot::
+
+    plt.plot(range(2))
+
+.. toctree::
+
+    script_func
+    script_nofunc
+""")
+    (tmp_path / 'script_func.rst').write_text("""
+##########
+Some plots
+##########
+
+.. plot:: range6.py range6
+
+.. plot:: range6.py range10
+""")
+    (tmp_path / 'script_nofunc.rst').write_text("""
+##########
+Some plots
+##########
+
+.. plot:: range4.py
+""")
+
+    # Build the pages with warnings turned into errors
+    build_sphinx_html(tmp_path, doctree_dir, html_dir,
+                      extra_args=["-D", "plot_skip_execution=1"])
+
+    assert not (img_dir / "index-1.png").exists()
+    assert not (img_dir / "range6_range6.png").exists()
+    assert not (img_dir / "range6_range10.png").exists()
+    assert not (img_dir / "range4.png").exists()

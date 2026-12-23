@@ -68,7 +68,7 @@ class PackerBase(OffsetBox):
         height: float | None = ...,
         align: Literal["top", "bottom", "left", "right", "center", "baseline"] = ...,
         mode: Literal["fixed", "expand", "equal"] = ...,
-        children: list[martist.Artist] | None = ...,
+        children: Sequence[martist.Artist] | None = ...,
     ) -> None: ...
 
 class VPacker(PackerBase): ...
@@ -157,7 +157,7 @@ class AnchoredOffsetbox(OffsetBox):
         loc: str,
         *,
         pad: float = ...,
-        borderpad: float = ...,
+        borderpad: float | tuple[float, float] = ...,
         child: OffsetBox | None = ...,
         prop: FontProperties | None = ...,
         frameon: bool = ...,
@@ -185,7 +185,7 @@ class AnchoredText(AnchoredOffsetbox):
         loc: str,
         *,
         pad: float = ...,
-        borderpad: float = ...,
+        borderpad: float | tuple[float, float] = ...,
         prop: dict[str, Any] | None = ...,
         **kwargs
     ) -> None: ...

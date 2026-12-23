@@ -5,30 +5,31 @@ ci:
 exclude: |
   (?x)^(
     extern|
+    subprojects/packagefiles|
     LICENSE|
     lib/matplotlib/mpl-data|
     doc/devel/gitwash|
-    doc/users/prev|
+    doc/release/prev|
     doc/api/prev|
     lib/matplotlib/tests/data/tinypages
     )
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
     hooks:
       - id: check-added-large-files
       - id: check-docstring-first
         exclude: lib/matplotlib/typing.py  # docstring used for attribute flagged by check
       - id: end-of-file-fixer
-        exclude_types: [svg]
+        exclude_types: [diff, svg]
       - id: mixed-line-ending
       - id: name-tests-test
         args: ["--pytest-test-first"]
       - id: no-commit-to-branch  # Default is master and main.
       - id: trailing-whitespace
-        exclude_types: [svg]
+        exclude_types: [diff, svg]
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.15.0
+    rev: ad26ebfa797fcb9b8f83275937c1c1d6e126719c  # frozen: v2.4.1
     hooks:
       - id: mypy
         additional_dependencies:
@@ -41,16 +42,20 @@ repos:
         args: ["--config-file=pyproject.toml", "lib/matplotlib"]
         files: lib/matplotlib  # Only run when files in lib/matplotlib are changed.
         pass_filenames: false
-
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
-    rev: v0.11.5
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
     hooks:
       # Run the linter.
-      - id: ruff
+      - id: ruff-check
         args: [--fix, --show-fixes]
+      # Sort imports in the galleries, mirroring the previous isort scope.
+      - id: ruff-check
+        name: ruff isort (galleries)
+        args: [--fix, --show-fixes, --select=I001]
+        files: ^galleries/tutorials/|^galleries/examples/|^galleries/plot_types/
   - repo: https://github.com/codespell-project/codespell
-    rev: v2.4.1
+    rev: 57b21406f092110c18776e39b0bda50d37c945c8  # frozen: v2.4.3
     hooks:
       - id: codespell
         files: ^.*\.(py|c|cpp|h|m|md|rst|yml)$
@@ -59,37 +64,41 @@ repos:
           - "ci/codespell-ignore-words.txt"
           - "--skip"
           - "doc/project/credits.rst"
-  - repo: https://github.com/pycqa/isort
-    rev: 6.0.1
-    hooks:
-      - id: isort
-        name: isort (python)
-        files: ^galleries/tutorials/|^galleries/examples/|^galleries/plot_types/
   - repo: https://github.com/rstcheck/rstcheck
-    rev: v6.2.4
+    rev: ee160e7d8f0f9f25a9b37492312c23757b1ab38a  # frozen: v6.3.1
     hooks:
       - id: rstcheck
         additional_dependencies:
-          - sphinx>=1.8.1
-          - tomli
+          - sphinx>=9.2.0
+        args: ["--sphinx-source-dir", "doc"]
   - repo: https://github.com/adrienverge/yamllint
-    rev: v1.37.0
+    rev: cba56bcde1fdd01c1deb3f945e69764c291a6530  # frozen: v1.38.0
     hooks:
       - id: yamllint
         args: ["--strict", "--config-file=.yamllint.yml"]
-  - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.33.0
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 745eface02aef23e168a8afb6b5737818efbea95  # frozen: v0.11.0.1
     hooks:
-      # TODO: Re-enable this when https://github.com/microsoft/azure-pipelines-vscode/issues/567 is fixed.
-      # - id: check-azure-pipelines
+      - id: shellcheck
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+  - repo: https://github.com/simple-icons/svglint
+    rev: 8402586b94f073686e46707a163082e270ee5768  # frozen: v4.2.1
+    hooks:
+      - id: svglint
+        # Override the top-level exclude so that mpl-data/images/ toolbar
+        # icons are also linted.  Exemptions for the intentional interactive
+        # SVG examples are handled in .svglintrc.mjs.
+        exclude: '^$'
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: a76b92851fc9eede9f9bc4073eb55202f34eb0df  # frozen: 0.39.0
+    hooks:
       - id: check-dependabot
       - id: check-github-workflows
       # NOTE: If any of the below schema files need to be changed, be sure to
       # update the `ci/vendor_schemas.py` script.
-      - id: check-jsonschema
-        name: "Validate AppVeyor config"
-        files: ^\.appveyor\.yml$
-        args: ["--verbose", "--schemafile", "ci/schemas/appveyor.json"]
       - id: check-jsonschema
         name: "Validate CircleCI config"
         files: ^\.circleci/config\.yml$
@@ -119,3 +128,7 @@ repos:
         name: "Validate Conda environment file"
         files: ^environment\.yml$
         args: ["--verbose", "--schemafile", "ci/schemas/conda-environment.json"]
+  - repo: https://github.com/oxipng/oxipng
+    rev: 36f3ef8aac65ecf1761739ea2f2e530281f1312b  # frozen: v10.2.1
+    hooks:
+      - id: oxipng

@@ -60,10 +60,13 @@ import matplotlib.animation as animation
 # 4) Save or show the animation using one of the following methods:
 #
 #    - `.pyplot.show` to show the animation in a window
-#    - `.Animation.to_html5_video` to create a HTML ``<video>`` tag
+#    - `.Animation.to_html5_video` to create an HTML ``<video>`` tag
 #    - `.Animation.to_jshtml` to create HTML code with interactive JavaScript animation
 #      controls
 #    - `.Animation.save` to save the animation to a file
+#    - Place the animation as the last statement in a Jupyter Notebook cell; this will
+#      automatically render the animation as video and display it as the cell output,
+#      unless :rc:`animation.html` is set to ``'none'``.
 #
 # The following table shows a few plotting methods, the artists they return and some
 # commonly used ``set_*`` methods that update the underlying data. While updating data
@@ -111,7 +114,7 @@ z2 = g * t**2 / 2 + v02 * t
 
 scat = ax.scatter(t[0], z[0], c="b", s=5, label=f'v0 = {v0} m/s')
 line2 = ax.plot(t[0], z2[0], label=f'v0 = {v02} m/s')[0]
-ax.set(xlim=[0, 3], ylim=[-4, 10], xlabel='Time [s]', ylabel='Z [m]')
+ax.set(xlim=(0, 3), ylim=(-4, 10), xlabel='Time [s]', ylabel='Z [m]')
 ax.legend()
 
 
@@ -168,7 +171,7 @@ plt.show()
 # =================
 #
 # Animation objects can be saved to disk using various multimedia writers
-# (ex: Pillow, *ffpmeg*, *imagemagick*). Not all video formats are supported
+# (ex: Pillow, *FFmpeg*, *ImageMagick*). Not all video formats are supported
 # by all writers. There are 4 major types of writers:
 #
 # - `~matplotlib.animation.PillowWriter` - Uses the Pillow library to
@@ -216,7 +219,7 @@ plt.show()
 # To save animations using any of the writers, we can use the
 # `.animation.Animation.save` method. It takes the *filename* that we want to
 # save the animation as and the *writer*, which is either a string or a writer
-# object. It also takes an *fps* argument. This argument is different than the
+# object. It also takes an *fps* argument. This argument differs from the
 # *interval* argument that `~.animation.FuncAnimation` or
 # `~.animation.ArtistAnimation` uses. *fps* determines the frame rate that the
 # **saved** animation uses, whereas *interval* determines the frame rate that

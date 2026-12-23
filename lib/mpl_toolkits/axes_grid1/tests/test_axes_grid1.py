@@ -9,7 +9,7 @@ from matplotlib import cbook
 from matplotlib.backend_bases import MouseEvent
 from matplotlib.colors import LogNorm
 from matplotlib.patches import Circle, Ellipse
-from matplotlib.transforms import Bbox, TransformedBbox
+from matplotlib.transforms import Affine2D, Bbox, TransformedBbox
 from matplotlib.testing.decorators import (
     check_figures_equal, image_comparison, remove_ticks_and_titles)
 
@@ -26,6 +26,7 @@ from mpl_toolkits.axes_grid1.axes_divider import (
 from mpl_toolkits.axes_grid1.axes_rgb import RGBAxes
 from mpl_toolkits.axes_grid1.inset_locator import (
     zoomed_inset_axes, mark_inset, inset_axes, BboxConnectorPatch)
+from mpl_toolkits.axes_grid1.parasite_axes import HostAxes
 import mpl_toolkits.axes_grid1.mpl_axes
 import pytest
 
@@ -60,16 +61,14 @@ def test_divider_append_axes():
     assert bboxes["top"].x1 == bboxes["main"].x1 == bboxes["bottom"].x1
 
 
-# Update style when regenerating the test image
-@image_comparison(['twin_axes_empty_and_removed'], extensions=["png"], tol=1,
-                  style=('classic', '_classic_test_patch'))
+@image_comparison(['twin_axes_empty_and_removed.png'], style='mpl20')
 def test_twin_axes_empty_and_removed():
     # Purely cosmetic font changes (avoid overlap)
-    mpl.rcParams.update(
-        {"font.size": 8, "xtick.labelsize": 8, "ytick.labelsize": 8})
+    mpl.rcParams.update({"font.size": 8, "xtick.labelsize": 8, "ytick.labelsize": 8})
     generators = ["twinx", "twiny", "twin"]
     modifiers = ["", "host invisible", "twin removed", "twin invisible",
                  "twin removed\nhost invisible"]
+    plt.figure(figsize=(8, 6))
     # Unmodified host subplot at the beginning for reference
     h = host_subplot(len(modifiers)+1, len(generators), 2)
     h.text(0.5, 0.5, "host_subplot",
@@ -98,6 +97,22 @@ def test_twin_axes_both_with_units():
     twin.plot(["a", "b", "c"])
     assert host.get_yticklabels()[0].get_text() == "00:00:00"
     assert twin.get_yticklabels()[0].get_text() == "a"
+
+
+@pytest.mark.parametrize("twin", ["twinx", "twiny", "twin"])
+def test_twin_axes_offset_text_and_minor_ticks(twin):
+    # The twin's offset text and minor ticks must be on the twin's
+    # side (right/top), not on the host's side (left/bottom).
+    h = host_subplot(111)
+    p = getattr(h, twin)()
+    if twin in ["twinx", "twin"]:
+        assert p.yaxis.offsetText.get_horizontalalignment() == "right"
+        assert not p.yaxis._minor_tick_kw["tick1On"]
+        assert p.yaxis._minor_tick_kw["tick2On"]
+    if twin in ["twiny", "twin"]:
+        assert p.xaxis.offsetText.get_verticalalignment() == "bottom"
+        assert not p.xaxis._minor_tick_kw["tick1On"]
+        assert p.xaxis._minor_tick_kw["tick2On"]
 
 
 def test_axesgrid_colorbar_log_smoketest():
@@ -342,10 +357,8 @@ def test_fill_facecolor():
     mark_inset(ax[3], axins, loc1=2, loc2=4, fc="g", ec="0.5", fill=False)
 
 
-# Update style when regenerating the test image
-@image_comparison(['zoomed_axes.png', 'inverted_zoomed_axes.png'],
-                  style=('classic', '_classic_test_patch'),
-                  tol=0 if platform.machine() == 'x86_64' else 0.02)
+@image_comparison(['zoomed_axes.png', 'inverted_zoomed_axes.png'], style='mpl20',
+                  tol=0 if platform.machine() == 'x86_64' else 0.03)
 def test_zooming_with_inverted_axes():
     fig, ax = plt.subplots()
     ax.plot([1, 2, 3], [1, 2, 3])
@@ -360,10 +373,8 @@ def test_zooming_with_inverted_axes():
     inset_ax.axis([1.4, 1.1, 1.4, 1.1])
 
 
-# Update style when regenerating the test image
-@image_comparison(['anchored_direction_arrows.png'],
-                  tol=0 if platform.machine() == 'x86_64' else 0.01,
-                  style=('classic', '_classic_test_patch'))
+@image_comparison(['anchored_direction_arrows.png'], style='mpl20',
+                  tol=0 if platform.machine() == 'x86_64' else 0.006)
 def test_anchored_direction_arrows():
     fig, ax = plt.subplots()
     ax.imshow(np.zeros((10, 10)), interpolation='nearest')
@@ -372,9 +383,8 @@ def test_anchored_direction_arrows():
     ax.add_artist(simple_arrow)
 
 
-# Update style when regenerating the test image
-@image_comparison(['anchored_direction_arrows_many_args.png'],
-                  style=('classic', '_classic_test_patch'))
+@image_comparison(['anchored_direction_arrows_many_args.png'], style='mpl20',
+                  tol=0.002)
 def test_anchored_direction_arrows_many_args():
     fig, ax = plt.subplots()
     ax.imshow(np.ones((10, 10)))
@@ -467,6 +477,26 @@ def test_gettightbbox():
                                          [-17.7, -13.9, 7.2, 5.4])
 
 
+def test_gettightbbox_parasite():
+    fig = plt.figure()
+
+    y0 = 0.3
+    horiz = [Size.Scaled(1.0)]
+    vert = [Size.Scaled(1.0)]
+    ax0_div = Divider(fig, [0.1, y0, 0.8, 0.2], horiz, vert)
+    ax1_div = Divider(fig, [0.1, 0.5, 0.8, 0.4], horiz, vert)
+
+    ax0 = fig.add_subplot(
+        xticks=[], yticks=[], axes_locator=ax0_div.new_locator(nx=0, ny=0))
+    ax1 = fig.add_subplot(
+        axes_class=HostAxes, axes_locator=ax1_div.new_locator(nx=0, ny=0))
+    aux_ax = ax1.get_aux_axes(Affine2D())
+
+    fig.canvas.draw()
+    rdr = fig.canvas.get_renderer()
+    assert rdr.get_canvas_width_height()[1] * y0 / fig.dpi == fig.get_tightbbox(rdr).y0
+
+
 @pytest.mark.parametrize("click_on", ["big", "small"])
 @pytest.mark.parametrize("big_on_axes,small_on_axes", [
     ("gca", "gca"),
@@ -538,15 +568,6 @@ def test_anchored_artists():
 
     box = AnchoredAuxTransformBox(ax.transData, loc='upper left')
     el = Ellipse((0, 0), width=0.1, height=0.4, angle=30, color='cyan')
-    box.drawing_area.add_artist(el)
-    ax.add_artist(box)
-
-    # This block used to test the AnchoredEllipse class, but that was removed. The block
-    # remains, though it duplicates the above ellipse, so that the test image doesn't
-    # need to be regenerated.
-    box = AnchoredAuxTransformBox(ax.transData, loc='lower left', frameon=True,
-                                  pad=0.5, borderpad=0.4)
-    el = Ellipse((0, 0), width=0.1, height=0.25, angle=-60)
     box.drawing_area.add_artist(el)
     ax.add_artist(box)
 
@@ -678,7 +699,7 @@ def test_mark_inset_unstales_viewlim(fig_test, fig_ref):
 
 def test_auto_adjustable():
     fig = plt.figure()
-    ax = fig.add_axes([0, 0, 1, 1])
+    ax = fig.add_axes((0, 0, 1, 1))
     pad = 0.1
     make_axes_area_auto_adjustable(ax, pad=pad)
     fig.canvas.draw()
@@ -785,3 +806,5 @@ def test_grid_n_axes():
     fig = plt.figure()
     grid = Grid(fig, 111, (3, 3), n_axes=5)
     assert len(fig.axes) == grid.n_axes == 5
+    with pytest.warns(mpl.MatplotlibDeprecationWarning, match="ngrids attribute"):
+        assert grid.ngrids == 5

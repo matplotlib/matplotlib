@@ -6,7 +6,7 @@ The double pendulum problem
 This animation illustrates the double pendulum problem.
 
 Double pendulum formula translated from the C code at
-http://www.physics.usyd.edu.au/~wheat/dpend_html/solve_dpend.c
+https://github.com/mikewheatland/dpend/blob/main/solve_dpend.c
 
 Output generated via `matplotlib.animation.Animation.to_jshtml`.
 """
@@ -51,7 +51,7 @@ def derivs(t, state):
 
     return dydx
 
-# create a time array from 0..t_stop sampled at 0.02 second steps
+# create a time array from 0..t_stop sampled at 0.01 second steps
 dt = 0.01
 t = np.arange(0, t_stop, dt)
 

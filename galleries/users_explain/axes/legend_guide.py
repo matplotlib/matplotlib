@@ -1,7 +1,7 @@
 """
 .. redirect-from:: /tutorials/intermediate/legend_guide
-.. redirect-from:: /galleries/examples/userdemo/simple_legend01
-.. redirect-from:: /galleries/examples/userdemo/simple_legend02
+.. redirect-from:: /gallery/userdemo/simple_legend01
+.. redirect-from:: /gallery/userdemo/simple_legend02
 
 .. _legend_guide:
 
@@ -27,7 +27,7 @@ clarity:
         The colored/patterned marker to the left of each legend label.
 
     legend label
-        The text which describes the handle represented by the key.
+        The text that describes the handle represented by the key.
 
     legend handle
         The original object which is used to generate an appropriate entry in

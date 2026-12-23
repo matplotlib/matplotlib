@@ -2,6 +2,7 @@ import functools
 import os
 import sys
 import traceback
+import weakref
 
 import matplotlib as mpl
 from matplotlib import _api, backend_tools, cbook
@@ -14,7 +15,7 @@ from matplotlib.backend_bases import (
 import matplotlib.backends.qt_editor.figureoptions as figureoptions
 from . import qt_compat
 from .qt_compat import (
-    QtCore, QtGui, QtWidgets, __version__, QT_API, _to_int, _isdeleted)
+    QtCore, QtGui, QtWidgets, QtSvg, __version__, QT_API, _to_int, _isdeleted)
 
 
 # SPECIAL_KEYS are Qt::Key that do *not* return their Unicode name
@@ -55,7 +56,7 @@ SPECIAL_KEYS = {
         ("Key_F8", "f8"),
         ("Key_F9", "f9"),
         ("Key_F10", "f10"),
-        ("Key_F10", "f11"),
+        ("Key_F11", "f11"),
         ("Key_F12", "f12"),
         ("Key_Super_L", "super"),
         ("Key_Super_R", "super"),
@@ -87,6 +88,27 @@ cursord = {
 }
 
 
+def _create_WindowIcon():
+    icon = QtGui.QIcon()
+    icon.addFile(str(cbook._get_data_path('images/matplotlib_small.svg')))
+    icon.addFile(str(cbook._get_data_path('images/matplotlib.svg')))
+    return icon
+
+
+# Set in _create_qApp()
+_qt_version = None
+
+
+# AA_UseHighDpiPixmaps on Qt6 is deprecated and will always return True.
+# PySide6 will log or throw a DeprecationWarning when we try to access it.
+def _test_app_attribute_UseHighDpiPixmaps():
+    if _qt_version == 5:
+        app = QtWidgets.QApplication.instance()
+        return app.testAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
+    else:
+        return True
+
+
 # lru_cache keeps a reference to the QApplication instance, keeping it from
 # being GC'd.
 @functools.lru_cache(1)
@@ -103,12 +125,14 @@ def _create_qApp():
 
         # Check to make sure a QApplication from a different major version
         # of Qt is not instantiated in the process
+        global _qt_version
+
         if QT_API in {'PyQt6', 'PySide6'}:
-            other_bindings = ('PyQt5', 'PySide2')
-            qt_version = 6
-        elif QT_API in {'PyQt5', 'PySide2'}:
+            other_bindings = ('PyQt5',)
+            _qt_version = 6
+        elif QT_API == 'PyQt5':
             other_bindings = ('PyQt6', 'PySide6')
-            qt_version = 5
+            _qt_version = 5
         else:
             raise RuntimeError("Should never be here")
 
@@ -124,7 +148,7 @@ def _create_qApp():
                     'versions may not work as expected.'
                 )
                 break
-        if qt_version == 5:
+        if _qt_version == 5:
             try:
                 QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling)
             except AttributeError:  # Only for Qt>=5.6, <6.
@@ -136,12 +160,10 @@ def _create_qApp():
             pass
         app = QtWidgets.QApplication(["matplotlib"])
         if sys.platform == "darwin":
-            image = str(cbook._get_data_path('images/matplotlib.svg'))
-            icon = QtGui.QIcon(image)
-            app.setWindowIcon(icon)
+            app.setWindowIcon(_create_WindowIcon())
         app.setQuitOnLastWindowClosed(True)
         cbook._setup_new_guiapp()
-        if qt_version == 5:
+        if _qt_version == 5:
             app.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
 
     return app
@@ -169,9 +191,14 @@ def _allow_interrupt_qt(qapp_or_eventloop):
                 # be forgiving about reading an empty socket.
                 pass
 
-        return sn  # Actually keep the notifier alive.
+        # We return the QSocketNotifier so that the caller holds a reference, and we
+        # also explicitly clean it up in handle_sigint(). Without doing both, deletion
+        # of the socket notifier can happen prematurely or not at all.
+        return sn
 
-    def handle_sigint():
+    def handle_sigint(sn):
+        sn.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(sn, QtCore.QEvent.Type.DeferredDelete)
         if hasattr(qapp_or_eventloop, 'closeAllWindows'):
             qapp_or_eventloop.closeAllWindows()
         qapp_or_eventloop.quit()
@@ -190,10 +217,13 @@ class TimerQT(TimerBase):
         super().__init__(*args, **kwargs)
 
     def __del__(self):
-        # The check for deletedness is needed to avoid an error at animation
-        # shutdown with PySide2.
-        if not _isdeleted(self._timer):
+        try:
             self._timer_stop()
+        except RuntimeError as e:
+            # Silence warning on shutdown.
+            ignore_msg = "wrapped C/C++ object of type QTimer has been deleted"
+            if str(e) != ignore_msg:
+                raise
 
     def _timer_set_single_shot(self):
         self._timer.setSingleShot(self._single)
@@ -257,16 +287,26 @@ class FigureCanvasQT(FigureCanvasBase, QtWidgets.QWidget):
             screen.physicalDotsPerInchChanged.connect(self._update_pixel_ratio)
             screen.logicalDotsPerInchChanged.connect(self._update_pixel_ratio)
 
+    def eventFilter(self, source, event):
+        if event.type() == QtCore.QEvent.Type.DevicePixelRatioChange:
+            self._update_pixel_ratio()
+        return super().eventFilter(source, event)
+
     def showEvent(self, event):
         # Set up correct pixel ratio, and connect to any signal changes for it,
         # once the window is shown (and thus has these attributes).
         window = self.window().windowHandle()
-        window.screenChanged.connect(self._update_screen)
-        self._update_screen(window.screen())
+        current_version = tuple(int(x) for x in QtCore.qVersion().split('.', 2)[:2])
+        if current_version >= (6, 6):
+            self._update_pixel_ratio()
+            window.installEventFilter(self)
+        else:
+            window.screenChanged.connect(self._update_screen)
+            self._update_screen(window.screen())
 
     def set_cursor(self, cursor):
         # docstring inherited
-        self.setCursor(_api.check_getitem(cursord, cursor=cursor))
+        self.setCursor(_api.getitem_checked(cursord, cursor=cursor))
 
     def mouseEventCoords(self, pos=None):
         """
@@ -287,7 +327,7 @@ class FigureCanvasQT(FigureCanvasBase, QtWidgets.QWidget):
         # (otherwise, it's already a QPoint)
         x = pos.x()
         # flip y so y=0 is bottom of canvas
-        y = self.figure.bbox.height / self.device_pixel_ratio - pos.y()
+        y = self.get_width_height()[1] - pos.y()
         return x * self.device_pixel_ratio, y * self.device_pixel_ratio
 
     def enterEvent(self, event):
@@ -502,7 +542,7 @@ class FigureCanvasQT(FigureCanvasBase, QtWidgets.QWidget):
             if not self._draw_pending:
                 return
             self._draw_pending = False
-            if self.height() <= 0 or self.width() <= 0:
+            if _isdeleted(self) or self.height() <= 0 or self.width() <= 0:
                 return
             try:
                 self.draw()
@@ -572,9 +612,7 @@ class FigureManagerQT(FigureManagerBase):
         self.window.closing.connect(self._widgetclosed)
 
         if sys.platform != "darwin":
-            image = str(cbook._get_data_path('images/matplotlib.svg'))
-            icon = QtGui.QIcon(image)
-            self.window.setWindowIcon(icon)
+            self.window.setWindowIcon(_create_WindowIcon())
 
         self.window._destroying = False
 
@@ -659,12 +697,134 @@ class FigureManagerQT(FigureManagerBase):
         if self.toolbar:
             self.toolbar.destroy()
         self.window.close()
+        super().destroy()
 
     def get_window_title(self):
         return self.window.windowTitle()
 
     def set_window_title(self, title):
         self.window.setWindowTitle(title)
+
+
+class _IconEngine(QtGui.QIconEngine):
+    """
+    Custom QIconEngine that automatically handles DPI scaling for tools icons.
+
+    This engine provides icons on-demand with proper scaling based on the current
+    device pixel ratio, eliminating the need for manual refresh when DPI changes.
+    """
+
+    def __init__(self, image_path, toolbar=None):
+        super().__init__()
+        self.image_path = image_path
+        self._toolbar = weakref.ref(toolbar) if toolbar is not None else None
+
+    @property
+    def toolbar(self):
+        return self._toolbar() if self._toolbar is not None else None
+
+    def _is_dark_mode(self):
+        if self.toolbar is None:
+            return False
+        return self.toolbar.palette().color(self.toolbar.backgroundRole()).value() < 128
+
+    def paint(self, painter, rect, mode, state):
+        """Paint the icon at the requested size and state."""
+        pixmap = self.pixmap(rect.size(), mode, state)
+        if not pixmap.isNull():
+            painter.drawPixmap(rect, pixmap)
+
+    def pixmap(self, size, mode, state):
+        """Generate a pixmap for the requested size, mode, and state."""
+        if size.width() <= 0 or size.height() <= 0:
+            return QtGui.QPixmap()
+
+        # Try SVG first, then fall back to PNG
+        svg_path = self.image_path.with_suffix('.svg')
+        if svg_path.exists():
+            pixmap = self._create_pixmap_from_svg(svg_path, size)
+            if not pixmap.isNull():
+                return pixmap
+        return self._create_pixmap_from_png(self.image_path, size)
+
+    def _devicePixelRatio(self):
+        """Return the current device pixel ratio for the toolbar, defaulting to 1."""
+        toolbar_dpr = (self.toolbar.devicePixelRatioF() or 1) if self.toolbar else 1
+        return toolbar_dpr if _test_app_attribute_UseHighDpiPixmaps() else 1
+
+    def _create_pixmap_from_svg(self, svg_path, size):
+        """Create a pixmap from SVG with proper scaling and dark mode support."""
+        QSvgRenderer = getattr(QtSvg, "QSvgRenderer", None)
+        if QSvgRenderer is None:
+            return QtGui.QPixmap()
+
+        svg_content = svg_path.read_bytes()
+
+        if self._is_dark_mode():
+            svg_content = svg_content.replace(b'fill:black;', b'fill:white;')
+            svg_content = svg_content.replace(b'stroke:black;', b'stroke:white;')
+
+        renderer = QSvgRenderer(QtCore.QByteArray(svg_content))
+        if not renderer.isValid():
+            return QtGui.QPixmap()
+
+        dpr = self._devicePixelRatio()
+        scaled_size = QtCore.QSize(int(size.width() * dpr), int(size.height() * dpr))
+        pixmap = QtGui.QPixmap(scaled_size)
+        pixmap.setDevicePixelRatio(dpr)
+        pixmap.fill(QtCore.Qt.GlobalColor.transparent)
+
+        painter = QtGui.QPainter()
+        try:
+            painter.begin(pixmap)
+            renderer.render(painter, QtCore.QRectF(0, 0, size.width(), size.height()))
+        finally:
+            if painter.isActive():
+                painter.end()
+
+        return pixmap
+
+    def _create_pixmap_from_png(self, base_path, size):
+        """
+        Create a pixmap from PNG with scaling and dark mode support.
+
+        Prefer to use the *_large.png with the same name; otherwise, use base_path.
+        """
+        large_path = base_path.with_name(base_path.stem + '_large.png')
+        source_pixmap = QtGui.QPixmap()
+        for candidate in (large_path, base_path):
+            if not candidate.exists():
+                continue
+            candidate_pixmap = QtGui.QPixmap(str(candidate))
+            if not candidate_pixmap.isNull():
+                source_pixmap = candidate_pixmap
+                break
+        if source_pixmap.isNull():
+            return source_pixmap
+
+        dpr = self._devicePixelRatio()
+
+        # Scale to requested size
+        scaled_size = QtCore.QSize(int(size.width() * dpr), int(size.height() * dpr))
+        scaled_pixmap = source_pixmap.scaled(
+            scaled_size,
+            QtCore.Qt.AspectRatioMode.KeepAspectRatio,
+            QtCore.Qt.TransformationMode.SmoothTransformation
+        )
+        scaled_pixmap.setDevicePixelRatio(dpr)
+
+        if self._is_dark_mode():
+            # On some platforms (e.g., macOS with Qt5 in dark mode), this may
+            # incorrectly return a black color instead of a light one.
+            # See issue #27590 for details.
+            icon_color = self.toolbar.palette().color(self.toolbar.foregroundRole())
+            mask = scaled_pixmap.createMaskFromColor(
+                QtGui.QColor('black'),
+                QtCore.Qt.MaskMode.MaskOutColor)
+            scaled_pixmap.fill(icon_color)
+            scaled_pixmap.setMask(mask)
+
+        return scaled_pixmap
 
 
 class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
@@ -689,13 +849,8 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
             if text is None:
                 self.addSeparator()
             else:
-                slot = getattr(self, callback)
-                # https://bugreports.qt.io/browse/PYSIDE-2512
-                slot = functools.wraps(slot)(functools.partial(slot))
-                slot = QtCore.Slot()(slot)
-
                 a = self.addAction(self._icon(image_file + '.png'),
-                                   text, slot)
+                                   text, getattr(self, callback))
                 self._actions[callback] = a
                 if callback in ['zoom', 'pan']:
                     a.setCheckable(True)
@@ -724,26 +879,29 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         """
         Construct a `.QIcon` from an image file *name*, including the extension
         and relative to Matplotlib's "images" data directory.
+
+        Uses _IconEngine for automatic DPI scaling.
         """
-        # use a high-resolution icon with suffix '_large' if available
-        # note: user-provided icons may not have '_large' versions
+        # Get the image path
         path_regular = cbook._get_data_path('images', name)
-        path_large = path_regular.with_name(
-            path_regular.name.replace('.png', '_large.png'))
-        filename = str(path_large if path_large.exists() else path_regular)
 
-        pm = QtGui.QPixmap(filename)
-        pm.setDevicePixelRatio(
-            self.devicePixelRatioF() or 1)  # rarely, devicePixelRatioF=0
-        if self.palette().color(self.backgroundRole()).value() < 128:
-            icon_color = self.palette().color(self.foregroundRole())
-            mask = pm.createMaskFromColor(
-                QtGui.QColor('black'),
-                QtCore.Qt.MaskMode.MaskOutColor)
-            pm.fill(icon_color)
-            pm.setMask(mask)
-        return QtGui.QIcon(pm)
+        # Create icon using our custom engine for automatic DPI handling
+        engine = _IconEngine(path_regular, self)
+        return QtGui.QIcon(engine)
 
+    @QtCore.Slot()
+    def home(self, *args):
+        super().home(*args)
+
+    @QtCore.Slot()
+    def back(self, *args):
+        super().back(*args)
+
+    @QtCore.Slot()
+    def forward(self, *args):
+        super().forward(*args)
+
+    @QtCore.Slot()
     def edit_parameters(self):
         axes = self.canvas.figure.get_axes()
         if not axes:
@@ -781,10 +939,12 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         if 'zoom' in self._actions:
             self._actions['zoom'].setChecked(self.mode.name == 'ZOOM')
 
+    @QtCore.Slot()
     def pan(self, *args):
         super().pan(*args)
         self._update_buttons_checked()
 
+    @QtCore.Slot()
     def zoom(self, *args):
         super().zoom(*args)
         self._update_buttons_checked()
@@ -794,7 +954,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
             self.locLabel.setText(s)
 
     def draw_rubberband(self, event, x0, y0, x1, y1):
-        height = self.canvas.figure.bbox.height
+        height = self.canvas.get_width_height(physical=True)[1]
         y1 = height - y1
         y0 = height - y0
         rect = [int(val) for val in (x0, y0, x1 - x0, y1 - y0)]
@@ -803,6 +963,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
     def remove_rubberband(self):
         self.canvas.drawRectangle(None)
 
+    @QtCore.Slot()
     def configure_subplots(self):
         if self._subplot_dialog is None:
             self._subplot_dialog = SubplotToolQt(
@@ -814,6 +975,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         self._subplot_dialog.show()
         return self._subplot_dialog
 
+    @QtCore.Slot()
     def save_figure(self, *args):
         filetypes = self.canvas.get_supported_filetypes_grouped()
         sorted_filetypes = sorted(filetypes.items())
@@ -859,8 +1021,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
 class SubplotToolQt(QtWidgets.QDialog):
     def __init__(self, targetfig, parent):
         super().__init__(parent)
-        self.setWindowIcon(QtGui.QIcon(
-            str(cbook._get_data_path("images/matplotlib.png"))))
+        self.setWindowIcon(_create_WindowIcon())
         self.setObjectName("SubplotTool")
         self._spinboxes = {}
         main_layout = QtWidgets.QHBoxLayout()
@@ -983,8 +1144,12 @@ class ToolbarQt(ToolContainerBase, QtWidgets.QToolBar):
         if description:
             button.setToolTip(description)
 
+        _toolbar = weakref.ref(self)
+
         def handler():
-            self.trigger_tool(name)
+            toolbar = _toolbar()
+            if toolbar is not None:
+                toolbar.trigger_tool(name)
         if toggle:
             button.setCheckable(True)
             button.toggled.connect(handler)

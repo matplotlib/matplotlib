@@ -35,7 +35,6 @@ of how to use transforms.
 # `np.minimum` instead of the builtin `min`, and likewise for `max`.  This is
 # done so that `nan`s are propagated, instead of being silently dropped.
 
-import copy
 import functools
 import itertools
 import textwrap
@@ -45,7 +44,7 @@ import math
 import numpy as np
 from numpy.linalg import inv
 
-from matplotlib import _api
+from matplotlib import _api, _docstring
 from matplotlib._path import affine_transform, count_bboxes_overlapping_bbox
 from .path import Path
 
@@ -98,7 +97,6 @@ class TransformNode:
     # Some metadata about the transform, used to determine whether an
     # invalidation is affine-only
     is_affine = False
-    is_bbox = _api.deprecated("3.9")(_api.classproperty(lambda cls: False))
 
     pass_through = False
     """
@@ -140,7 +138,9 @@ class TransformNode:
             for k, v in self._parents.items() if v is not None}
 
     def __copy__(self):
-        other = copy.copy(super())
+        cls = type(self)
+        other = cls.__new__(cls)
+        other.__dict__.update(self.__dict__)
         # If `c = a + b; a1 = copy(a)`, then modifications to `a1` do not
         # propagate back to `c`, i.e. we need to clear the parents of `a1`.
         other._parents = {}
@@ -156,7 +156,7 @@ class TransformNode:
         Invalidate this `TransformNode` and triggers an invalidation of its
         ancestors.  Should be called any time the transform changes.
         """
-        return self._invalidate_internal(
+        self._invalidate_internal(
             level=self._INVALID_AFFINE_ONLY if self.is_affine else self._INVALID_FULL,
             invalidating_node=self)
 
@@ -216,7 +216,6 @@ class BboxBase(TransformNode):
     and height, but these are not stored explicitly.
     """
 
-    is_bbox = _api.deprecated("3.9")(_api.classproperty(lambda cls: True))
     is_affine = True
 
     if DEBUG:
@@ -377,6 +376,29 @@ class BboxBase(TransformNode):
 
     def get_points(self):
         raise NotImplementedError
+
+    def _is_finite(self):
+        """
+        Return whether the bounding box is finite and not degenerate to a
+        single point.
+
+        We count the box as finite if neither width nor height are infinite
+        and at least one direction is non-zero; i.e. a point is not finite,
+        but a horizontal or vertical line is.
+
+        .. versionadded:: 3.11
+
+        Notes
+        -----
+        We keep this private for now because concise naming is hard and
+        because we are not sure how universal the concept is. It is
+        currently used only for filtering bboxes to be included in
+        tightbbox calculation, but I'm unsure whether single points
+        should be included there as well.
+        """
+        width = self.width
+        height = self.height
+        return (width > 0 or height > 0) and width < np.inf and height < np.inf
 
     def containsx(self, x):
         """
@@ -819,7 +841,7 @@ class Bbox(BboxBase):
             set. This is useful when dealing with logarithmic scales and other
             scales where negative bounds result in floating point errors.
         """
-        bbox = Bbox(np.reshape(args, (2, 2)))
+        bbox = Bbox(np.asarray(args, dtype=float).reshape((2, 2)))
         if minpos is not None:
             bbox._minpos[:] = minpos
         return bbox
@@ -882,14 +904,22 @@ class Bbox(BboxBase):
 
         if updatex:
             x = path.vertices[..., 0][valid_points]
-            points[0, 0] = min(points[0, 0], np.min(x, initial=np.inf))
+            minx = np.min(x, initial=np.inf)
+            points[0, 0] = min(points[0, 0], minx)
             points[1, 0] = max(points[1, 0], np.max(x, initial=-np.inf))
-            minpos[0] = min(minpos[0], np.min(x[x > 0], initial=np.inf))
+            if minx > 0:  # Fast path for all-positive x values
+                minpos[0] = min(minpos[0], minx)
+            else:
+                minpos[0] = min(minpos[0], np.min(x[x > 0], initial=np.inf))
         if updatey:
             y = path.vertices[..., 1][valid_points]
-            points[0, 1] = min(points[0, 1], np.min(y, initial=np.inf))
+            miny = np.min(y, initial=np.inf)
+            points[0, 1] = min(points[0, 1], miny)
             points[1, 1] = max(points[1, 1], np.max(y, initial=-np.inf))
-            minpos[1] = min(minpos[1], np.min(y[y > 0], initial=np.inf))
+            if miny > 0:  # Fast path for all-positive y values
+                minpos[1] = min(minpos[1], miny)
+            else:
+                minpos[1] = min(minpos[1], np.min(y[y > 0], initial=np.inf))
 
         if np.any(points != self._points) or np.any(minpos != self._minpos):
             self.invalidate()
@@ -1419,7 +1449,7 @@ class Transform(TransformNode):
                 return True
         return False
 
-    def contains_branch_seperately(self, other_transform):
+    def contains_branch_separately(self, other_transform):
         """
         Return whether the given branch is a sub-tree of this transform on
         each separate dimension.
@@ -1427,15 +1457,20 @@ class Transform(TransformNode):
         A common use for this method is to identify if a transform is a blended
         transform containing an Axes' data transform. e.g.::
 
-            x_isdata, y_isdata = trans.contains_branch_seperately(ax.transData)
+            x_isdata, y_isdata = trans.contains_branch_separately(ax.transData)
 
         """
         if self.output_dims != 2:
-            raise ValueError('contains_branch_seperately only supports '
+            raise ValueError('contains_branch_separately only supports '
                              'transforms with 2 output dimensions')
         # for a non-blended transform each separate dimension is the same, so
         # just return the appropriate shape.
         return (self.contains_branch(other_transform), ) * 2
+
+    # Permanent alias for backwards compatibility (historical typo)
+    def contains_branch_seperately(self, other_transform):
+        """:meta private:"""
+        return self.contains_branch_separately(other_transform)
 
     def __sub__(self, other):
         """
@@ -1870,15 +1905,35 @@ class Affine2DBase(AffineBase):
         mtx = self.get_matrix()
         return tuple(mtx[:2].swapaxes(0, 1).flat)
 
-    def transform_affine(self, values):
+    def _transform_affine(self, values):
+        # values may either be a 1D sequence containing a single vertex (`(x, y)`)
+        # or a 2D sequence of vertices. For best performance, transform the single
+        # vertex in Python and delegate the 2D sequence to the `_path` module.
+        try:
+            length = len(values)
+        except TypeError:
+            values = np.asarray(values, float, "C")
+            length = len(values) if values.ndim == 1 else None
+
         mtx = self.get_matrix()
-        if isinstance(values, np.ma.MaskedArray):
-            tpoints = affine_transform(values.data, mtx)
-            return np.ma.MaskedArray(tpoints, mask=np.ma.getmask(values))
+
+        # detect single vertex and transform in Python for performance
+        if length == 2:
+            x, y = values
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+                return np.asarray((
+                    float(mtx[0, 0]) * x + float(mtx[0, 1]) * y + float(mtx[0, 2]),
+                    float(mtx[1, 0]) * x + float(mtx[1, 1]) * y + float(mtx[1, 2])))
         return affine_transform(values, mtx)
 
+    def transform_affine(self, values):
+        if isinstance(values, np.ma.MaskedArray):
+            tpoints = self._transform_affine(values.data)
+            return np.ma.MaskedArray(tpoints, mask=np.ma.getmask(values))
+        return self._transform_affine(values)
+
     if DEBUG:
-        _transform_affine = transform_affine
+        _transform_affine_orig = transform_affine
 
         def transform_affine(self, values):
             # docstring inherited
@@ -1889,7 +1944,7 @@ class Affine2DBase(AffineBase):
                 _api.warn_external(
                     f'A non-numpy array of type {type(values)} was passed in '
                     f'for transformation, which results in poor performance.')
-            return self._transform_affine(values)
+            return self._transform_affine_orig(values)
 
     def inverted(self):
         # docstring inherited
@@ -1973,7 +2028,7 @@ class Affine2D(Affine2DBase):
 
         .
         """
-        self._mtx = mtx
+        self._mtx = np.asarray(mtx)
         self.invalidate()
 
     def set(self, other):
@@ -2186,7 +2241,7 @@ class _BlendedMixin:
         else:
             return NotImplemented
 
-    def contains_branch_seperately(self, transform):
+    def contains_branch_separately(self, transform):
         return (self._x.contains_branch(transform),
                 self._y.contains_branch(transform))
 
@@ -2412,14 +2467,14 @@ class CompositeGenericTransform(Transform):
         for left, right in self._b._iter_break_from_left_to_right():
             yield self._a + left, right
 
-    def contains_branch_seperately(self, other_transform):
+    def contains_branch_separately(self, other_transform):
         # docstring inherited
         if self.output_dims != 2:
-            raise ValueError('contains_branch_seperately only supports '
+            raise ValueError('contains_branch_separately only supports '
                              'transforms with 2 output dimensions')
         if self == other_transform:
             return (True, True)
-        return self._b.contains_branch_seperately(other_transform)
+        return self._b.contains_branch_separately(other_transform)
 
     depth = property(lambda self: self._a.depth + self._b.depth)
     is_affine = property(lambda self: self._a.is_affine and self._b.is_affine)
@@ -2621,27 +2676,6 @@ class BboxTransformTo(Affine2DBase):
             self._mtx = np.array([[outw,  0.0, outl],
                                   [ 0.0, outh, outb],
                                   [ 0.0,  0.0,  1.0]],
-                                 float)
-            self._inverted = None
-            self._invalid = 0
-        return self._mtx
-
-
-@_api.deprecated("3.9")
-class BboxTransformToMaxOnly(BboxTransformTo):
-    """
-    `BboxTransformToMaxOnly` is a transformation that linearly transforms points from
-    the unit bounding box to a given `Bbox` with a fixed upper left of (0, 0).
-    """
-    def get_matrix(self):
-        # docstring inherited
-        if self._invalid:
-            xmax, ymax = self._boxout.max
-            if DEBUG and (xmax == 0 or ymax == 0):
-                raise ValueError("Transforming to a singular bounding box.")
-            self._mtx = np.array([[xmax,  0.0, 0.0],
-                                  [ 0.0, ymax, 0.0],
-                                  [ 0.0,  0.0, 1.0]],
                                  float)
             self._inverted = None
             self._invalid = 0
@@ -2859,7 +2893,7 @@ class TransformedPatchPath(TransformedPath):
         super()._revalidate()
 
 
-def nonsingular(vmin, vmax, expander=0.001, tiny=1e-15, increasing=True):
+def _nonsingular(vmin, vmax, expander=0.001, tiny=1e-15, increasing=True):
     """
     Modify the endpoints of a range as needed to avoid singularities.
 
@@ -2917,7 +2951,13 @@ def nonsingular(vmin, vmax, expander=0.001, tiny=1e-15, increasing=True):
     return vmin, vmax
 
 
-def interval_contains(interval, val):
+@_api.deprecated("3.11")
+@_docstring.copy(_nonsingular)
+def nonsingular(vmin, vmax, expander=0.001, tiny=1e-15, increasing=True):
+    return _nonsingular(vmin, vmax, expander, tiny, increasing)
+
+
+def _interval_contains(interval, val):
     """
     Check, inclusively, whether an interval includes a given value.
 
@@ -2937,6 +2977,12 @@ def interval_contains(interval, val):
     if a > b:
         a, b = b, a
     return a <= val <= b
+
+
+@_api.deprecated("3.11")
+@_docstring.copy(_interval_contains)
+def interval_contains(interval, val):
+    return _interval_contains(interval, val)
 
 
 def _interval_contains_close(interval, val, rtol=1e-10):
@@ -2968,7 +3014,7 @@ def _interval_contains_close(interval, val, rtol=1e-10):
     return a - rtol <= val <= b + rtol
 
 
-def interval_contains_open(interval, val):
+def _interval_contains_open(interval, val):
     """
     Check, excluding endpoints, whether an interval includes a given value.
 
@@ -2986,6 +3032,12 @@ def interval_contains_open(interval, val):
     """
     a, b = interval
     return a < val < b or a > val > b
+
+
+@_api.deprecated("3.11")
+@_docstring.copy(_interval_contains_open)
+def interval_contains_open(interval, val):
+    return _interval_contains_open(interval, val)
 
 
 def offset_copy(trans, fig=None, x=0.0, y=0.0, units='inches'):

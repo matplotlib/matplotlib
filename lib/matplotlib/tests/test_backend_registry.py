@@ -3,7 +3,6 @@ from typing import Any
 
 import pytest
 
-import matplotlib as mpl
 from matplotlib.backends import BackendFilter, backend_registry
 
 
@@ -42,8 +41,8 @@ def test_list_builtin():
     assert not has_duplicates(backends)
     # Compare using sets as order is not important
     assert {*backends} == {
-        'gtk3agg', 'gtk3cairo', 'gtk4agg', 'gtk4cairo', 'macosx', 'nbagg', 'notebook',
-        'qtagg', 'qtcairo', 'qt5agg', 'qt5cairo', 'tkagg',
+        'gtk3agg', 'gtk3cairo', 'gtk4agg', 'gtk4cairo', 'macos', 'macosx',
+        'nbagg', 'notebook', 'qtagg', 'qtcairo', 'qt5agg', 'qt5cairo', 'tkagg',
         'tkcairo', 'webagg', 'wx', 'wxagg', 'wxcairo', 'agg', 'cairo', 'pdf', 'pgf',
         'ps', 'svg', 'template',
     }
@@ -53,9 +52,9 @@ def test_list_builtin():
     'filter,expected',
     [
         (BackendFilter.INTERACTIVE,
-         ['gtk3agg', 'gtk3cairo', 'gtk4agg', 'gtk4cairo', 'macosx', 'nbagg', 'notebook',
-          'qtagg', 'qtcairo', 'qt5agg', 'qt5cairo', 'tkagg',
-          'tkcairo', 'webagg', 'wx', 'wxagg', 'wxcairo']),
+         ['gtk3agg', 'gtk3cairo', 'gtk4agg', 'gtk4cairo', 'macos', 'macosx',
+          'nbagg', 'notebook', 'qtagg', 'qtcairo', 'qt5agg', 'qt5cairo',
+          'tkagg', 'tkcairo', 'webagg', 'wx', 'wxagg', 'wxcairo']),
         (BackendFilter.NON_INTERACTIVE,
          ['agg', 'cairo', 'pdf', 'pgf', 'ps', 'svg', 'template']),
     ]
@@ -72,7 +71,7 @@ def test_list_gui_frameworks():
     assert not has_duplicates(frameworks)
     # Compare using sets as order is not important
     assert {*frameworks} == {
-        "gtk3", "gtk4", "macosx", "qt", "qt5", "qt6", "tk", "wx",
+        "gtk3", "gtk4", "macos", "macosx", "qt", "qt5", "qt6", "tk", "wx",
     }
 
 
@@ -93,16 +92,6 @@ def test_is_valid_backend(backend, is_valid):
 ])
 def test_backend_normalization(backend, normalized):
     assert backend_registry._backend_module_name(backend) == normalized
-
-
-def test_deprecated_rcsetup_attributes():
-    match = "was deprecated in Matplotlib 3.9"
-    with pytest.warns(mpl.MatplotlibDeprecationWarning, match=match):
-        mpl.rcsetup.interactive_bk
-    with pytest.warns(mpl.MatplotlibDeprecationWarning, match=match):
-        mpl.rcsetup.non_interactive_bk
-    with pytest.warns(mpl.MatplotlibDeprecationWarning, match=match):
-        mpl.rcsetup.all_backends
 
 
 def test_entry_points_inline():

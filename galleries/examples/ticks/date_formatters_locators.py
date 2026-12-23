@@ -12,12 +12,31 @@ formatters.
 import matplotlib.pyplot as plt
 import numpy as np
 
-from matplotlib.dates import (FR, MO, MONTHLY, SA, SU, TH, TU, WE,
-                              AutoDateFormatter, AutoDateLocator,
-                              ConciseDateFormatter, DateFormatter, DayLocator,
-                              HourLocator, MicrosecondLocator, MinuteLocator,
-                              MonthLocator, RRuleLocator, SecondLocator,
-                              WeekdayLocator, YearLocator, rrulewrapper)
+# While these appear unused directly, they are used from eval'd strings.
+from matplotlib.dates import (
+    FR,
+    MO,
+    MONTHLY,
+    SA,
+    SU,
+    TH,
+    TU,
+    WE,
+    AutoDateFormatter,
+    AutoDateLocator,
+    ConciseDateFormatter,
+    DateFormatter,
+    DayLocator,
+    HourLocator,
+    MicrosecondLocator,
+    MinuteLocator,
+    MonthLocator,
+    RRuleLocator,
+    SecondLocator,
+    WeekdayLocator,
+    YearLocator,
+    rrulewrapper,
+)
 import matplotlib.ticker as ticker
 
 
@@ -100,3 +119,5 @@ for ax, fmt in zip(axs, formatters):
 #    - `matplotlib.dates.DateFormatter`
 #    - `matplotlib.dates.AutoDateFormatter`
 #    - `matplotlib.dates.ConciseDateFormatter`
+#
+# .. tags:: component: ticks, purpose: reference

@@ -1,3 +1,4 @@
+import re
 from tempfile import TemporaryFile
 
 import numpy as np
@@ -25,10 +26,11 @@ def test_usetex():
     kwargs = {"verticalalignment": "baseline", "size": 24,
               "bbox": dict(pad=0, edgecolor="k", facecolor="none")}
     ax.text(0.2, 0.7,
-            # the \LaTeX macro exercises character sizing and placement,
+            # The \LaTeX macro exercises character sizing and placement,
             # \left[ ... \right\} draw some variable-height characters,
-            # \sqrt and \frac draw horizontal rules, \mathrm changes the font
-            r'\LaTeX\ $\left[\int\limits_e^{2e}'
+            # \sqrt and \frac draw horizontal rules, \mathrm changes the font,
+            # the minus sign hits character code 0 in the Type 1 font that LaTeX uses.
+            r'\LaTeX\ $\left[\int\limits_e^{-2e}'
             r'\sqrt\frac{\log^3 x}{x}\,\mathrm{d}x \right\}$',
             **kwargs)
     ax.text(0.2, 0.3, "lg", **kwargs)
@@ -40,6 +42,18 @@ def test_usetex():
     for y in {t.get_position()[1] for t in ax.texts}:
         ax.axhline(y)
     ax.set_axis_off()
+
+
+def test_usetex_fallback(monkeypatch):
+    # Smoke test that the base draw_tex implementation works.
+    from matplotlib.backend_bases import RendererBase
+    from matplotlib.backends.backend_agg import RendererAgg
+    monkeypatch.setattr(RendererAgg, 'draw_tex', RendererBase.draw_tex)
+
+    plt.rcParams["text.usetex"] = True
+    fig, ax = plt.subplots()
+    ax.text(0, 0, "foo_bar")
+    fig.canvas.draw()
 
 
 @check_figures_equal(extensions=['png', 'pdf', 'svg'])
@@ -65,7 +79,7 @@ def test_mathdefault():
     fig.canvas.draw()
 
 
-@image_comparison(['eqnarray.png'])
+@image_comparison(['eqnarray.png'], style='mpl20')
 def test_multiline_eqnarray():
     text = (
         r'\begin{eqnarray*}'
@@ -119,6 +133,48 @@ def test_usetex_packages(pkg):
                                   text.get_window_extent())
 
 
+def test_usetex_preamble_cache_invalidation():
+    # Changing the LaTeX preamble must invalidate the cached usetex metrics, so
+    # that a Text object does not reuse metrics computed under a different
+    # preamble (see GH #32413).
+    if not _has_tex_package('times'):
+        pytest.skip('the times package (mathptmx) is required')
+    mpl.rcParams['text.usetex'] = True
+    # Use default serif family (Computer Modern Roman). The times package
+    # (mathptmx) replaces the serif font with Times, producing a large,
+    # deterministic metrics change in all LaTeX environments.
+    mpl.rcParams['font.family'] = 'serif'
+    s = "Some text 0123456789"
+
+    fig, ax = plt.subplots()
+    existing_text = ax.text(0.5, 0.5, s)
+    fig.canvas.draw()
+    cm_width = existing_text.get_window_extent().width
+
+    with mpl.rc_context({'text.latex.preamble': r'\usepackage{times}'}):
+        # The already-existing Text object, redrawn under the new preamble.
+        fig.canvas.draw()
+        existing_width = existing_text.get_window_extent().width
+        # A newly created Text object in the same figure.
+        new_text = ax.text(0.5, 0.5, s)
+        fig.canvas.draw()
+        same_fig_width = new_text.get_window_extent().width
+        # A Text object in a brand-new figure.
+        fig2, ax2 = plt.subplots()
+        new_fig_text = ax2.text(0.5, 0.5, s)
+        fig2.canvas.draw()
+        new_fig_width = new_fig_text.get_window_extent().width
+
+    # Verify the preamble change actually altered the rendering.
+    assert existing_width != cm_width, (
+        f"Existing text width {existing_width} equals original {cm_width}; "
+        "preamble change did not affect rendering")
+    # Verify cache invalidation: all three post-change measurements agree.
+    # If stale cache were reused, existing_width would equal cm_width while
+    # the two new measurements would equal each other (but differ from cm_width).
+    assert existing_width == same_fig_width == new_fig_width
+
+
 @pytest.mark.parametrize(
     "preamble",
     [r"\usepackage[full]{textcomp}", r"\usepackage{underscore}"],
@@ -140,7 +196,7 @@ def test_usetex_with_underscore():
     plt.draw()
 
 
-@pytest.mark.flaky(reruns=3)  # Tends to hit a TeX cache lock on AppVeyor.
+@pytest.mark.flaky(reruns=3)  # Tends to hit a TeX cache lock on Windows CI.
 @pytest.mark.parametrize("fmt", ["pdf", "svg"])
 def test_missing_psfont(fmt, monkeypatch):
     """An error is raised if a TeX font lacks a Type-1 equivalent"""
@@ -156,6 +212,69 @@ def test_missing_psfont(fmt, monkeypatch):
         fig.savefig(tmpfile, format=fmt)
 
 
+def test_pdf_type1_font_subsetting():
+    """Test that fonts in PDF output are properly subset."""
+    pikepdf = pytest.importorskip("pikepdf")
+
+    mpl.rcParams["text.usetex"] = True
+    mpl.rcParams["text.latex.preamble"] = r"\usepackage{amssymb}"
+    fig, ax = plt.subplots()
+    ax.text(0.2, 0.7, r"$\int_{-\infty}^{\aleph}\sqrt{\alpha\beta\gamma}\mathrm{d}x$")
+    ax.text(0.2, 0.5, r"$\mathfrak{x}\circledcirc\mathfrak{y}\in\mathbb{R}$")
+
+    with TemporaryFile() as tmpfile:
+        fig.savefig(tmpfile, format="pdf")
+        tmpfile.seek(0)
+        pdf = pikepdf.Pdf.open(tmpfile)
+
+        length = {}
+        page = pdf.pages[0]
+        for font_name, font in page.Resources.Font.items():
+            assert font.Subtype == "/Type1", (
+                f"Font {font_name}={font} is not a Type 1 font"
+            )
+
+            # Subsetted font names have a 6-character tag followed by a '+'
+            base_font = str(font["/BaseFont"]).removeprefix("/")
+            assert re.match(r"^[A-Z]{6}\+", base_font), (
+                f"Font {font_name}={base_font} lacks a subset indicator tag"
+            )
+            assert "/FontFile" in font.FontDescriptor, (
+                f"Type 1 font {font_name}={base_font} is not embedded"
+            )
+            _, original_name = base_font.split("+", 1)
+            length[original_name] = len(bytes(font["/FontDescriptor"]["/FontFile"]))
+
+    print("Embedded font stream lengths:", length)
+    # We should have several fonts, each much smaller than the original.
+    # I get under 10kB on my system for each font, but allow 15kB in case
+    # of differences in the font files.
+    assert {
+        'CMEX10',
+        'CMMI12',
+        'CMR12',
+        'CMSY10',
+        'CMSY8',
+        'EUFM10',
+        'MSAM10',
+        'MSBM10',
+    }.issubset(length), "Missing expected fonts in the PDF"
+    for font_name, length in length.items():
+        assert length < 15_000, (
+            f"Font {font_name}={length} is larger than expected"
+        )
+
+    # For comparison, lengths without subsetting on my system:
+    #  'CMEX10': 29686
+    #  'CMMI12': 36176
+    #  'CMR12': 32157
+    #  'CMSY10': 32004
+    #  'CMSY8': 32061
+    #  'EUFM10': 20546
+    #  'MSAM10': 31199
+    #  'MSBM10': 34129
+
+
 try:
     _old_gs_version = mpl._get_executable_info('gs').version < parse_version('9.55')
 except mpl.ExecutableNotFoundError:
@@ -168,8 +287,8 @@ def test_rotation():
     mpl.rcParams['text.usetex'] = True
 
     fig = plt.figure()
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set(xlim=[-0.5, 5], xticks=[], ylim=[-0.5, 3], yticks=[], frame_on=False)
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set(xlim=(-0.5, 5), xticks=[], ylim=(-0.5, 3), yticks=[], frame_on=False)
 
     text = {val: val[0] for val in ['top', 'center', 'bottom', 'left', 'right']}
     text['baseline'] = 'B'
@@ -185,3 +304,10 @@ def test_rotation():
                 # 'My' checks full height letters plus descenders.
                 ax.text(x, y, f"$\\mathrm{{My {text[ha]}{text[va]} {angle}}}$",
                         rotation=angle, horizontalalignment=ha, verticalalignment=va)
+
+
+def test_unicode_sizing():
+    tp = mpl.textpath.TextToPath()
+    scale1 = tp.get_glyphs_tex(mpl.font_manager.FontProperties(), "W")[0][0][3]
+    scale2 = tp.get_glyphs_tex(mpl.font_manager.FontProperties(), r"\textwon")[0][0][3]
+    assert scale1 == scale2

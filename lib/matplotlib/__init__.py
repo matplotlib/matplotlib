@@ -158,7 +158,7 @@ from packaging.version import parse as parse_version
 
 # cbook must import matplotlib only within function
 # definitions, so it is safe to import from it here.
-from . import _api, _version, cbook, _docstring, rcsetup
+from . import _api, _version, cbook, rcsetup
 from matplotlib._api import MatplotlibDeprecationWarning
 from matplotlib.colors import _color_sequences as color_sequences
 from matplotlib.rcsetup import cycler  # noqa: F401
@@ -250,11 +250,11 @@ def _check_versions():
     from . import ft2font  # noqa: F401
 
     for modname, minver in [
-            ("cycler", "0.10"),
+            ("cycler", "0.12.0"),
             ("dateutil", "2.7"),
             ("kiwisolver", "1.3.1"),
-            ("numpy", "1.25"),
-            ("pyparsing", "2.3.1"),
+            ("numpy", "2.0"),
+            ("pyparsing", "3.0"),
     ]:
         module = importlib.import_module(modname)
         if parse_version(module.__version__) < parse_version(minver):
@@ -292,8 +292,8 @@ def set_loglevel(level):
     - set the root logger handler's level, creating the handler
       if it does not exist yet
 
-    Typically, one should call ``set_loglevel("info")`` or
-    ``set_loglevel("debug")`` to get additional debugging information.
+    Typically, one should call ``set_loglevel("INFO")`` or
+    ``set_loglevel("DEBUG")`` to get additional debugging information.
 
     Users or applications that are installing their own logging handlers
     may want to directly manipulate ``logging.getLogger('matplotlib')`` rather
@@ -301,8 +301,12 @@ def set_loglevel(level):
 
     Parameters
     ----------
-    level : {"notset", "debug", "info", "warning", "error", "critical"}
-        The log level of the handler.
+    level : {"NOTSET", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+        The log level as defined in `Python logging levels
+        <https://docs.python.org/3/library/logging.html#logging-levels>`__.
+
+        For backwards compatibility, the levels are case-insensitive, but
+        the capitalized version is preferred in analogy to `logging.Logger.setLevel`.
 
     Notes
     -----
@@ -370,8 +374,8 @@ def _get_executable_info(name):
     ----------
     name : str
         The executable to query.  The following values are currently supported:
-        "dvipng", "gs", "inkscape", "magick", "pdftocairo", "pdftops".  This
-        list is subject to change without notice.
+        "dvipng", "gs", "magick", "pdftocairo", "pdftops", "python" (for a test).
+        This list is subject to change without notice.
 
     Returns
     -------
@@ -400,12 +404,15 @@ def _get_executable_info(name):
         try:
             output = subprocess.check_output(
                 args, stderr=subprocess.STDOUT,
-                text=True, errors="replace")
+                text=True, errors="replace", timeout=30)
         except subprocess.CalledProcessError as _cpe:
             if ignore_exit_code:
                 output = _cpe.output
             else:
                 raise ExecutableNotFoundError(str(_cpe)) from _cpe
+        except subprocess.TimeoutExpired as _te:
+            msg = f"Timed out running {cbook._pformat_subprocess(args)}"
+            raise ExecutableNotFoundError(msg) from _te
         except OSError as _ose:
             raise ExecutableNotFoundError(str(_ose)) from _ose
         match = re.search(regex, output)
@@ -438,16 +445,6 @@ def _get_executable_info(name):
                 pass
         message = "Failed to find a Ghostscript installation"
         raise ExecutableNotFoundError(message)
-    elif name == "inkscape":
-        try:
-            # Try headless option first (needed for Inkscape version < 1.0):
-            return impl(["inkscape", "--without-gui", "-V"],
-                        "Inkscape ([^ ]*)")
-        except ExecutableNotFoundError:
-            pass  # Suppress exception chaining.
-        # If --without-gui is not accepted, we may be using Inkscape >= 1.0 so
-        # try without it:
-        return impl(["inkscape", "-V"], "Inkscape ([^ ]*)")
     elif name == "magick":
         if sys.platform == "win32":
             # Check the registry to avoid confusing ImageMagick's convert with
@@ -495,6 +492,10 @@ def _get_executable_info(name):
                 f"You have pdftops version {info.version} but the minimum "
                 f"version supported by Matplotlib is 3.0")
         return info
+    elif name == "python":  # Used to test timeout
+        return impl([sys.executable, "--version"], "(?m)^Python(?: .*)? (.+)", "3")
+    elif name == "pdflatex":
+        return impl(["pdflatex", "-version"], r"pdfTeX .*-(\d+\.\d+\.\d+)")
     else:
         raise ValueError(f"Unknown executable: {name!r}")
 
@@ -525,19 +526,55 @@ def _get_config_or_cache_dir(xdg_base_getter):
     elif sys.platform.startswith(('linux', 'freebsd')):
         # Only call _xdg_base_getter here so that MPLCONFIGDIR is tried first,
         # as _xdg_base_getter can throw.
-        configdir = Path(xdg_base_getter(), "matplotlib")
+        try:
+            configdir = Path(xdg_base_getter(), "matplotlib")
+        except RuntimeError:  # raised if Path.home() is not available
+            pass
+    elif sys.platform == 'win32':
+        # On Windows, prefer %LOCALAPPDATA%\matplotlib which is the proper
+        # location for non-roaming application data (cache and config).
+        # See: https://docs.microsoft.com/en-us/windows/apps/design/app-settings/store-and-retrieve-app-data
+        #
+        # However, for backwards compatibility, if the old location
+        # (%USERPROFILE%\.matplotlib) exists, continue using it so existing
+        # users don't lose their config.
+        try:
+            old_configdir = Path.home() / ".matplotlib"
+            if old_configdir.is_dir():
+                configdir = old_configdir
+            else:
+                localappdata = os.environ.get('LOCALAPPDATA')
+                if localappdata:
+                    configdir = Path(localappdata) / "matplotlib"
+                else:
+                    configdir = old_configdir
+        except RuntimeError:  # raised if Path.home() is not available
+            localappdata = os.environ.get('LOCALAPPDATA')
+            if localappdata:
+                configdir = Path(localappdata) / "matplotlib"
     else:
-        configdir = Path.home() / ".matplotlib"
-    # Resolve the path to handle potential issues with inaccessible symlinks.
-    configdir = configdir.resolve()
-    try:
-        configdir.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        _log.warning("mkdir -p failed for path %s: %s", configdir, exc)
+        try:
+            configdir = Path.home() / ".matplotlib"
+        except RuntimeError:  # raised if Path.home() is not available
+            pass
+
+    if configdir:
+        # Resolve the path to handle potential issues with inaccessible symlinks.
+        configdir = configdir.resolve()
+        try:
+            configdir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            _log.warning("mkdir -p failed for path %s: %s", configdir, exc)
+        else:
+            if os.access(str(configdir), os.W_OK) and configdir.is_dir():
+                return str(configdir)
+            _log.warning("%s is not a writable directory", configdir)
+        if os.environ.get('MPLCONFIGDIR'):
+            issue_msg = f"MPLCONFIGDIR ({configdir})"
+        else:
+            issue_msg = f"the default path ({configdir})"
     else:
-        if os.access(str(configdir), os.W_OK) and configdir.is_dir():
-            return str(configdir)
-        _log.warning("%s is not a writable directory", configdir)
+        issue_msg = "resolving the home directory"
     # If the config or cache directory cannot be created or is not a writable
     # directory, create a temporary one.
     try:
@@ -545,17 +582,17 @@ def _get_config_or_cache_dir(xdg_base_getter):
     except OSError as exc:
         raise OSError(
             f"Matplotlib requires access to a writable cache directory, but there "
-            f"was an issue with the default path ({configdir}), and a temporary "
+            f"was an issue with {issue_msg}, and a temporary "
             f"directory could not be created; set the MPLCONFIGDIR environment "
             f"variable to a writable directory") from exc
     os.environ["MPLCONFIGDIR"] = tmpdir
     atexit.register(shutil.rmtree, tmpdir)
     _log.warning(
         "Matplotlib created a temporary cache directory at %s because there was "
-        "an issue with the default path (%s); it is highly recommended to set the "
+        "an issue with %s; it is highly recommended to set the "
         "MPLCONFIGDIR environment variable to a writable directory, in particular to "
         "speed up the import of Matplotlib and to better support multiprocessing.",
-        tmpdir, configdir)
+        tmpdir, issue_msg)
     return tmpdir
 
 
@@ -568,8 +605,9 @@ def get_configdir():
 
     1. If the MPLCONFIGDIR environment variable is supplied, choose that.
     2. On Linux, follow the XDG specification and look first in
-       ``$XDG_CONFIG_HOME``, if defined, or ``$HOME/.config``.  On other
-       platforms, choose ``$HOME/.matplotlib``.
+       ``$XDG_CONFIG_HOME``, if defined, or ``$HOME/.config``.  On Windows,
+       use ``%LOCALAPPDATA%\\matplotlib``.  On other platforms, choose
+       ``$HOME/.matplotlib``.
     3. If the chosen directory exists and is writable, use that as the
        configuration directory.
     4. Else, create a temporary directory, and use it as the configuration
@@ -584,7 +622,8 @@ def get_cachedir():
     Return the string path of the cache directory.
 
     The procedure used to find the directory is the same as for
-    `get_configdir`, except using ``$XDG_CACHE_HOME``/``$HOME/.cache`` instead.
+    `get_configdir`, except using ``$XDG_CACHE_HOME``/``$HOME/.cache`` instead
+    on Linux.  On Windows, uses ``%LOCALAPPDATA%\\matplotlib`` (same as config).
     """
     return _get_config_or_cache_dir(_get_xdg_cache_dir)
 
@@ -640,26 +679,22 @@ def matplotlib_fname():
                        "install is broken")
 
 
-@_docstring.Substitution(
-    "\n".join(map("- {}".format, sorted(rcsetup._validators, key=str.lower)))
-)
 class RcParams(MutableMapping, dict):
     """
     A dict-like key-value store for config parameters, including validation.
 
-    Validating functions are defined and associated with rc parameters in
-    :mod:`matplotlib.rcsetup`.
+    This is the data structure behind `matplotlib.rcParams`.
 
-    The list of rcParams is:
-
-    %s
-
-    See Also
-    --------
-    :ref:`customizing-with-matplotlibrc-files`
+    The complete list of rcParams can be found in :doc:`/users/explain/configuration`.
     """
 
     validate = rcsetup._validators
+
+    # Class-level backend state: shared across all RcParams instances because
+    # there can only be one active backend at a time.
+    # rcParams["backend"] remains valid API for now, but stores the values here
+    # and not as regular key in the underlying dict.
+    _backend = rcsetup._auto_backend_sentinel
 
     # validate values on the way in
     def __init__(self, *args, **kwargs):
@@ -683,6 +718,9 @@ class RcParams(MutableMapping, dict):
 
         :meta public:
         """
+        if key == "backend":
+            RcParams._backend = val
+            return
         dict.__setitem__(self, key, val)
 
     def _get(self, key):
@@ -704,6 +742,8 @@ class RcParams(MutableMapping, dict):
 
         :meta public:
         """
+        if key == "backend":
+            return RcParams._backend
         return dict.__getitem__(self, key)
 
     def _update_raw(self, other_params):
@@ -721,48 +761,50 @@ class RcParams(MutableMapping, dict):
         """
         if isinstance(other_params, RcParams):
             other_params = dict.items(other_params)
+        else:
+            if "backend" in other_params:
+                # should not happen because we aim to not use "backend" as a regular
+                # key anymore, but keep to ensure we have not overlooked a code path.
+                raise RuntimeError("'backend' must not be passed to _update_raw()")
         dict.update(self, other_params)
 
-    def _ensure_has_backend(self):
-        """
-        Ensure that a "backend" entry exists.
-
-        Normally, the default matplotlibrc file contains *no* entry for "backend" (the
-        corresponding line starts with ##, not #; we fill in _auto_backend_sentinel
-        in that case.  However, packagers can set a different default backend
-        (resulting in a normal `#backend: foo` line) in which case we should *not*
-        fill in _auto_backend_sentinel.
-        """
-        dict.setdefault(self, "backend", rcsetup._auto_backend_sentinel)
-
     def __setitem__(self, key, val):
-        if (key == "backend"
-                and val is rcsetup._auto_backend_sentinel
-                and "backend" in self):
+        if (key == "backend" and val is rcsetup._auto_backend_sentinel):
+            # Don't let caller silently overwrite a real backend with the auto-sentinel
+            # (only internal code via _set() may do that).
+            #
+            # The primary reason for existence was covering internal rcParams logic
+            # since end-users do not have direct access to
+            # rcsetup._auto_backend_sentinel. It is likely that this is not needed
+            # anymore due to removing "backend" from the dict and  making it
+            # a class attribute RcParams._backend`. But to be on the safe side, we
+            # keep this as long as "backend" is a valid key for rcParams.
             return
+        valid_key = _api.getitem_checked(
+            self.validate, rcParam=key, _error_cls=KeyError
+        )
         try:
-            cval = self.validate[key](val)
-        except KeyError as err:
-            raise KeyError(
-                f"{key} is not a valid rc parameter (see rcParams.keys() for "
-                f"a list of valid parameters)") from err
+            cval = valid_key(val)
         except ValueError as ve:
             raise ValueError(f"Key {key}: {ve}") from None
+        if key in {"text.hinting_factor", "text.kerning_factor"} and cval is not None:
+            _api.warn_deprecated("3.11", name=key, obj_type="rcParam")
         self._set(key, cval)
 
     def __getitem__(self, key):
-        # In theory, this should only ever be used after the global rcParams
-        # has been set up, but better be safe e.g. in presence of breakpoints.
-        if key == "backend" and self is globals().get("rcParams"):
-            val = self._get(key)
-            if val is rcsetup._auto_backend_sentinel:
+        if key == "backend":
+            # In theory, this should only ever be used after the global rcParams
+            # has been set up, but better be safe e.g. in presence of breakpoints.
+            if (self is globals().get("rcParams")
+                    and RcParams._backend is rcsetup._auto_backend_sentinel):
                 from matplotlib import pyplot as plt
                 plt.switch_backend(rcsetup._auto_backend_sentinel)
+            return RcParams._backend
         return self._get(key)
 
     def _get_backend_or_none(self):
         """Get the requested backend, if any, without triggering resolution."""
-        backend = self._get("backend")
+        backend = RcParams._backend
         return None if backend is rcsetup._auto_backend_sentinel else backend
 
     def __repr__(self):
@@ -799,13 +841,13 @@ class RcParams(MutableMapping, dict):
 
         """
         pattern_re = re.compile(pattern)
-        return RcParams((key, value)
-                        for key, value in self.items()
-                        if pattern_re.search(key))
+        return self.__class__(
+            (key, value) for key, value in self.items() if pattern_re.search(key)
+        )
 
     def copy(self):
         """Copy this RcParams instance."""
-        rccopy = RcParams()
+        rccopy = self.__class__()
         for k in self:  # Skip deprecations and revalidation.
             rccopy._set(k, self._get(k))
         return rccopy
@@ -959,7 +1001,6 @@ rcParamsDefault = _rc_params_in_file(
     transform=lambda line: line[1:] if line.startswith("#") else line,
     fail_on_error=True)
 rcParamsDefault._update_raw(rcsetup._hardcoded_defaults)
-rcParamsDefault._ensure_has_backend()
 
 rcParams = RcParams()  # The global instance.
 rcParams._update_raw(rcParamsDefault)
@@ -1018,7 +1059,7 @@ def rc(group, **kwargs):
 
       font = {'family' : 'monospace',
               'weight' : 'bold',
-              'size'   : 'larger'}
+              'size'   : 'large'}
       rc('font', **font)  # pass in the font dict as kwargs
 
     This enables you to easily switch between several configurations.  Use
@@ -1168,8 +1209,7 @@ def rc_context(rc=None, fname=None):
             plt.plot(x, y)
 
     """
-    orig = dict(rcParams.copy())
-    del orig['backend']
+    orig = rcParams.copy()
     try:
         if fname:
             rc_file(fname)
@@ -1185,8 +1225,7 @@ def use(backend, *, force=True):
     Select the backend used for rendering and GUI integration.
 
     If pyplot is already imported, `~matplotlib.pyplot.switch_backend` is used
-    and if the new backend is different than the current backend, all Figures
-    will be closed.
+    to switch the backend.
 
     Parameters
     ----------
@@ -1195,8 +1234,9 @@ def use(backend, *, force=True):
         backend names, which are case-insensitive:
 
         - interactive backends:
-          GTK3Agg, GTK3Cairo, GTK4Agg, GTK4Cairo, MacOSX, nbAgg, notebook, QtAgg,
-          QtCairo, TkAgg, TkCairo, WebAgg, WX, WXAgg, WXCairo, Qt5Agg, Qt5Cairo
+          GTK3Agg, GTK3Cairo, GTK4Agg, GTK4Cairo, macOS, MacOSX,
+          nbAgg, notebook, QtAgg, QtCairo, TkAgg, TkCairo, WebAgg, WX, WXAgg,
+          WXCairo, Qt5Agg, Qt5Cairo
 
         - non-interactive backends:
           agg, cairo, pdf, pgf, ps, svg, template
@@ -1309,17 +1349,24 @@ def is_interactive():
     return rcParams['interactive']
 
 
-def _val_or_rc(val, rc_name):
+def _val_or_rc(val, *rc_names):
     """
-    If *val* is None, return ``mpl.rcParams[rc_name]``, otherwise return val.
+    If *val* is None, the first not-None value in ``mpl.rcParams[rc_names[i]]``.
+    If all are None returns ``mpl.rcParams[rc_names[-1]]``.
     """
-    return val if val is not None else rcParams[rc_name]
+    if val is not None:
+        return val
+
+    for rc_name in rc_names[:-1]:
+        if rcParams[rc_name] is not None:
+            return rcParams[rc_name]
+    return rcParams[rc_names[-1]]
 
 
 def _init_tests():
     # The version of FreeType to install locally for running the tests. This must match
-    # the value in `meson.build`.
-    LOCAL_FREETYPE_VERSION = '2.6.1'
+    # the value in `subprojects/freetype2.wrap`.
+    LOCAL_FREETYPE_VERSION = '2.14.3'
 
     from matplotlib import ft2font
     if (ft2font.__freetype_version__ != LOCAL_FREETYPE_VERSION or
@@ -1335,11 +1382,16 @@ def _init_tests():
             ft2font.__freetype_version__,
             "" if ft2font.__freetype_build_type__ == 'local' else "not ")
 
+    # Generate a shortcut for classic testing style.
+    from matplotlib.style import _base_library, library
+    _base_library['_classic_test'] = library['_classic_test'] = RcParams(
+            _base_library['classic'] | _base_library['_classic_test_patch'])
+
 
 def _replacer(data, value):
     """
-    Either returns ``data[value]`` or passes ``data`` back, converts either to
-    a sequence.
+    Either returns ``data[value]`` or passes ``data`` back, converting any
+    ``MappingView`` to a sequence.
     """
     try:
         # if key isn't a string don't bother
@@ -1478,6 +1530,8 @@ def _preprocess_data(func=None, *, replace_names=None, label_namer=None):
 
     @functools.wraps(func)
     def inner(ax, *args, data=None, **kwargs):
+        __tracebackhide__ = True
+
         if data is None:
             return func(
                 ax,

@@ -1,5 +1,11 @@
 #include <pybind11/pybind11.h>
+#include <pybind11/native_enum.h>
 #include <pybind11/numpy.h>
+#ifdef PYBIND11_HAS_SUBINTERPRETER_SUPPORT
+#include <pybind11/subinterpreter.h>
+#endif
+
+#include <algorithm>
 
 #include "_image_resample.h"
 #include "py_converters.h"
@@ -54,7 +60,7 @@ _get_transform_mesh(const py::object& transform, const py::ssize_t *dims)
     /* TODO: Could we get away with float, rather than double, arrays here? */
 
     /* Given a non-affine transform object, create a mesh that maps
-    every pixel in the output image to the input image.  This is used
+    every pixel center in the output image to the input image.  This is used
     as a lookup table during the actual resampling. */
 
     // If attribute doesn't exist, raises Python AttributeError
@@ -66,8 +72,10 @@ _get_transform_mesh(const py::object& transform, const py::ssize_t *dims)
 
     for (auto y = 0; y < dims[0]; ++y) {
         for (auto x = 0; x < dims[1]; ++x) {
-            *p++ = (double)x;
-            *p++ = (double)y;
+            // The convention for the supplied transform is that pixel centers
+            // are at 0.5, 1.5, 2.5, etc.
+            *p++ = (double)x + 0.5;
+            *p++ = (double)y + 0.5;
         }
     }
 
@@ -77,9 +85,18 @@ _get_transform_mesh(const py::object& transform, const py::ssize_t *dims)
         py::array_t<double, py::array::c_style | py::array::forcecast>(output_mesh);
 
     if (output_mesh_array.ndim() != 2) {
-        throw std::runtime_error(
-            "Inverse transformed mesh array should be 2D not {}D"_s.format(
-                output_mesh_array.ndim()));
+        throw std::runtime_error(mpl::format(
+            "Inverse transformed mesh array should be 2D not {}D",
+            output_mesh_array.ndim()));
+    }
+
+    // An undersized mesh would be read out of bounds by the resampler.
+    if (output_mesh_array.shape(0) != mesh_dims[0] ||
+            output_mesh_array.shape(1) != mesh_dims[1]) {
+        throw std::runtime_error(mpl::format(
+            "Inverse transformed mesh array should have shape ({}, {}) not ({}, {})",
+            mesh_dims[0], mesh_dims[1],
+            output_mesh_array.shape(0), output_mesh_array.shape(1)));
     }
 
     return output_mesh_array;
@@ -107,27 +124,30 @@ image_resample(py::array input_array,
     }
 
     if (ndim == 3 && input_array.shape(2) != 4) {
-        throw std::invalid_argument(
-            "3D input array must be RGBA with shape (M, N, 4), has trailing dimension of {}"_s.format(
-                input_array.shape(2)));
+        throw std::invalid_argument(mpl::format(
+            "3D input array must be RGBA with shape (M, N, 4), has trailing dimension of {}",
+            input_array.shape(2)));
     }
 
     // Ensure input array is contiguous, regardless of dtype
     input_array = py::array::ensure(input_array, py::array::c_style);
+    if (!input_array) {
+        throw std::invalid_argument("Input array could not be made C-contiguous");
+    }
 
     // Validate output array
     auto out_ndim = output_array.ndim();
 
     if (out_ndim != ndim) {
-        throw std::invalid_argument(
-            "Input ({}D) and output ({}D) arrays have different dimensionalities"_s.format(
-                ndim, out_ndim));
+        throw std::invalid_argument(mpl::format(
+            "Input ({}D) and output ({}D) arrays have different dimensionalities",
+            ndim, out_ndim));
     }
 
     if (out_ndim == 3 && output_array.shape(2) != 4) {
-        throw std::invalid_argument(
-            "3D output array must be RGBA with shape (M, N, 4), has trailing dimension of {}"_s.format(
-                output_array.shape(2)));
+        throw std::invalid_argument(mpl::format(
+            "3D output array must be RGBA with shape (M, N, 4), has trailing dimension of {}",
+            output_array.shape(2)));
     }
 
     if (!output_array.dtype().is(dtype)) {
@@ -163,7 +183,7 @@ image_resample(py::array input_array,
 
         if (is_affine) {
             convert_trans_affine(transform, params.affine);
-            params.is_affine = true;
+            params.is_affine = is_affine;
         } else {
             transform_mesh = _get_transform_mesh(transform, output_array.shape());
             params.transform_mesh = transform_mesh.data();
@@ -200,9 +220,85 @@ image_resample(py::array input_array,
 }
 
 
-PYBIND11_MODULE(_image, m, py::mod_gil_not_used())
+[[noreturn]] static void
+raise_image_comparison_failure(std::string msg)
 {
-    py::enum_<interpolation_e>(m, "_InterpolationType")
+    auto exceptions = py::module_::import("matplotlib.testing.exceptions");
+    auto ImageComparisonFailure = exceptions.attr("ImageComparisonFailure");
+    py::set_error(ImageComparisonFailure, msg.c_str());
+    throw py::error_already_set();
+}
+
+
+// This is used by matplotlib.testing.compare to calculate RMS and a difference image.
+static py::tuple
+calculate_rms_and_diff(py::array_t<unsigned char> expected_image,
+                       py::array_t<unsigned char> actual_image)
+{
+    for (const auto & [image, name] : {std::pair{expected_image, "Expected"},
+                                       std::pair{actual_image, "Actual"}})
+    {
+        if (image.ndim() != 3) {
+            raise_image_comparison_failure(mpl::format(
+                "{} image must be 3-dimensional, but is {}-dimensional",
+                name, image.ndim()));
+        }
+    }
+
+    auto height = expected_image.shape(0);
+    auto width = expected_image.shape(1);
+    auto depth = expected_image.shape(2);
+
+    if (depth != 3 && depth != 4) {
+        raise_image_comparison_failure(mpl::format(
+            "Image must be RGB or RGBA but has depth {}", depth));
+    }
+
+    if (height != actual_image.shape(0) || width != actual_image.shape(1) ||
+            depth != actual_image.shape(2)) {
+        raise_image_comparison_failure(mpl::format(
+            "Image sizes do not match expected size: {expected_image.shape} "
+            "actual size {actual_image.shape}",
+            "expected_image"_a=expected_image, "actual_image"_a=actual_image));
+    }
+    auto expected = expected_image.unchecked<3>();
+    auto actual = actual_image.unchecked<3>();
+
+    py::ssize_t diff_dims[3] = {height, width, 3};
+    py::array_t<unsigned char> diff_image(diff_dims);
+    auto diff = diff_image.mutable_unchecked<3>();
+
+    double total = 0.0;
+    for (auto i = 0; i < height; i++) {
+        for (auto j = 0; j < width; j++) {
+            for (auto k = 0; k < depth; k++) {
+                auto pixel_diff = static_cast<double>(expected(i, j, k)) -
+                                  static_cast<double>(actual(i, j, k));
+
+                total += pixel_diff*pixel_diff;
+
+                if (k != 3) { // Hard-code a fully solid alpha channel by omitting it.
+                    diff(i, j, k) = static_cast<unsigned char>(std::clamp(
+                        abs(pixel_diff) * 10, // Expand differences in luminance domain.
+                        0.0, 255.0));
+                }
+            }
+        }
+    }
+    total = total / (width * height * depth);
+
+    return py::make_tuple(sqrt(total), diff_image);
+}
+
+
+#ifdef PYBIND11_HAS_SUBINTERPRETER_SUPPORT
+PYBIND11_MODULE(_image, m,
+                py::mod_gil_not_used(), py::multiple_interpreters::per_interpreter_gil())
+#else
+PYBIND11_MODULE(_image, m, py::mod_gil_not_used())
+#endif
+{
+    py::native_enum<interpolation_e>(m, "_InterpolationType", "enum.Enum")
         .value("NEAREST", NEAREST)
         .value("BILINEAR", BILINEAR)
         .value("BICUBIC", BICUBIC)
@@ -220,7 +316,8 @@ PYBIND11_MODULE(_image, m, py::mod_gil_not_used())
         .value("SINC", SINC)
         .value("LANCZOS", LANCZOS)
         .value("BLACKMAN", BLACKMAN)
-        .export_values();
+        .export_values()
+        .finalize();
 
     m.def("resample", &image_resample,
         "input_array"_a,
@@ -232,4 +329,7 @@ PYBIND11_MODULE(_image, m, py::mod_gil_not_used())
         "norm"_a = false,
         "radius"_a = 1,
         image_resample__doc__);
+
+    m.def("calculate_rms_and_diff", &calculate_rms_and_diff,
+          "expected_image"_a, "actual_image"_a);
 }

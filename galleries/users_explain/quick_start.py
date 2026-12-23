@@ -84,7 +84,7 @@ plt.show()                           # Show the figure.
 # provide scales for the data in the Axes. Each :class:`~.axes.Axes` also
 # has a title
 # (set via :meth:`~matplotlib.axes.Axes.set_title`), an x-label (set via
-# :meth:`~matplotlib.axes.Axes.set_xlabel`), and a y-label set via
+# :meth:`~matplotlib.axes.Axes.set_xlabel`), and a y-label (set via
 # :meth:`~matplotlib.axes.Axes.set_ylabel`).
 #
 # The `~.axes.Axes` methods are the primary interface for configuring
@@ -209,20 +209,19 @@ plt.legend()
 #    You may find older examples that use the ``pylab`` interface,
 #    via ``from pylab import *``. This approach is strongly deprecated.
 #
-# Making a helper functions
-# -------------------------
+# Making a helper function
+# ------------------------
 #
 # If you need to make the same plots over and over again with different data
 # sets, or want to easily wrap Matplotlib methods, use the recommended
-# signature function below.
+# function signature below.
 
 
 def my_plotter(ax, data1, data2, param_dict):
     """
     A helper function to make a graph.
     """
-    out = ax.plot(data1, data2, **param_dict)
-    return out
+    return ax.plot(data1, data2, **param_dict)
 
 # %%
 # which you would then use twice to populate two subplots:
@@ -233,7 +232,7 @@ my_plotter(ax1, data1, data2, {'marker': 'x'})
 my_plotter(ax2, data3, data4, {'marker': 'o'})
 
 # %%
-# Note that if you want to install these as a python package, or any other
+# Note that if you want to install these as a Python package, or any other
 # customizations you could use one of the many templates on the web;
 # Matplotlib has one at `mpl-cookiecutter
 # <https://github.com/matplotlib/matplotlib-extension-cookiecutter>`_
@@ -248,10 +247,11 @@ my_plotter(ax2, data3, data4, {'marker': 'o'})
 # Artists created by `~.Axes.plot`, and we set the linestyle of the second line
 # after the fact with `~.Line2D.set_linestyle`.
 
+data1, data2 = np.random.default_rng(19680801).standard_normal((2, 100))
+
 fig, ax = plt.subplots(figsize=(5, 2.7))
-x = np.arange(len(data1))
-ax.plot(x, np.cumsum(data1), color='blue', linewidth=3, linestyle='--')
-l, = ax.plot(x, np.cumsum(data2), color='orange', linewidth=2)
+ax.plot(np.cumsum(data1), color='blue', linewidth=3, linestyle='--')
+l, = ax.plot(np.cumsum(data2), color='orange', linewidth=2)
 l.set_linestyle(':')
 
 # %%
@@ -263,6 +263,8 @@ l.set_linestyle(':')
 # list of specifications. Some Artists will take multiple colors.  i.e. for
 # a `~.Axes.scatter` plot, the edge of the markers can be different colors
 # from the interior:
+
+data1, data2 = np.random.default_rng(19680801).standard_normal((2, 100))
 
 fig, ax = plt.subplots(figsize=(5, 2.7))
 ax.scatter(data1, data2, s=50, facecolor='C0', edgecolor='k')
@@ -283,6 +285,8 @@ ax.scatter(data1, data2, s=50, facecolor='C0', edgecolor='k')
 # markerstyles available as string codes (see :mod:`~.matplotlib.markers`), or
 # users can define their own `~.MarkerStyle` (see
 # :doc:`/gallery/lines_bars_and_markers/marker_reference`):
+
+data1, data2, data3, data4 = np.random.default_rng(19680801).standard_normal((4, 100))
 
 fig, ax = plt.subplots(figsize=(5, 2.7))
 ax.plot(data1, 'o', label='data1')
@@ -373,10 +377,12 @@ ax.set_ylim(-2, 2)
 #
 # Often we want to identify lines or markers with a `.Axes.legend`:
 
+data1, data2, data3 = np.random.default_rng(19680801).standard_normal((3, 100))
+
 fig, ax = plt.subplots(figsize=(5, 2.7))
-ax.plot(np.arange(len(data1)), data1, label='data1')
-ax.plot(np.arange(len(data2)), data2, label='data2')
-ax.plot(np.arange(len(data3)), data3, 'd', label='data3')
+ax.plot(data1, label='data1')
+ax.plot(data2, label='data2')
+ax.plot(data3, 'd', label='data3')
 ax.legend()
 
 # %%
@@ -402,13 +408,13 @@ ax.legend()
 # :doc:`/gallery/scales/scales` for other examples).  Here we set the scale
 # manually:
 
+data = 10**np.random.default_rng(19680801).standard_normal(100)
+
 fig, axs = plt.subplots(1, 2, figsize=(5, 2.7), layout='constrained')
-xdata = np.arange(len(data1))  # make an ordinal for this
-data = 10**data1
-axs[0].plot(xdata, data)
+axs[0].plot(data)
 
 axs[1].set_yscale('log')
-axs[1].plot(xdata, data)
+axs[1].plot(data)
 
 # %%
 # The scale sets the mapping from data values to spacing along the Axis. This
@@ -423,11 +429,14 @@ axs[1].plot(xdata, data)
 # Axis objects to put tick marks.  A simple interface to this is
 # `~.Axes.set_xticks`:
 
+x = np.arange(100)
+y = np.random.default_rng(19680801).standard_normal(100)
+
 fig, axs = plt.subplots(2, 1, layout='constrained')
-axs[0].plot(xdata, data1)
+axs[0].plot(x, y)
 axs[0].set_title('Automatic ticks')
 
-axs[1].plot(xdata, data1)
+axs[1].plot(x, y)
 axs[1].set_xticks(np.arange(0, 100, 30), ['zero', '30', 'sixty', '90'])
 axs[1].set_yticks([-1.5, 0, 1.5])  # note that we don't need to specify labels
 axs[1].set_title('Manual ticks')
@@ -457,7 +466,7 @@ ax.xaxis.set_major_formatter(ConciseDateFormatter(ax.xaxis.get_major_locator()))
 
 # %%
 # For more information see the date examples
-# (e.g. :doc:`/gallery/text_labels_and_annotations/date`)
+# (e.g. :doc:`/gallery/ticks/date`)
 #
 # For strings, we get categorical plotting (see:
 # :doc:`/gallery/lines_bars_and_markers/categorical_variables`).
@@ -489,6 +498,9 @@ ax.bar(categories, np.random.rand(len(categories)))
 # :doc:`/gallery/subplots_axes_and_figures/secondary_axis` for further
 # examples.
 
+t = np.arange(0.0, 5.0, 0.01)
+s = np.cos(2 * np.pi * t)
+
 fig, (ax1, ax3) = plt.subplots(1, 2, figsize=(7, 2.7), layout='constrained')
 l1, = ax1.plot(t, s)
 ax2 = ax1.twinx()
@@ -509,6 +521,7 @@ ax4.set_xlabel('Angle [°]')
 
 from matplotlib.colors import LogNorm
 
+data1, data2, data3 = np.random.default_rng(19680801).standard_normal((3, 100))
 X, Y = np.meshgrid(np.linspace(-3, 3, 128), np.linspace(-3, 3, 128))
 Z = (1 - X/2 + X**5 + Y**3) * np.exp(-X**2 - Y**2)
 

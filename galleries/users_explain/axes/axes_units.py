@@ -5,11 +5,11 @@
 Plotting dates and strings
 ==========================
 
-The most basic way to use Matplotlib plotting methods is to pass coordinates in
-as numerical numpy arrays.  For example, ``plot(x, y)`` will work if ``x`` and
-``y`` are numpy arrays of floats (or integers).  Plotting methods will also
-work if `numpy.asarray` will convert ``x`` and ``y`` to an array of floating
-point numbers; e.g. ``x`` could be a python list.
+The most basic way to use Matplotlib's plotting methods is to pass coordinates in
+as NumPy arrays containing numerical values.  For example, ``plot(x, y)`` will work
+if ``x`` and ``y`` are numpy arrays of floats (or integers).  Plotting methods will
+also work if `numpy.asarray` will convert ``x`` and ``y`` to an array of floating
+point numbers; e.g. ``x`` could be a Python list.
 
 Matplotlib also has the ability to convert other data types if a "unit
 converter" exists for the data type.  Matplotlib has two built-in converters,
@@ -110,6 +110,28 @@ axs[0].set_xlim(np.datetime64('1980-02-01'), np.datetime64('1980-04-01'))
 # set xlim using floats:
 # Note can get from mdates.date2num(np.datetime64('1980-02-01'))
 axs[1].set_xlim(3683, 3683+60)
+
+# %%
+#
+# .. _date-resolution:
+#
+# Date resolution
+# ---------------
+#
+# Matplotlib dates are stored as floating point numbers counting days since
+# the epoch (see :ref:`date-format`).  This limits the precision of the dates
+# to approximately a microsecond, so shorter intervals cannot be
+# distinguished.  For example, if data with nanosecond-resolution timestamps
+# (e.g. ``numpy.datetime64`` values with unit ``'ns'``) is plotted, close
+# timestamps may collapse to a single date, and the result is a view that
+# spans a much wider range than the data.
+#
+# If your data needs finer resolution, consider plotting elapsed times
+# relative to a reference time (`numpy.timedelta64` values) instead.
+# Alternatively, the epoch can be set closer to the data with
+# `~.dates.set_epoch` (which must be called before any dates are plotted) to
+# improve the representable precision; see
+# :doc:`/gallery/ticks/date_precision_and_epochs` for a discussion.
 
 # %%
 #
@@ -272,7 +294,7 @@ ax.set_xlabel(label)
 # Unit support works by querying the type of data passed to the plotting
 # function and dispatching to the first converter in a list that accepts that
 # type of data.  So below, if ``x`` has ``datetime`` objects in it, the
-# converter will be ``_SwitchableDateConverter``; if it has has strings in it,
+# converter will be ``_SwitchableDateConverter``; if it has strings in it,
 # it will be sent to the ``StrCategoryConverter``.
 
 for k, v in munits.registry.items():

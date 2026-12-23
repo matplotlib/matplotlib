@@ -31,6 +31,7 @@ Third parties can register their scales by name through `register_scale`.
 
 import inspect
 import textwrap
+from functools import wraps
 
 import numpy as np
 
@@ -74,9 +75,20 @@ class ScaleBase:
         The following note is for scale implementers.
 
         For back-compatibility reasons, scales take an `~matplotlib.axis.Axis`
-        object as first argument.  However, this argument should not
-        be used: a single scale object should be usable by multiple
-        `~matplotlib.axis.Axis`\es at the same time.
+        object as the first argument.
+
+        .. deprecated:: 3.11
+
+           The *axis* parameter is now optional, i.e. matplotlib is compatible
+           with `.ScaleBase` subclasses that do not take an *axis* parameter.
+
+           The *axis* parameter is pending-deprecated. It will be deprecated
+           in matplotlib 3.13, and removed in matplotlib 3.15.
+
+           3rd-party scales are recommended to remove the *axis* parameter now
+           if they can afford to restrict compatibility to matplotlib >= 3.11
+           already. Otherwise, they may keep the *axis* parameter and remove it
+           in time for matplotlib 3.13.
         """
 
     def get_transform(self):
@@ -102,6 +114,76 @@ class ScaleBase:
         """
         return vmin, vmax
 
+    def val_in_range(self, val):
+        """
+        Return whether the value(s) are within the valid range for this scale.
+
+        Accepts a scalar or array-like ``val``. For a scalar, returns a
+        Python ``bool``. For an array, returns a bool ndarray of the same
+        shape. This is a generic implementation, and subclasses may implement
+        more efficient solutions for their domain.
+        """
+        arr = np.asarray(val)
+        with np.errstate(invalid='ignore'):
+            try:
+                vmin, vmax = self.limit_range_for_scale(arr, arr, minpos=1e-300)
+            except (TypeError, ValueError):
+                result = np.zeros(arr.shape, dtype=bool)
+            else:
+                result = np.isfinite(arr) & (vmin == arr) & (vmax == arr)
+        return bool(result) if arr.ndim == 0 else result
+
+
+def _make_axis_parameter_optional(init_func):
+    """
+    Decorator to allow leaving out the *axis* parameter in scale constructors.
+
+    This decorator ensures backward compatibility for scale classes that
+    previously required an *axis* parameter. It allows constructors to be
+    called with or without the *axis* parameter.
+
+    For simplicity, this does not handle the case when *axis*
+    is passed as a keyword. However,
+    scanning GitHub, there's no evidence that that is used anywhere.
+
+    Parameters
+    ----------
+    init_func : callable
+        The original __init__ method of a scale class.
+
+    Returns
+    -------
+    callable
+        A wrapped version of *init_func* that handles the optional *axis*.
+
+    Notes
+    -----
+    If the wrapped constructor defines *axis* as its first argument, the
+    parameter is preserved when present. Otherwise, the value `None` is injected
+    as the first argument.
+
+    Examples
+    --------
+    >>> from matplotlib.scale import ScaleBase
+    >>> class CustomScale(ScaleBase):
+    ...     @_make_axis_parameter_optional
+    ...     def __init__(self, axis, custom_param=1):
+    ...         self.custom_param = custom_param
+    """
+    @wraps(init_func)
+    def wrapper(self, *args, **kwargs):
+        sig = inspect.signature(init_func)
+        try:
+            # Try old signature.
+            sig.bind(self, *args, **kwargs)
+        except TypeError:
+            # Use the new signature and pass in an unused axis=None.
+            init_func(self, None, *args, **kwargs)
+        else:
+            # Use the old signature.
+            init_func(self, *args, **kwargs)
+    return wrapper
+
 
 class LinearScale(ScaleBase):
     """
@@ -110,6 +192,7 @@ class LinearScale(ScaleBase):
 
     name = 'linear'
 
+    @_make_axis_parameter_optional
     def __init__(self, axis):
         # This method is present only to prevent inheritance of the base class'
         # constructor docstring, which would otherwise end up interpolated into
@@ -135,6 +218,16 @@ class LinearScale(ScaleBase):
         `~matplotlib.transforms.IdentityTransform`.
         """
         return IdentityTransform()
+
+    def val_in_range(self, val):
+        """
+        Return whether the value(s) are within the valid range for this scale.
+
+        This is True for all values, except +-inf and NaN.
+        """
+        arr = np.asarray(val)
+        result = np.isfinite(arr)
+        return bool(result) if arr.ndim == 0 else result
 
 
 class FuncTransform(Transform):
@@ -180,12 +273,19 @@ class FuncScale(ScaleBase):
 
     name = 'function'
 
+    @_make_axis_parameter_optional
     def __init__(self, axis, functions):
         """
         Parameters
         ----------
         axis : `~matplotlib.axis.Axis`
             The axis for the scale.
+
+            .. note::
+                This parameter is unused and will be removed in an imminent release.
+                It can already be left out because of special preprocessing,
+                so that ``FuncScale(functions)`` is valid.
+
         functions : (callable, callable)
             two-tuple of the forward and inverse functions for the scale.
             The forward function must be monotonic.
@@ -223,8 +323,9 @@ class LogTransform(Transform):
         if base <= 0 or base == 1:
             raise ValueError('The log base cannot be <= 0 or == 1')
         self.base = base
-        self._clip = _api.check_getitem(
+        self._clip = _api.getitem_checked(
             {"clip": True, "mask": False}, nonpositive=nonpositive)
+        self._log_funcs = {np.e: np.log, 2: np.log2, 10: np.log10}
 
     def __str__(self):
         return "{}(base={}, nonpositive={!r})".format(
@@ -233,12 +334,11 @@ class LogTransform(Transform):
     def transform_non_affine(self, values):
         # Ignore invalid values due to nans being passed to the transform.
         with np.errstate(divide="ignore", invalid="ignore"):
-            log = {np.e: np.log, 2: np.log2, 10: np.log10}.get(self.base)
-            if log:  # If possible, do everything in a single call to NumPy.
-                out = log(values)
+            log_func = self._log_funcs.get(self.base)
+            if log_func:
+                out = log_func(values)
             else:
-                out = np.log(values)
-                out /= np.log(self.base)
+                out = np.log(values) / np.log(self.base)
             if self._clip:
                 # SVG spec says that conforming viewers must support values up
                 # to 3.4e38 (C float); however experiments suggest that
@@ -262,12 +362,17 @@ class InvertedLogTransform(Transform):
     def __init__(self, base):
         super().__init__()
         self.base = base
+        self._exp_funcs = {np.e: np.exp, 2: np.exp2}
 
     def __str__(self):
         return f"{type(self).__name__}(base={self.base})"
 
     def transform_non_affine(self, values):
-        return np.power(self.base, values)
+        exp_func = self._exp_funcs.get(self.base)
+        if exp_func:
+            return exp_func(values)
+        else:
+            return np.exp(values * np.log(self.base))
 
     def inverted(self):
         return LogTransform(self.base)
@@ -279,12 +384,19 @@ class LogScale(ScaleBase):
     """
     name = 'log'
 
-    def __init__(self, axis, *, base=10, subs=None, nonpositive="clip"):
+    @_make_axis_parameter_optional
+    def __init__(self, axis=None, *, base=10, subs=None, nonpositive="clip"):
         """
         Parameters
         ----------
         axis : `~matplotlib.axis.Axis`
             The axis for the scale.
+
+            .. note::
+                This parameter is unused and about to be removed in the future.
+                It can already now be left out because of special preprocessing,
+                so that ``LogScale(base=2)`` is valid.
+
         base : float, default: 10
             The base of the logarithm.
         nonpositive : {'clip', 'mask'}, default: 'clip'
@@ -321,6 +433,17 @@ class LogScale(ScaleBase):
         return (minpos if vmin <= 0 else vmin,
                 minpos if vmax <= 0 else vmax)
 
+    def val_in_range(self, val):
+        """
+        Return whether the value(s) are within the valid range for this scale.
+
+        This is True for value(s) > 0 except +inf and NaN.
+        """
+        arr = np.asarray(val)
+        with np.errstate(invalid='ignore'):
+            result = np.isfinite(arr) & (arr > 0)
+        return bool(result) if arr.ndim == 0 else result
+
 
 class FuncScaleLog(LogScale):
     """
@@ -330,12 +453,18 @@ class FuncScaleLog(LogScale):
 
     name = 'functionlog'
 
+    @_make_axis_parameter_optional
     def __init__(self, axis, functions, base=10):
         """
         Parameters
         ----------
         axis : `~matplotlib.axis.Axis`
             The axis for the scale.
+
+            .. note::
+                This parameter is unused and about to be removed in the future.
+                It can already now be left out because of special preprocessing,
+                so that ``FuncScaleLog(functions=(forward, inverse))`` is valid.
         functions : (callable, callable)
             two-tuple of the forward and inverse functions for the scale.
             The forward function must be monotonic.
@@ -374,17 +503,20 @@ class SymmetricalLogTransform(Transform):
         self.base = base
         self.linthresh = linthresh
         self.linscale = linscale
-        self._linscale_adj = (linscale / (1.0 - self.base ** -1))
-        self._log_base = np.log(base)
 
     def transform_non_affine(self, values):
+        linscale_adj = self.linscale / (1.0 - 1.0 / self.base)
+        log_base = np.log(self.base)
+
         abs_a = np.abs(values)
+        inside = abs_a <= self.linthresh
+        if np.all(inside):  # Fast path: all values in linear region
+            return values * linscale_adj
         with np.errstate(divide="ignore", invalid="ignore"):
             out = np.sign(values) * self.linthresh * (
-                self._linscale_adj +
-                np.log(abs_a / self.linthresh) / self._log_base)
-            inside = abs_a <= self.linthresh
-        out[inside] = values[inside] * self._linscale_adj
+                linscale_adj - np.log(self.linthresh) / log_base +
+                np.log(abs_a) / log_base)
+        out[inside] = values[inside] * linscale_adj
         return out
 
     def inverted(self):
@@ -397,21 +529,35 @@ class InvertedSymmetricalLogTransform(Transform):
 
     def __init__(self, base, linthresh, linscale):
         super().__init__()
-        symlog = SymmetricalLogTransform(base, linthresh, linscale)
+        if base <= 1.0:
+            raise ValueError("'base' must be larger than 1")
+        if linthresh <= 0.0:
+            raise ValueError("'linthresh' must be positive")
+        if linscale <= 0.0:
+            raise ValueError("'linscale' must be positive")
         self.base = base
         self.linthresh = linthresh
-        self.invlinthresh = symlog.transform(linthresh)
         self.linscale = linscale
-        self._linscale_adj = (linscale / (1.0 - self.base ** -1))
+
+    @_api.deprecated("3.11", name="invlinthresh", obj_type="attribute",
+                     alternative=".inverted().transform(linthresh)")
+    @property
+    def invlinthresh(self):
+        invlinthresh = self.inverted().transform(self.linthresh)
+        return invlinthresh
 
     def transform_non_affine(self, values):
+        linscale_adj = self.linscale / (1.0 - 1.0 / self.base)
+        invlinthresh = self.inverted().transform(self.linthresh)
+
         abs_a = np.abs(values)
+        inside = abs_a <= invlinthresh
+        if np.all(inside):  # Fast path: all values in linear region
+            return values / linscale_adj
         with np.errstate(divide="ignore", invalid="ignore"):
-            out = np.sign(values) * self.linthresh * (
-                np.power(self.base,
-                         abs_a / self.linthresh - self._linscale_adj))
-            inside = abs_a <= self.invlinthresh
-        out[inside] = values[inside] / self._linscale_adj
+            out = np.sign(values) * self.linthresh * np.exp(
+                (abs_a / self.linthresh - linscale_adj) * np.log(self.base))
+        out[inside] = values[inside] / linscale_adj
         return out
 
     def inverted(self):
@@ -433,6 +579,14 @@ class SymmetricalLogScale(ScaleBase):
 
     Parameters
     ----------
+    axis : `~matplotlib.axis.Axis`
+        The axis for the scale.
+
+        .. note::
+            This parameter is unused and about to be removed in the future.
+            It can already now be left out because of special preprocessing,
+            so that ``SymmetricalLocSacle(base=2)`` is valid.
+
     base : float, default: 10
         The base of the logarithm.
 
@@ -455,7 +609,8 @@ class SymmetricalLogScale(ScaleBase):
     """
     name = 'symlog'
 
-    def __init__(self, axis, *, base=10, linthresh=2, subs=None, linscale=1):
+    @_make_axis_parameter_optional
+    def __init__(self, axis=None, *, base=10, linthresh=2, subs=None, linscale=1):
         self._transform = SymmetricalLogTransform(base, linthresh, linscale)
         self.subs = subs
 
@@ -474,6 +629,16 @@ class SymmetricalLogScale(ScaleBase):
     def get_transform(self):
         """Return the `.SymmetricalLogTransform` associated with this scale."""
         return self._transform
+
+    def val_in_range(self, val):
+        """
+        Return whether the value(s) are within the valid range for this scale.
+
+        This is True for all values, except +-inf and NaN.
+        """
+        arr = np.asarray(val)
+        result = np.isfinite(arr)
+        return bool(result) if arr.ndim == 0 else result
 
 
 class AsinhTransform(Transform):
@@ -547,11 +712,20 @@ class AsinhScale(ScaleBase):
         1024: (256, 512)
     }
 
-    def __init__(self, axis, *, linear_width=1.0,
+    @_make_axis_parameter_optional
+    def __init__(self, axis=None, *, linear_width=1.0,
                  base=10, subs='auto', **kwargs):
         """
         Parameters
         ----------
+        axis : `~matplotlib.axis.Axis`
+            The axis for the scale.
+
+            .. note::
+                This parameter is unused and about to be removed in the future.
+                It can already now be left out because of special preprocessing,
+                so that ``AsinhScale()`` is valid.
+
         linear_width : float, default: 1
             The scale parameter (elsewhere referred to as :math:`a_0`)
             defining the extent of the quasi-linear region,
@@ -591,6 +765,16 @@ class AsinhScale(ScaleBase):
             axis.set_major_formatter(LogFormatterSciNotation(self._base))
         else:
             axis.set_major_formatter('{x:.3g}')
+
+    def val_in_range(self, val):
+        """
+        Return whether the value(s) are within the valid range for this scale.
+
+        This is True for all values, except +-inf and NaN.
+        """
+        arr = np.asarray(val)
+        result = np.isfinite(arr)
+        return bool(result) if arr.ndim == 0 else result
 
 
 class LogitTransform(Transform):
@@ -645,13 +829,20 @@ class LogitScale(ScaleBase):
     """
     name = 'logit'
 
-    def __init__(self, axis, nonpositive='mask', *,
+    @_make_axis_parameter_optional
+    def __init__(self, axis=None, nonpositive='mask', *,
                  one_half=r"\frac{1}{2}", use_overline=False):
         r"""
         Parameters
         ----------
         axis : `~matplotlib.axis.Axis`
-            Currently unused.
+            The axis for the scale.
+
+            .. note::
+                This parameter is unused and about to be removed in the future.
+                It can already now be left out because of special preprocessing,
+                so that ``LogitScale()`` is valid.
+
         nonpositive : {'mask', 'clip'}
             Determines the behavior for values beyond the open interval ]0, 1[.
             They can either be masked as invalid, or clipped to a number very
@@ -698,6 +889,17 @@ class LogitScale(ScaleBase):
         return (minpos if vmin <= 0 else vmin,
                 1 - minpos if vmax >= 1 else vmax)
 
+    def val_in_range(self, val):
+        """
+        Return whether the value(s) are within the valid range for this scale.
+
+        This is True for value(s) which are between 0 and 1 (excluded).
+        """
+        arr = np.asarray(val)
+        with np.errstate(invalid='ignore'):
+            result = (0 < arr) & (arr < 1)
+        return bool(result) if arr.ndim == 0 else result
+
 
 _scale_mapping = {
     'linear': LinearScale,
@@ -708,6 +910,20 @@ _scale_mapping = {
     'function': FuncScale,
     'functionlog': FuncScaleLog,
     }
+
+# caching of signature info
+# For backward compatibility, the built-in scales will keep the *axis* parameter
+# in their constructors until matplotlib 3.15, i.e. as long as the *axis* parameter
+# is still supported.
+_scale_has_axis_parameter = {
+    'linear': True,
+    'log': True,
+    'symlog': True,
+    'asinh': True,
+    'logit': True,
+    'function': True,
+    'functionlog': True,
+}
 
 
 def get_scale_names():
@@ -724,8 +940,12 @@ def scale_factory(scale, axis, **kwargs):
     scale : {%(names)s}
     axis : `~matplotlib.axis.Axis`
     """
-    scale_cls = _api.check_getitem(_scale_mapping, scale=scale)
-    return scale_cls(axis, **kwargs)
+    scale_cls = _api.getitem_checked(_scale_mapping, scale=scale)
+
+    if _scale_has_axis_parameter[scale]:
+        return scale_cls(axis, **kwargs)
+    else:
+        return scale_cls(**kwargs)
 
 
 if scale_factory.__doc__:
@@ -743,6 +963,20 @@ def register_scale(scale_class):
         The scale to register.
     """
     _scale_mapping[scale_class.name] = scale_class
+
+    # migration code to handle the *axis* parameter
+    has_axis_parameter = "axis" in inspect.signature(scale_class).parameters
+    _scale_has_axis_parameter[scale_class.name] = has_axis_parameter
+    if has_axis_parameter:
+        _api.warn_deprecated(
+            "3.11",
+            message=f"The scale {scale_class.__qualname__!r} uses an 'axis' parameter "
+                    "in the constructors. This parameter is pending-deprecated since "
+                    "matplotlib 3.11. It will be fully deprecated in 3.13 and removed "
+                    "in 3.15. Starting with 3.11, 'register_scale()' accepts scales "
+                    "without the *axis* parameter.",
+            pending=True,
+        )
 
 
 def _get_scale_docs():

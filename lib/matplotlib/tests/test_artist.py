@@ -12,6 +12,7 @@ import matplotlib.lines as mlines
 import matplotlib.path as mpath
 import matplotlib.transforms as mtransforms
 import matplotlib.collections as mcollections
+import matplotlib.hatch as mhatch
 import matplotlib.artist as martist
 import matplotlib.backend_bases as mbackend_bases
 import matplotlib as mpl
@@ -96,7 +97,7 @@ def test_collection_transform_of_none():
     assert isinstance(c.get_offset_transform(), mtransforms.IdentityTransform)
 
 
-@image_comparison(["clip_path_clipping"], remove_text=True)
+@image_comparison(["clip_path_clipping"], remove_text=True, style='_classic_test')
 def test_clipping():
     exterior = mpath.Path.unit_rectangle().deepcopy()
     exterior.vertices *= 4
@@ -120,15 +121,15 @@ def test_clipping():
     patch.set_clip_path(clip_path, ax2.transData)
     ax2.add_patch(patch)
 
-    ax1.set_xlim([-3, 3])
-    ax1.set_ylim([-3, 3])
+    ax1.set_xlim(-3, 3)
+    ax1.set_ylim(-3, 3)
 
 
 @check_figures_equal()
 def test_clipping_zoom(fig_test, fig_ref):
     # This test places the Axes and sets its limits such that the clip path is
     # outside the figure entirely. This should not break the clip path.
-    ax_test = fig_test.add_axes([0, 0, 1, 1])
+    ax_test = fig_test.add_axes((0, 0, 1, 1))
     l, = ax_test.plot([-3, 3], [-3, 3])
     # Explicit Path instead of a Rectangle uses clip path processing, instead
     # of a clip box optimization.
@@ -136,7 +137,7 @@ def test_clipping_zoom(fig_test, fig_ref):
     p = mpatches.PathPatch(p, transform=ax_test.transData)
     l.set_clip_path(p)
 
-    ax_ref = fig_ref.add_axes([0, 0, 1, 1])
+    ax_ref = fig_ref.add_axes((0, 0, 1, 1))
     ax_ref.plot([-3, 3], [-3, 3])
 
     ax_ref.set(xlim=(0.5, 0.75), ylim=(0.5, 0.75))
@@ -186,6 +187,42 @@ def test_hatching():
     ax.set_ylim(0, 9)
 
 
+def test_dashed_hatch_is_valid():
+    # '_' must be accepted without the invalid-hatch deprecation warning
+    # (warnings are errors in the test suite).
+    rect = mpatches.Rectangle((0, 0), 1, 1, hatch='_')
+    assert rect.get_hatch() == '_'
+    coll = mcollections.PatchCollection([], hatch='_')
+    assert coll.get_hatch() == '_'
+
+
+def test_dashed_hatch_path():
+    path = mhatch.get_path('_', density=6)
+    assert len(path.vertices) > 0
+    # Repeating the character increases density, as for other hatches.
+    assert len(mhatch.get_path('__', density=6).vertices) > len(path.vertices)
+    # Dashes are horizontal: each dash is drawn as 4 vertices (out and back),
+    # and all 4 share the same y value.
+    ys = path.vertices[:, 1].reshape(-1, 4)
+    assert np.all(ys == ys[:, :1])
+    assert mhatch.Dashes('_', 6).num_rows == 6
+
+
+@image_comparison(['dashed_hatch.png'], remove_text=True, style='mpl20')
+def test_dashed_hatch():
+    fig, ax = plt.subplots()
+    # Single, double density, and combined with another hatch.
+    for i, hatch in enumerate(['_', '__', '_|']):
+        ax.add_patch(mpatches.Rectangle((i * 1.2, 0), 1, 1,
+                                        hatch=hatch, fill=False))
+    # Also through a Collection.
+    ax.add_collection(mcollections.RegularPolyCollection(
+        4, sizes=[8000], offsets=[(4.3, 0.5)],
+        offset_transform=ax.transData, hatch='_', facecolor='none'))
+    ax.set_xlim(-0.1, 5.0)
+    ax.set_ylim(-0.1, 1.1)
+
+
 def test_remove():
     fig, ax = plt.subplots()
     im = ax.imshow(np.arange(36).reshape(6, 6))
@@ -217,17 +254,14 @@ def test_remove():
 
 @image_comparison(["default_edges.png"], remove_text=True, style='default')
 def test_default_edges():
-    # Remove this line when this test image is regenerated.
-    plt.rcParams['text.kerning_factor'] = 6
-
     fig, [[ax1, ax2], [ax3, ax4]] = plt.subplots(2, 2)
 
     ax1.plot(np.arange(10), np.arange(10), 'x',
              np.arange(10) + 1, np.arange(10), 'o')
     ax2.bar(np.arange(10), np.arange(10), align='edge')
     ax3.text(0, 0, "BOX", size=24, bbox=dict(boxstyle='sawtooth'))
-    ax3.set_xlim((-1, 1))
-    ax3.set_ylim((-1, 1))
+    ax3.set_xlim(-1, 1)
+    ax3.set_ylim(-1, 1)
     pp1 = mpatches.PathPatch(
         mpath.Path([(0, 0), (1, 0), (1, 1), (0, 0)],
                    [mpath.Path.MOVETO, mpath.Path.CURVE3,
@@ -257,6 +291,66 @@ def test_setp():
     sio = io.StringIO()
     plt.setp(lines1, 'zorder', file=sio)
     assert sio.getvalue() == '  zorder: float\n'
+
+
+def test_artist_set():
+    line = mlines.Line2D([], [])
+    line.set(linewidth=7)
+    assert line.get_linewidth() == 7
+
+    # Property aliases should work
+    line.set(lw=5)
+    assert line.get_linewidth() == 5
+
+
+def test_artist_set_invalid_property_raises():
+    """
+    Test that set() raises AttributeError for invalid property names.
+    """
+    line = mlines.Line2D([0, 1], [0, 1])
+
+    with pytest.raises(AttributeError, match="unexpected keyword argument"):
+        line.set(not_a_property=1)
+
+
+def test_artist_set_invalid_property_suggestion():
+    line = mlines.Line2D([0, 1], [0, 1])
+
+    with pytest.raises(
+        AttributeError, match=r"Did you mean one of: 'color', 'gapcolor'\?"
+    ) as exc:
+        line.set(colour="red")
+    assert exc.value.name == "colour"
+
+    with pytest.raises(AttributeError, match=r"Did you mean: 'zorder'\?"):
+        line.set(zorde=1)
+
+    patch = mpatches.Rectangle((0, 0), 1, 1)
+    with pytest.raises(
+        AttributeError,
+        match=r"Did you mean one of: 'facecolor', 'hatchcolor', 'color'\?",
+    ):
+        patch.update({"facecolour": "red"})
+
+    with pytest.raises(AttributeError) as exc:
+        line.set(not_a_property=1)
+    assert "Did you mean" not in str(exc.value)
+
+    _, ax = plt.subplots()
+    with pytest.raises(
+        AttributeError, match=r"Did you mean one of: 'color', 'gapcolor'\?"
+    ):
+        ax.plot([0, 1], colour="red")
+
+
+def test_artist_set_duplicate_aliases_raises():
+    """
+    Test that set() raises TypeError when both a property and its alias are provided.
+    """
+    line = mlines.Line2D([0, 1], [0, 1])
+
+    with pytest.raises(TypeError, match="aliases of one another"):
+        line.set(lw=2, linewidth=3)
 
 
 def test_None_zorder():
@@ -323,6 +417,12 @@ def test_set_alpha_for_array():
         art._set_alpha_for_array([0.5, 1.1])
     with pytest.raises(ValueError, match="alpha must be between 0 and 1"):
         art._set_alpha_for_array([0.5, np.nan])
+
+
+def test_set_blend_mode():
+    art = martist.Artist()
+    with pytest.raises(ValueError, match="not a valid value for blend_mode"):
+        art.set_blend_mode("invalid_blend_mode")
 
 
 def test_callbacks():

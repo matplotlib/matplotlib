@@ -32,8 +32,30 @@ take particular care when adding new API:
   __ https://emptysqua.re/blog/api-evolution-the-right-way/#adding-parameters
 
 
+Add new rcParams
+^^^^^^^^^^^^^^^^
+
+When adding a new rcParam, the following files must be updated:
+
+1. :file:`lib/matplotlib/rcsetup.py` - Add a validator entry to the
+   ``_validators`` dict and a corresponding ``_Param`` entry with default value
+   and description.
+2. :file:`lib/matplotlib/mpl-data/matplotlibrc` - Add a commented-out entry
+   showing the default value.
+3. :file:`lib/matplotlib/typing.py` - Add the key to the ``RcKeyType`` Literal
+   so that it is recognized as a valid rcParam key.
+
+
+Add or change pyplot method signature
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+When changing the signature of a method wrapped by :doc:`pyplot </api/pyplot_summary>`,
+run :file:`lib/matplotlib/tests/test_pyplot.py::test_pyplot_up_to_date`. If the test fails
+and you had intended to change the signatures, run :file:`tools/boilerplate.py` to
+generate new pyplot wrappers and commit the changes.
+
+
 Add or change colormaps, color sequences, and styles
-----------------------------------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Visual changes are considered an API break. Therefore, we generally do not modify
 existing colormaps, color sequences, or styles.
 
@@ -45,7 +67,7 @@ them. While the decision is case-by-case, evaluation criteria include:
 - usability and accessibility: Are colors of sequences sufficiently distinct? Has
   colorblindness been considered?
 - evidence of wide spread usage: for example academic papers, industry blogs and
-  whitepapers, or inclusion in other visualization libraries or domain specific tools
+  whitepapers, or inclusion in other visualization libraries or domain-specific tools
 - open license: colormaps, sequences, and styles must have a BSD compatible license
   (see :ref:`license-discussion`)
 
@@ -220,7 +242,7 @@ folder:
 +-------------------+-----------------------------+----------------------------------------------+
 |                   |   versioning directive      |  announcement folder                         |
 +===================+=============================+==============================================+
-| new feature       | ``.. versionadded:: 3.N``   | :file:`doc/users/next_whats_new/`            |
+| new feature       | ``.. versionadded:: 3.N``   | :file:`doc/release/next_whats_new/`          |
 +-------------------+-----------------------------+----------------------------------------------+
 | API change        | ``.. versionchanged:: 3.N`` | :file:`doc/api/next_api_changes/[kind]`      |
 +-------------------+-----------------------------+----------------------------------------------+
@@ -306,7 +328,7 @@ API change notes
 What's new notes
 """"""""""""""""
 
-.. include:: ../users/next_whats_new/README.rst
+.. include:: ../release/next_whats_new/README.rst
    :start-after: whats-new-guide-start
    :end-before: whats-new-guide-end
 

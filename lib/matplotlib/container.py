@@ -63,15 +63,77 @@ class BarContainer(Container):
         If 'vertical', the bars are assumed to be vertical.
         If 'horizontal', the bars are assumed to be horizontal.
 
+    group_positions : None or array-like
+        The center positions of the bar groups if the container is part of a
+        grouped bar plot (e.g. created by `.Axes.grouped_bar`). *None* otherwise.
+
+        .. versionadded:: 3.12
     """
 
     def __init__(self, patches, errorbar=None, *, datavalues=None,
-                 orientation=None, **kwargs):
+                 orientation=None, group_positions=None, **kwargs):
         self.patches = patches
         self.errorbar = errorbar
         self.datavalues = datavalues
         self.orientation = orientation
+        self.group_positions = group_positions
         super().__init__(patches, **kwargs)
+
+    @property
+    def bottoms(self):
+        """
+        Return the values at the lower end of the bars.
+
+        .. versionadded:: 3.11
+        """
+        if self.orientation == 'vertical':
+            return [p.get_y() for p in self.patches]
+        elif self.orientation == 'horizontal':
+            return [p.get_x() for p in self.patches]
+        else:
+            raise ValueError("orientation must be 'vertical' or 'horizontal'.")
+
+    @property
+    def tops(self):
+        """
+        Return the values at the upper end of the bars.
+
+        .. versionadded:: 3.11
+        """
+        if self.orientation == 'vertical':
+            return [p.get_y() + p.get_height() for p in self.patches]
+        elif self.orientation == 'horizontal':
+            return [p.get_x() + p.get_width() for p in self.patches]
+        else:
+            raise ValueError("orientation must be 'vertical' or 'horizontal'.")
+
+    @property
+    def position_centers(self):
+        """
+        Return the centers of bar positions.
+
+        .. versionadded:: 3.11
+        """
+        if self.orientation == 'vertical':
+            return [p.get_x() + p.get_width() / 2 for p in self.patches]
+        elif self.orientation == 'horizontal':
+            return [p.get_y() + p.get_height() / 2 for p in self.patches]
+        else:
+            raise ValueError("orientation must be 'vertical' or 'horizontal'.")
+
+    @property
+    def widths(self):
+        """
+        Return the widths of the bars.
+
+        .. versionadded:: 3.12
+        """
+        if self.orientation == 'vertical':
+            return [p.get_width() for p in self.patches]
+        elif self.orientation == 'horizontal':
+            return [p.get_height() for p in self.patches]
+        else:
+            raise ValueError("orientation must be 'vertical' or 'horizontal'.")
 
 
 class ErrorbarContainer(Container):
@@ -104,6 +166,89 @@ class ErrorbarContainer(Container):
         self.has_xerr = has_xerr
         self.has_yerr = has_yerr
         super().__init__(lines, **kwargs)
+
+
+class PieContainer:
+    """
+    Preliminary aggregating class for the artists of pie charts (e.g. created by
+    `.Axes.pie`).
+
+    .. versionadded:: 3.11
+
+    .. warning::
+        Limited guaranteed public API:
+
+        - the below given attributes
+        - the methods ``remove()`` and ``add_texts()``
+        - tuple unpacking of the container into ``(wedges, texts)`` for backward
+          compatibility
+
+        This is currently not a `.Container`, it's still to be decided whether this
+        is promoted to a proper `.Container` or developed in a different direction.
+
+        The class name ``PieContainer`` name is provisional and may change in future
+        to reflect development of its functionality.
+
+    You can access the wedge patches and further parameters by the attributes.
+
+    Attributes
+    ----------
+    wedges : list of `~matplotlib.patches.Wedge`
+        The artists of the pie wedges.
+
+    values : `numpy.ndarray`
+        The data that the pie is based on.
+
+    fracs : `numpy.ndarray`
+        The fraction of the pie that each wedge represents.
+
+    texts : list of list of `~matplotlib.text.Text`
+        The artists of any labels on the pie wedges.  Each inner list has one
+        text label per wedge.
+
+    """
+    def __init__(self, wedges, values, normalize):
+        self.wedges = wedges
+        self._texts = []
+        self._values = values
+        self._normalize = normalize
+
+    @property
+    def texts(self):
+        # Only return non-empty sublists.  An empty sublist may have been added
+        # for backwards compatibility of the Axes.pie return value (see __getitem__).
+        return [t_list for t_list in self._texts if t_list]
+
+    @property
+    def values(self):
+        result = self._values.copy()
+        result.flags.writeable = False
+        return result
+
+    @property
+    def fracs(self):
+        if self._normalize:
+            result = self._values / self._values.sum()
+        else:
+            result = self._values
+
+        result.flags.writeable = False
+        return result
+
+    def add_texts(self, texts):
+        """Add a list of `~matplotlib.text.Text` objects to the container."""
+        self._texts.append(texts)
+
+    def remove(self):
+        """Remove all wedges and texts from the axes"""
+        for artist_list in self.wedges, self._texts:
+            for artist in cbook.flatten(artist_list):
+                artist.remove()
+
+    def __getitem__(self, key):
+        # needed to support unpacking into a tuple for backward compatibility of the
+        # Axes.pie return value
+        return (self.wedges, *self._texts)[key]
 
 
 class StemContainer(Container):

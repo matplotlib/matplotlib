@@ -1,7 +1,7 @@
 from collections.abc import Callable, Iterable, Sequence
 import datetime
 from typing import Any, Literal, overload
-from typing_extensions import Self  # < Py 3.11
+from typing import Self
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -16,7 +16,6 @@ from matplotlib.ticker import Locator, Formatter
 from matplotlib.transforms import Transform, Bbox
 from matplotlib.typing import ColorType
 from matplotlib.units import ConversionInterface
-
 
 GRIDLINE_INTERPOLATION_STEPS: int
 
@@ -177,7 +176,7 @@ class Axis(martist.Artist):
     ) -> Bbox | None: ...
     def get_tick_padding(self) -> float: ...
     def get_gridlines(self) -> list[Line2D]: ...
-    def get_label(self) -> Text: ...
+    def get_label(self) -> Text: ...  # type: ignore[override]
     def get_offset_text(self) -> Text: ...
     def get_pickradius(self) -> float: ...
     def get_majorticklabels(self) -> list[Text]: ...

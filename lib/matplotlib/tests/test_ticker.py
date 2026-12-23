@@ -41,7 +41,7 @@ class TestMaxNLocator:
 
     @pytest.mark.parametrize('kwargs, errortype, match', [
         ({'foo': 0}, TypeError,
-         re.escape("set_params() got an unexpected keyword argument 'foo'")),
+         re.escape("__init__() got an unexpected keyword argument 'foo'")),
         ({'steps': [2, 1]}, ValueError, "steps argument must be an increasing"),
         ({'steps': 2}, ValueError, "steps argument must be an increasing"),
         ({'steps': [2, 11]}, ValueError, "steps argument must be an increasing"),
@@ -356,6 +356,10 @@ class TestLogLocator:
         loc = mticker.LogLocator(subs=np.arange(2, 10))
         assert 1.0 not in loc.tick_values(0.9, 20.)
         assert 10.0 not in loc.tick_values(0.9, 20.)
+        # don't switch if there's already one major and one minor tick (10 & 20)
+        loc = mticker.LogLocator(subs="auto")
+        tv = loc.tick_values(10, 20)
+        assert_array_equal(tv[(10 <= tv) & (tv <= 20)], [20])
 
     def test_set_params(self):
         """
@@ -457,7 +461,7 @@ class TestLogitLocator:
 
     @pytest.mark.parametrize(
         "lims, expected_low_ticks",
-        zip(ref_basic_limits, ref_basic_major_ticks),
+        list(zip(ref_basic_limits, ref_basic_major_ticks)),
     )
     def test_basic_major(self, lims, expected_low_ticks):
         """
@@ -502,7 +506,7 @@ class TestLogitLocator:
 
     @pytest.mark.parametrize(
         "lims, expected_low_ticks",
-        zip(ref_basic_limits, ref_basic_major_ticks),
+        list(zip(ref_basic_limits, ref_basic_major_ticks)),
     )
     def test_minor(self, lims, expected_low_ticks):
         """
@@ -587,6 +591,14 @@ class TestFixedLocator:
         fixed.set_params(nbins=7)
         assert fixed.nbins == 7
 
+    @pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
+    def test_nonfinite_locations(self, value):
+        with pytest.raises(
+            ValueError,
+            match="FixedLocator locations must all be finite",
+        ):
+            mticker.FixedLocator([value])
+
 
 class TestIndexLocator:
     def test_set_params(self):
@@ -599,6 +611,22 @@ class TestIndexLocator:
         index.set_params(base=7, offset=7)
         assert index._base == 7
         assert index.offset == 7
+
+    def test_tick_values_not_exceeding_vmax(self):
+        """
+        Test that tick_values does not return values greater than vmax.
+        """
+        # Test case where offset=0 could cause vmax to be included incorrectly
+        index = mticker.IndexLocator(base=1, offset=0)
+        assert_array_equal(index.tick_values(0, 4), [0, 1, 2, 3, 4])
+
+        # Test case with fractional offset
+        index = mticker.IndexLocator(base=1, offset=0.5)
+        assert_array_equal(index.tick_values(0, 4), [0.5, 1.5, 2.5, 3.5])
+
+        # Test case with base > 1
+        index = mticker.IndexLocator(base=2, offset=0)
+        assert_array_equal(index.tick_values(0, 5), [0, 2, 4])
 
 
 class TestSymmetricalLogLocator:
@@ -900,7 +928,7 @@ class TestScalarFormatter:
             ax.yaxis.set_major_locator(mticker.MaxNLocator(4))
 
         tmp_form.set_locs(ax.yaxis.get_majorticklocs())
-        assert orderOfMag == tmp_form.orderOfMagnitude
+        assert orderOfMag == tmp_form._orderOfMagnitude
 
     @pytest.mark.parametrize('value, expected', format_data)
     def test_format_data(self, value, expected):
@@ -1551,6 +1579,7 @@ class TestEngFormatter:
         )
         for _formatter, _exp_output in zip(formatters, exp_outputs):
             assert _formatter(input) == _exp_output
+            assert _formatter.format_data(input) == _exp_output
 
         # Case 1: unit=UNIT and sep=' ' (default).
         # Append a unit symbol to the reference case.
@@ -1744,6 +1773,14 @@ class TestPercentFormatter:
         with mpl.rc_context(rc={'text.usetex': usetex}):
             assert fmt.format_pct(50, 100) == expected
 
+    def test_call_without_axis(self):
+        # With explicit decimals the axis view interval is not needed, so the
+        # formatter should format a value even when it is not attached to an
+        # axis, instead of raising an AttributeError.
+        with mpl.rc_context(rc={'text.usetex': False}):
+            assert mticker.PercentFormatter(xmax=1.0, decimals=1)(0.5) == '50.0%'
+            assert mticker.PercentFormatter(xmax=100, decimals=0)(50) == '50%'
+
 
 def _impl_locale_comma():
     try:
@@ -1774,6 +1811,45 @@ def test_locale_comma():
     # need to fix the locale after.
     proc = mpl.testing.subprocess_run_helper(_impl_locale_comma, timeout=60,
                                              extra_env={'MPLBACKEND': 'Agg'})
+    skip_msg = next((line[len('SKIP:'):].strip()
+                     for line in proc.stdout.splitlines()
+                     if line.startswith('SKIP:')),
+                    '')
+    if skip_msg:
+        pytest.skip(skip_msg)
+
+
+def _impl_engformatter_locale():
+    try:
+        locale.setlocale(locale.LC_ALL, 'de_DE.UTF-8')
+    except locale.Error:
+        print('SKIP: Locale de_DE.UTF-8 is not supported on this machine')
+        return
+    # EngFormatter is a ScalarFormatter subclass, so it must honour the
+    # axes.formatter.use_locale rcParam like its parent does.
+    with mpl.rc_context(rc={'axes.formatter.use_locale': True}):
+        fmt = mticker.EngFormatter(places=2)
+        assert fmt.get_useLocale()
+        assert fmt.format_data(0.5551) == '555,10 m'
+        # An explicit keyword argument overrides the rcParam.
+        fmt = mticker.EngFormatter(places=2, useLocale=False)
+        assert not fmt.get_useLocale()
+        assert fmt.format_data(1234.5) == '1.23 k'
+    fmt = mticker.EngFormatter(places=2, useLocale=True)
+    assert fmt.get_useLocale()
+    assert fmt.format_data(1234.5) == '1,23 k'
+    # The inherited setter also reaches the engineering formatting path.
+    fmt = mticker.EngFormatter(places=2, useLocale=False)
+    fmt.set_useLocale(True)
+    assert fmt.format_data(1234.5) == '1,23 k'
+    # Separators are escaped for mathtext, as ScalarFormatter does.
+    fmt = mticker.EngFormatter(places=2, useLocale=True, useMathText=True)
+    assert fmt.format_data(0.5551) == '$555{,}10$ m'
+
+
+def test_engformatter_locale():
+    proc = mpl.testing.subprocess_run_helper(
+        _impl_engformatter_locale, timeout=60, extra_env={'MPLBACKEND': 'Agg'})
     skip_msg = next((line[len('SKIP:'):].strip()
                      for line in proc.stdout.splitlines()
                      if line.startswith('SKIP:')),

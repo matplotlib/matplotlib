@@ -1,6 +1,8 @@
 """
 
 .. redirect-from:: /tutorials/colors/colormapnorms
+.. redirect-from:: /gallery/images_contours_and_fields/colormap_normalizations
+.. redirect-from:: /gallery/userdemo/colormap_normalizations
 
 .. _colormapnorms:
 
@@ -19,7 +21,7 @@ case).
 Matplotlib does this mapping in two steps, with a normalization from
 the input data to [0, 1] occurring first, and then mapping onto the
 indices in the colormap.  Normalizations are classes defined in the
-:func:`matplotlib.colors` module.  The default, linear normalization
+:mod:`matplotlib.colors` module.  The default, linear normalization
 is :func:`matplotlib.colors.Normalize`.
 
 Artists that map data to color pass the arguments *vmin* and *vmax* to
@@ -281,6 +283,32 @@ cb = fig.colorbar(pcm, shrink=0.6)
 cb.set_ticks([-500, 0, 1000, 2000, 3000, 4000])
 plt.show()
 
+# %%
+# Using a linear scale for the colormap
+# ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+#
+# By default, colorbars adopt the same axis scaling as their associated norm.
+# For example, for a `.TwoSlopeNorm`, colormap segments are distributed
+# linearly and the colorbar ticks positions are spaced non-linearly (as above,
+# and the left-hand colorbar below). To make the tick spacing linear instead,
+# you can change the scale by calling ``cb.ax.set_yscale('linear')``, as shown
+# in the right-hand colorbar below. The ticks will then be evenly spaced, the
+# colormap will appear compressed in the smaller of the two slope regions.
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+divnorm = colors.TwoSlopeNorm(vmin=-500., vcenter=0, vmax=4000)
+
+for ax, title in zip([ax1, ax2],
+                     ['Default: Scaled colorbar', 'Linear colorbar spacing']):
+    pcm = ax.pcolormesh(longitude, latitude, topo, rasterized=True, norm=divnorm,
+                        cmap=terrain_map, shading='auto')
+    ax.set_aspect(1 / np.cos(np.deg2rad(49)))
+    ax.set_title(title)
+    cb = fig.colorbar(pcm, ax=ax, shrink=0.6)
+    cb.set_ticks(np.arange(-500, 4001, 500))
+
+# Set linear scale for the right colorbar
+cb.ax.set_yscale('linear')
 
 # %%
 # FuncNorm: Arbitrary function normalization
@@ -289,6 +317,7 @@ plt.show()
 # If the above norms do not provide the normalization you want, you can use
 # `~.colors.FuncNorm` to define your own.  Note that this example is the same
 # as `~.colors.PowerNorm` with a power of 0.5:
+
 
 def _forward(x):
     return np.sqrt(x)
@@ -312,9 +341,9 @@ plt.show()
 # Custom normalization: Manually implement two linear ranges
 # ----------------------------------------------------------
 #
-# The `.TwoSlopeNorm` described above makes a useful example for
-# defining your own norm.  Note for the colorbar to work, you must
-# define an inverse for your norm:
+# `.TwoSlopeNorm` is already built into Matplotlib. The class below does the same
+# thing by hand, to show how you can create your own norm. For the colorbar to
+# work, you must also define an inverse for your norm:
 
 
 class MidpointNormalize(colors.Normalize):

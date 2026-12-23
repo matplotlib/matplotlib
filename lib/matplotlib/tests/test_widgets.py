@@ -3,13 +3,13 @@ import io
 import operator
 from unittest import mock
 
-from matplotlib.backend_bases import MouseEvent
+import matplotlib as mpl
+from matplotlib.backend_bases import DrawEvent, KeyEvent, MouseEvent, ResizeEvent
 import matplotlib.colors as mcolors
 import matplotlib.widgets as widgets
 import matplotlib.pyplot as plt
 from matplotlib.testing.decorators import check_figures_equal, image_comparison
-from matplotlib.testing.widgets import (click_and_drag, do_event, get_ax,
-                                        mock_event, noop)
+from matplotlib.testing.widgets import click_and_drag, get_ax, noop
 
 import numpy as np
 from numpy.testing import assert_allclose
@@ -71,11 +71,10 @@ def test_rectangle_selector(ax, kwargs):
     onselect = mock.Mock(spec=noop, return_value=None)
 
     tool = widgets.RectangleSelector(ax, onselect=onselect, **kwargs)
-    do_event(tool, 'press', xdata=100, ydata=100, button=1)
-    do_event(tool, 'onmove', xdata=199, ydata=199, button=1)
-
+    MouseEvent._from_ax_coords("button_press_event", ax, (100, 100), 1)._process()
+    MouseEvent._from_ax_coords("motion_notify_event", ax, (199, 199), 1)._process()
     # purposely drag outside of axis for release
-    do_event(tool, 'release', xdata=250, ydata=250, button=1)
+    MouseEvent._from_ax_coords("button_release_event", ax, (250, 250), 1)._process()
 
     if kwargs.get('drawtype', None) not in ['line', 'none']:
         assert_allclose(tool.geometry,
@@ -137,7 +136,7 @@ def test_rectangle_drag(ax, drag_from_anywhere, new_center):
     tool = widgets.RectangleSelector(ax, interactive=True,
                                      drag_from_anywhere=drag_from_anywhere)
     # Create rectangle
-    click_and_drag(tool, start=(0, 10), end=(100, 120))
+    click_and_drag(tool, start=(10, 10), end=(90, 120))
     assert tool.center == (50, 65)
     # Drag inside rectangle, but away from centre handle
     #
@@ -178,8 +177,8 @@ def test_rectangle_selector_set_props_handle_props(ax):
 def test_rectangle_resize(ax):
     tool = widgets.RectangleSelector(ax, interactive=True)
     # Create rectangle
-    click_and_drag(tool, start=(0, 10), end=(100, 120))
-    assert tool.extents == (0.0, 100.0, 10.0, 120.0)
+    click_and_drag(tool, start=(10, 10), end=(100, 120))
+    assert tool.extents == (10.0, 100.0, 10.0, 120.0)
 
     # resize NE handle
     extents = tool.extents
@@ -446,11 +445,11 @@ def test_rectangle_rotate(ax, selector_class):
     assert len(tool._state) == 0
 
     # Rotate anticlockwise using top-right corner
-    do_event(tool, 'on_key_press', key='r')
+    KeyEvent("key_press_event", ax.figure.canvas, "r")._process()
     assert tool._state == {'rotate'}
     assert len(tool._state) == 1
     click_and_drag(tool, start=(130, 140), end=(120, 145))
-    do_event(tool, 'on_key_press', key='r')
+    KeyEvent("key_press_event", ax.figure.canvas, "r")._process()
     assert len(tool._state) == 0
     # Extents shouldn't change (as shape of rectangle hasn't changed)
     assert tool.extents == (100, 130, 100, 140)
@@ -516,6 +515,17 @@ def test_rectangle_resize_square_center_aspect(ax, use_data_coordinates):
         click_and_drag(tool, start=(xdata, ydata), end=(xdata_new, ydata_new))
         assert_allclose(tool.extents, [extents[0] - xdiff, xdata_new,
                                        46.25, 133.75])
+
+
+def test_axeswidget_del_on_failed_init():
+    """
+    Test that an unraisable exception is not created when initialization
+    fails.
+    """
+    # Pytest would fail the test if such an exception occurred.
+    fig, ax = plt.subplots()
+    with pytest.raises(TypeError, match="unexpected keyword argument 'undefined'"):
+        widgets.Button(ax, undefined='bar')
 
 
 def test_ellipse(ax):
@@ -623,27 +633,36 @@ def test_rectangle_selector_ignore_outside(ax, ignore_event_outside):
     ('horizontal', False, dict(interactive=True)),
 ])
 def test_span_selector(ax, orientation, onmove_callback, kwargs):
-    onselect = mock.Mock(spec=noop, return_value=None)
-    onmove = mock.Mock(spec=noop, return_value=None)
-    if onmove_callback:
-        kwargs['onmove_callback'] = onmove
-
-    # While at it, also test that span selectors work in the presence of twin axes on
-    # top of the axes that contain the selector.  Note that we need to unforce the axes
-    # aspect here, otherwise the twin axes forces the original axes' limits (to respect
-    # aspect=1) which makes some of the values below go out of bounds.
+    # Also test that span selectors work in the presence of twin axes or for
+    # outside-inset axes on top of the axes that contain the selector.  Note
+    # that we need to unforce the axes aspect here, otherwise the twin axes
+    # forces the original axes' limits (to respect aspect=1) which makes some
+    # of the values below go out of bounds.
     ax.set_aspect("auto")
-    tax = ax.twinx()
+    ax.twinx()
+    child = ax.inset_axes([0, 1, 1, 1], xlim=(0, 200), ylim=(0, 200))
 
-    tool = widgets.SpanSelector(ax, onselect, orientation, **kwargs)
-    do_event(tool, 'press', xdata=100, ydata=100, button=1)
-    # move outside of axis
-    do_event(tool, 'onmove', xdata=199, ydata=199, button=1)
-    do_event(tool, 'release', xdata=250, ydata=250, button=1)
+    for target in [ax, child]:
+        selected = []
+        def onselect(*args): selected.append(args)
+        moved = []
+        def onmove(*args): moved.append(args)
+        if onmove_callback:
+            kwargs['onmove_callback'] = onmove
 
-    onselect.assert_called_once_with(100, 199)
-    if onmove_callback:
-        onmove.assert_called_once_with(100, 199)
+        tool = widgets.SpanSelector(target, onselect, orientation, **kwargs)
+        MouseEvent._from_ax_coords(
+            "button_press_event", target, (100, 100), 1)._process()
+        # move outside of axis
+        MouseEvent._from_ax_coords(
+            "motion_notify_event", target, (199, 199), 1)._process()
+        MouseEvent._from_ax_coords(
+            "button_release_event", target, (250, 250), 1)._process()
+
+        # tol is set by pixel size (~100 pixels & span of 200 data units)
+        assert_allclose(selected, [(100, 199)], atol=.5)
+        if onmove_callback:
+            assert_allclose(moved, [(100, 199)], atol=.5)
 
 
 @pytest.mark.parametrize('interactive', [True, False])
@@ -660,6 +679,108 @@ def test_span_selector_onselect(ax, interactive):
     onselect.reset_mock()
     click_and_drag(tool, start=(10, 100), end=(10, 100))
     onselect.assert_called_once()
+
+
+@pytest.mark.parametrize('selector_factory', [
+    lambda ax, onselect: widgets.SpanSelector(ax, onselect, 'horizontal'),
+    lambda ax, onselect: widgets.SpanSelector(ax, onselect, 'horizontal',
+                                              interactive=True),
+    lambda ax, onselect: widgets.RectangleSelector(ax, onselect),
+    lambda ax, onselect: widgets.RectangleSelector(ax, onselect,
+                                                   interactive=True),
+], ids=['SpanSelector', 'SpanSelector-interactive',
+        'RectangleSelector', 'RectangleSelector-interactive'])
+def test_selector_callback_exception_resets_state(ax, selector_factory):
+    # An exception from onselect must not leave the selector in a dragging
+    # state.
+    calls = 0
+
+    def onselect(*args):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("callback failure")
+
+    tool = selector_factory(ax, onselect)
+    # The default handler prints callback exceptions instead of raising them
+    # when a GUI framework is running; force propagation for this test.
+    ax.figure.canvas.callbacks.exception_handler = None
+
+    # Drag with the 'move' modifier held so that the 'move' state really is
+    # set when the callback raises.
+    with pytest.raises(RuntimeError, match="callback failure"):
+        click_and_drag(tool, start=(100, 100), end=(150, 150), key=' ')
+
+    assert tool._eventpress is None
+    assert tool._eventrelease is None
+    assert 'move' not in tool._state
+
+    # The selector can still be used after the callback raised.  Start away
+    # from the previous shape so an interactive selector creates a new one
+    # rather than moving the existing one.
+    click_and_drag(tool, start=(20, 20), end=(70, 70))
+    assert calls == 2
+    assert tool._selection_completed
+
+
+def test_lasso_selector_callback_exception_resets_state(ax):
+    # LassoSelector uses the shared release handler but has a different
+    # callback signature.
+    calls = 0
+
+    def onselect(verts):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("callback failure")
+
+    tool = widgets.LassoSelector(ax, onselect)
+    ax.figure.canvas.callbacks.exception_handler = None
+
+    with pytest.raises(RuntimeError, match="callback failure"):
+        click_and_drag(tool, start=(100, 100), end=(150, 150))
+
+    assert tool._eventpress is None
+    assert tool._eventrelease is None
+
+    click_and_drag(tool, start=(100, 100), end=(150, 150))
+    assert calls == 2
+
+
+def test_span_selector_callback_exception_does_not_leak_to_other_selector():
+    # A failed selector must not consume events that are meant for a selector
+    # on another Axes.
+    fig, (ax1, ax2) = plt.subplots(2, 1)
+    fig.canvas.draw()
+    # The default handler prints callback exceptions instead of raising them
+    # when a GUI framework is running; force propagation for this test.
+    fig.canvas.callbacks.exception_handler = None
+
+    top_calls = 0
+
+    def failing_onselect(vmin, vmax):
+        nonlocal top_calls
+        top_calls += 1
+        raise RuntimeError("callback failure")
+
+    selections = []
+    top = widgets.SpanSelector(ax1, failing_onselect, 'horizontal')
+    bottom = widgets.SpanSelector(
+        ax2, lambda vmin, vmax: selections.append((vmin, vmax)),
+        'horizontal')
+
+    with pytest.raises(RuntimeError, match="callback failure"):
+        click_and_drag(top, start=(0.2, 0.2), end=(0.5, 0.2))
+
+    top_extents = top.extents
+
+    click_and_drag(bottom, start=(0.2, 0.2), end=(0.6, 0.2))
+
+    # The failed selector must not react to the events on the other Axes.
+    assert top_calls == 1
+    assert top.extents == top_extents
+    assert selections == [(0.2, 0.6)]
+    assert bottom._selection_completed
 
 
 @pytest.mark.parametrize('ignore_event_outside', [True, False])
@@ -783,7 +904,7 @@ def test_selector_clear(ax, selector):
     click_and_drag(tool, start=(130, 130), end=(130, 130))
     assert tool._selection_completed
 
-    do_event(tool, 'on_key_press', key='escape')
+    KeyEvent("key_press_event", ax.figure.canvas, "escape")._process()
     assert not tool._selection_completed
 
 
@@ -905,10 +1026,8 @@ def test_span_selector_animated_artists_callback():
 
     # Add span selector and check that the line is draw after it was updated
     # by the callback
-    press_data = [1, 2]
-    move_data = [2, 2]
-    do_event(span, 'press', xdata=press_data[0], ydata=press_data[1], button=1)
-    do_event(span, 'onmove', xdata=move_data[0], ydata=move_data[1], button=1)
+    MouseEvent._from_ax_coords("button_press_event", ax, (1, 2), 1)._process()
+    MouseEvent._from_ax_coords("motion_notify_event", ax, (2, 2), 1)._process()
     assert span._get_animated_artists() == (ln, ln2)
     assert ln.stale is False
     assert ln2.stale
@@ -918,16 +1037,12 @@ def test_span_selector_animated_artists_callback():
 
     # Change span selector and check that the line is drawn/updated after its
     # value was updated by the callback
-    press_data = [4, 0]
-    move_data = [5, 2]
-    release_data = [5, 2]
-    do_event(span, 'press', xdata=press_data[0], ydata=press_data[1], button=1)
-    do_event(span, 'onmove', xdata=move_data[0], ydata=move_data[1], button=1)
+    MouseEvent._from_ax_coords("button_press_event", ax, (4, 0), 1)._process()
+    MouseEvent._from_ax_coords("motion_notify_event", ax, (5, 2), 1)._process()
     assert ln.stale is False
     assert ln2.stale
     assert_allclose(ln2.get_ydata(), -0.9424150707548072)
-    do_event(span, 'release', xdata=release_data[0],
-             ydata=release_data[1], button=1)
+    MouseEvent._from_ax_coords("button_release_event", ax, (5, 2), 1)._process()
     assert ln2.stale is False
 
 
@@ -988,9 +1103,9 @@ def test_lasso_selector(ax, kwargs):
     onselect = mock.Mock(spec=noop, return_value=None)
 
     tool = widgets.LassoSelector(ax, onselect=onselect, **kwargs)
-    do_event(tool, 'press', xdata=100, ydata=100, button=1)
-    do_event(tool, 'onmove', xdata=125, ydata=125, button=1)
-    do_event(tool, 'release', xdata=150, ydata=150, button=1)
+    MouseEvent._from_ax_coords("button_press_event", ax, (100, 100), 1)._process()
+    MouseEvent._from_ax_coords("motion_notify_event", ax, (125, 125), 1)._process()
+    MouseEvent._from_ax_coords("button_release_event", ax, (150, 150), 1)._process()
 
     onselect.assert_called_once_with([(100, 100), (125, 125), (150, 150)])
 
@@ -1066,7 +1181,7 @@ def test_TextBox(ax, toolbar):
 
     assert tool.text == ''
 
-    do_event(tool, '_click')
+    MouseEvent._from_ax_coords("button_press_event", ax, (.5, .5), 1)._process()
 
     tool.set_val('x**2')
 
@@ -1078,11 +1193,13 @@ def test_TextBox(ax, toolbar):
 
     assert submit_event.call_count == 2
 
-    do_event(tool, '_click', xdata=.5, ydata=.5)  # Ensure the click is in the axes.
-    do_event(tool, '_keypress', key='+')
-    do_event(tool, '_keypress', key='5')
+    MouseEvent._from_ax_coords("button_press_event", ax, (.5, .5), 1)._process()
+    KeyEvent("key_press_event", ax.figure.canvas, "+")._process()
+    KeyEvent("key_press_event", ax.figure.canvas, "5")._process()
 
     assert text_change_event.call_count == 3
+
+    ResizeEvent("resize_event", ax.figure.canvas)._process()  # smoke test
 
 
 def test_RadioButtons(ax):
@@ -1151,6 +1268,29 @@ def test_radio_buttons_props(fig_test, fig_ref):
     cb.set_radio_props({**radio_props, 's': (24 / 2)**2})
 
 
+@image_comparison(['check_radio_grid_buttons.png'], style='mpl20', remove_text=True)
+def test_radio_grid_buttons():
+    fig = plt.figure()
+    rb_horizontal = widgets.RadioButtons(
+        fig.add_axes((0.1, 0.05, 0.65, 0.05)),
+        ["tea", "coffee", "chocolate milk", "water", "soda", "coke"],
+        layout='horizontal',
+        active=4,
+    )
+    cb_grid = widgets.CheckButtons(
+        fig.add_axes((0.1, 0.15, 0.25, 0.05*3)),
+        ["Chicken", "Salad", "Rice", "Sushi", "Pizza", "Fries"],
+        layout=(3, 2),
+        actives=[True, True, False, False, False, True],
+    )
+    rb_vertical = widgets.RadioButtons(
+        fig.add_axes((0.1, 0.35, 0.2, 0.05*4)),
+        ["Trinity Cream", "Cake", "Ice Cream", "Muhallebi"],
+        layout='vertical',
+        active=3,
+    )
+
+
 def test_radio_button_active_conflict(ax):
     with pytest.warns(UserWarning,
                       match=r'Both the \*activecolor\* parameter'):
@@ -1204,6 +1344,24 @@ def test_check_button_props(fig_test, fig_ref):
     # This means we cannot pass facecolor to both setters directly.
     check_props['edgecolor'] = check_props.pop('facecolor')
     cb.set_check_props({**check_props, 's': (24 / 2)**2})
+
+
+@pytest.mark.parametrize("widget", [widgets.RadioButtons, widgets.CheckButtons])
+def test__buttons_callbacks(ax, widget):
+    """Tests what https://github.com/matplotlib/matplotlib/pull/31031 fixed"""
+    on_clicked = mock.Mock(spec=noop, return_value=None)
+    button = widget(ax, ["Test Button"])
+    button.on_clicked(on_clicked)
+    MouseEvent._from_ax_coords(
+        "button_press_event",
+        ax,
+        ax.transData.inverted().transform(ax.transAxes.transform(
+            # (x, y) of the 0th button defined at `_Buttons._init_layout`
+            (0.15, 0.5),
+        )),
+        1,
+    )._process()
+    on_clicked.assert_called_once()
 
 
 def test_slider_slidermin_slidermax_invalid():
@@ -1343,162 +1501,160 @@ def test_range_slider_same_init_values(orientation):
     assert_allclose(box.get_points().flatten()[idx], [0, 0.25, 0, 0.75])
 
 
-def check_polygon_selector(event_sequence, expected_result, selections_count,
-                           **kwargs):
+def check_polygon_selector(events, expected, selections_count, **kwargs):
     """
     Helper function to test Polygon Selector.
 
     Parameters
     ----------
-    event_sequence : list of tuples (etype, dict())
-        A sequence of events to perform. The sequence is a list of tuples
-        where the first element of the tuple is an etype (e.g., 'onmove',
-        'press', etc.), and the second element of the tuple is a dictionary of
-         the arguments for the event (e.g., xdata=5, key='shift', etc.).
-    expected_result : list of vertices (xdata, ydata)
-        The list of vertices that are expected to result from the event
-        sequence.
+    events : list[MouseEvent]
+        A sequence of events to perform.
+    expected : list of vertices (xdata, ydata)
+        The list of vertices expected to result from the event sequence.
     selections_count : int
         Wait for the tool to call its `onselect` function `selections_count`
-        times, before comparing the result to the `expected_result`
+        times, before comparing the result to the `expected`
     **kwargs
         Keyword arguments are passed to PolygonSelector.
     """
-    ax = get_ax()
-
     onselect = mock.Mock(spec=noop, return_value=None)
 
+    ax = events[0].canvas.figure.axes[0]
     tool = widgets.PolygonSelector(ax, onselect=onselect, **kwargs)
 
-    for (etype, event_args) in event_sequence:
-        do_event(tool, etype, **event_args)
+    for event in events:
+        event._process()
 
     assert onselect.call_count == selections_count
-    assert onselect.call_args == ((expected_result, ), {})
+    assert onselect.call_args == ((expected, ), {})
 
 
-def polygon_place_vertex(xdata, ydata):
-    return [('onmove', dict(xdata=xdata, ydata=ydata)),
-            ('press', dict(xdata=xdata, ydata=ydata)),
-            ('release', dict(xdata=xdata, ydata=ydata))]
+def polygon_place_vertex(ax, xy):
+    return [
+        MouseEvent._from_ax_coords("motion_notify_event", ax, xy),
+        MouseEvent._from_ax_coords("button_press_event", ax, xy, 1),
+        MouseEvent._from_ax_coords("button_release_event", ax, xy, 1),
+    ]
 
 
-def polygon_remove_vertex(xdata, ydata):
-    return [('onmove', dict(xdata=xdata, ydata=ydata)),
-            ('press', dict(xdata=xdata, ydata=ydata, button=3)),
-            ('release', dict(xdata=xdata, ydata=ydata, button=3))]
+def polygon_remove_vertex(ax, xy):
+    return [
+        MouseEvent._from_ax_coords("motion_notify_event", ax, xy),
+        MouseEvent._from_ax_coords("button_press_event", ax, xy, 3),
+        MouseEvent._from_ax_coords("button_release_event", ax, xy, 3),
+    ]
 
 
 @pytest.mark.parametrize('draw_bounding_box', [False, True])
-def test_polygon_selector(draw_bounding_box):
+def test_polygon_selector(ax, draw_bounding_box):
     check_selector = functools.partial(
         check_polygon_selector, draw_bounding_box=draw_bounding_box)
 
     # Simple polygon
     expected_result = [(50, 50), (150, 50), (50, 150)]
     event_sequence = [
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(150, 50),
-        *polygon_place_vertex(50, 150),
-        *polygon_place_vertex(50, 50),
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (50, 50)),
     ]
     check_selector(event_sequence, expected_result, 1)
 
     # Move first vertex before completing the polygon.
     expected_result = [(75, 50), (150, 50), (50, 150)]
     event_sequence = [
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(150, 50),
-        ('on_key_press', dict(key='control')),
-        ('onmove', dict(xdata=50, ydata=50)),
-        ('press', dict(xdata=50, ydata=50)),
-        ('onmove', dict(xdata=75, ydata=50)),
-        ('release', dict(xdata=75, ydata=50)),
-        ('on_key_release', dict(key='control')),
-        *polygon_place_vertex(50, 150),
-        *polygon_place_vertex(75, 50),
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        KeyEvent("key_press_event", ax.figure.canvas, "control"),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (50, 50)),
+        MouseEvent._from_ax_coords("button_press_event", ax, (50, 50), 1),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (75, 50)),
+        MouseEvent._from_ax_coords("button_release_event", ax, (75, 50), 1),
+        KeyEvent("key_release_event", ax.figure.canvas, "control"),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (75, 50)),
     ]
     check_selector(event_sequence, expected_result, 1)
 
     # Move first two vertices at once before completing the polygon.
     expected_result = [(50, 75), (150, 75), (50, 150)]
     event_sequence = [
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(150, 50),
-        ('on_key_press', dict(key='shift')),
-        ('onmove', dict(xdata=100, ydata=100)),
-        ('press', dict(xdata=100, ydata=100)),
-        ('onmove', dict(xdata=100, ydata=125)),
-        ('release', dict(xdata=100, ydata=125)),
-        ('on_key_release', dict(key='shift')),
-        *polygon_place_vertex(50, 150),
-        *polygon_place_vertex(50, 75),
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        KeyEvent("key_press_event", ax.figure.canvas, "shift"),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (100, 100)),
+        MouseEvent._from_ax_coords("button_press_event", ax, (100, 100), 1),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (100, 125)),
+        MouseEvent._from_ax_coords("button_release_event", ax, (100, 125), 1),
+        KeyEvent("key_release_event", ax.figure.canvas, "shift"),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (50, 75)),
     ]
     check_selector(event_sequence, expected_result, 1)
 
     # Move first vertex after completing the polygon.
-    expected_result = [(75, 50), (150, 50), (50, 150)]
+    expected_result = [(85, 50), (150, 50), (50, 150)]
     event_sequence = [
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(150, 50),
-        *polygon_place_vertex(50, 150),
-        *polygon_place_vertex(50, 50),
-        ('onmove', dict(xdata=50, ydata=50)),
-        ('press', dict(xdata=50, ydata=50)),
-        ('onmove', dict(xdata=75, ydata=50)),
-        ('release', dict(xdata=75, ydata=50)),
+        *polygon_place_vertex(ax, (60, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (60, 50)),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (60, 50)),
+        MouseEvent._from_ax_coords("button_press_event", ax, (60, 50), 1),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (85, 50)),
+        MouseEvent._from_ax_coords("button_release_event", ax, (85, 50), 1),
     ]
     check_selector(event_sequence, expected_result, 2)
 
     # Move all vertices after completing the polygon.
     expected_result = [(75, 75), (175, 75), (75, 175)]
     event_sequence = [
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(150, 50),
-        *polygon_place_vertex(50, 150),
-        *polygon_place_vertex(50, 50),
-        ('on_key_press', dict(key='shift')),
-        ('onmove', dict(xdata=100, ydata=100)),
-        ('press', dict(xdata=100, ydata=100)),
-        ('onmove', dict(xdata=125, ydata=125)),
-        ('release', dict(xdata=125, ydata=125)),
-        ('on_key_release', dict(key='shift')),
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (50, 50)),
+        KeyEvent("key_press_event", ax.figure.canvas, "shift"),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (100, 100)),
+        MouseEvent._from_ax_coords("button_press_event", ax, (100, 100), 1),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (125, 125)),
+        MouseEvent._from_ax_coords("button_release_event", ax, (125, 125), 1),
+        KeyEvent("key_release_event", ax.figure.canvas, "shift"),
     ]
     check_selector(event_sequence, expected_result, 2)
 
     # Try to move a vertex and move all before placing any vertices.
     expected_result = [(50, 50), (150, 50), (50, 150)]
     event_sequence = [
-        ('on_key_press', dict(key='control')),
-        ('onmove', dict(xdata=100, ydata=100)),
-        ('press', dict(xdata=100, ydata=100)),
-        ('onmove', dict(xdata=125, ydata=125)),
-        ('release', dict(xdata=125, ydata=125)),
-        ('on_key_release', dict(key='control')),
-        ('on_key_press', dict(key='shift')),
-        ('onmove', dict(xdata=100, ydata=100)),
-        ('press', dict(xdata=100, ydata=100)),
-        ('onmove', dict(xdata=125, ydata=125)),
-        ('release', dict(xdata=125, ydata=125)),
-        ('on_key_release', dict(key='shift')),
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(150, 50),
-        *polygon_place_vertex(50, 150),
-        *polygon_place_vertex(50, 50),
+        KeyEvent("key_press_event", ax.figure.canvas, "control"),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (100, 100)),
+        MouseEvent._from_ax_coords("button_press_event", ax, (100, 100), 1),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (125, 125)),
+        MouseEvent._from_ax_coords("button_release_event", ax, (125, 125), 1),
+        KeyEvent("key_release_event", ax.figure.canvas, "control"),
+        KeyEvent("key_press_event", ax.figure.canvas, "shift"),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (100, 100)),
+        MouseEvent._from_ax_coords("button_press_event", ax, (100, 100), 1),
+        MouseEvent._from_ax_coords("motion_notify_event", ax, (125, 125)),
+        MouseEvent._from_ax_coords("button_release_event", ax, (125, 125), 1),
+        KeyEvent("key_release_event", ax.figure.canvas, "shift"),
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (50, 50)),
     ]
     check_selector(event_sequence, expected_result, 1)
 
     # Try to place vertex out-of-bounds, then reset, and start a new polygon.
     expected_result = [(50, 50), (150, 50), (50, 150)]
     event_sequence = [
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(250, 50),
-        ('on_key_press', dict(key='escape')),
-        ('on_key_release', dict(key='escape')),
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(150, 50),
-        *polygon_place_vertex(50, 150),
-        *polygon_place_vertex(50, 50),
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (250, 50)),
+        KeyEvent("key_press_event", ax.figure.canvas, "escape"),
+        KeyEvent("key_release_event", ax.figure.canvas, "escape"),
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (50, 50)),
     ]
     check_selector(event_sequence, expected_result, 1)
 
@@ -1510,15 +1666,13 @@ def test_polygon_selector_set_props_handle_props(ax, draw_bounding_box):
                                    handle_props=dict(alpha=0.5),
                                    draw_bounding_box=draw_bounding_box)
 
-    event_sequence = [
-        *polygon_place_vertex(50, 50),
-        *polygon_place_vertex(150, 50),
-        *polygon_place_vertex(50, 150),
-        *polygon_place_vertex(50, 50),
-    ]
-
-    for (etype, event_args) in event_sequence:
-        do_event(tool, etype, **event_args)
+    for event in [
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (50, 50)),
+    ]:
+        event._process()
 
     artist = tool._selection_artist
     assert artist.get_color() == 'b'
@@ -1549,17 +1703,17 @@ def test_rect_visibility(fig_test, fig_ref):
 # Change the order that the extra point is inserted in
 @pytest.mark.parametrize('idx', [1, 2, 3])
 @pytest.mark.parametrize('draw_bounding_box', [False, True])
-def test_polygon_selector_remove(idx, draw_bounding_box):
+def test_polygon_selector_remove(ax, idx, draw_bounding_box):
     verts = [(50, 50), (150, 50), (50, 150)]
-    event_sequence = [polygon_place_vertex(*verts[0]),
-                      polygon_place_vertex(*verts[1]),
-                      polygon_place_vertex(*verts[2]),
+    event_sequence = [polygon_place_vertex(ax, verts[0]),
+                      polygon_place_vertex(ax, verts[1]),
+                      polygon_place_vertex(ax, verts[2]),
                       # Finish the polygon
-                      polygon_place_vertex(*verts[0])]
+                      polygon_place_vertex(ax, verts[0])]
     # Add an extra point
-    event_sequence.insert(idx, polygon_place_vertex(200, 200))
+    event_sequence.insert(idx, polygon_place_vertex(ax, (200, 200)))
     # Remove the extra point
-    event_sequence.append(polygon_remove_vertex(200, 200))
+    event_sequence.append(polygon_remove_vertex(ax, (200, 200)))
     # Flatten list of lists
     event_sequence = functools.reduce(operator.iadd, event_sequence, [])
     check_polygon_selector(event_sequence, verts, 2,
@@ -1567,14 +1721,14 @@ def test_polygon_selector_remove(idx, draw_bounding_box):
 
 
 @pytest.mark.parametrize('draw_bounding_box', [False, True])
-def test_polygon_selector_remove_first_point(draw_bounding_box):
+def test_polygon_selector_remove_first_point(ax, draw_bounding_box):
     verts = [(50, 50), (150, 50), (50, 150)]
     event_sequence = [
-        *polygon_place_vertex(*verts[0]),
-        *polygon_place_vertex(*verts[1]),
-        *polygon_place_vertex(*verts[2]),
-        *polygon_place_vertex(*verts[0]),
-        *polygon_remove_vertex(*verts[0]),
+        *polygon_place_vertex(ax, verts[0]),
+        *polygon_place_vertex(ax, verts[1]),
+        *polygon_place_vertex(ax, verts[2]),
+        *polygon_place_vertex(ax, verts[0]),
+        *polygon_remove_vertex(ax, verts[0]),
     ]
     check_polygon_selector(event_sequence, verts[1:], 2,
                            draw_bounding_box=draw_bounding_box)
@@ -1584,20 +1738,20 @@ def test_polygon_selector_remove_first_point(draw_bounding_box):
 def test_polygon_selector_redraw(ax, draw_bounding_box):
     verts = [(50, 50), (150, 50), (50, 150)]
     event_sequence = [
-        *polygon_place_vertex(*verts[0]),
-        *polygon_place_vertex(*verts[1]),
-        *polygon_place_vertex(*verts[2]),
-        *polygon_place_vertex(*verts[0]),
+        *polygon_place_vertex(ax, verts[0]),
+        *polygon_place_vertex(ax, verts[1]),
+        *polygon_place_vertex(ax, verts[2]),
+        *polygon_place_vertex(ax, verts[0]),
         # Polygon completed, now remove first two verts.
-        *polygon_remove_vertex(*verts[1]),
-        *polygon_remove_vertex(*verts[2]),
+        *polygon_remove_vertex(ax, verts[1]),
+        *polygon_remove_vertex(ax, verts[2]),
         # At this point the tool should be reset so we can add more vertices.
-        *polygon_place_vertex(*verts[1]),
+        *polygon_place_vertex(ax, verts[1]),
     ]
 
     tool = widgets.PolygonSelector(ax, draw_bounding_box=draw_bounding_box)
-    for (etype, event_args) in event_sequence:
-        do_event(tool, etype, **event_args)
+    for event in event_sequence:
+        event._process()
     # After removing two verts, only one remains, and the
     # selector should be automatically reset
     assert tool.verts == verts[0:2]
@@ -1615,14 +1769,13 @@ def test_polygon_selector_verts_setter(fig_test, fig_ref, draw_bounding_box):
 
     ax_ref = fig_ref.add_subplot()
     tool_ref = widgets.PolygonSelector(ax_ref, draw_bounding_box=draw_bounding_box)
-    event_sequence = [
-        *polygon_place_vertex(*verts[0]),
-        *polygon_place_vertex(*verts[1]),
-        *polygon_place_vertex(*verts[2]),
-        *polygon_place_vertex(*verts[0]),
-    ]
-    for (etype, event_args) in event_sequence:
-        do_event(tool_ref, etype, **event_args)
+    for event in [
+        *polygon_place_vertex(ax_ref, verts[0]),
+        *polygon_place_vertex(ax_ref, verts[1]),
+        *polygon_place_vertex(ax_ref, verts[2]),
+        *polygon_place_vertex(ax_ref, verts[0]),
+    ]:
+        event._process()
 
 
 def test_polygon_selector_box(ax):
@@ -1630,40 +1783,29 @@ def test_polygon_selector_box(ax):
     ax.set(xlim=(-10, 50), ylim=(-10, 50))
     verts = [(20, 0), (0, 20), (20, 40), (40, 20)]
     event_sequence = [
-        *polygon_place_vertex(*verts[0]),
-        *polygon_place_vertex(*verts[1]),
-        *polygon_place_vertex(*verts[2]),
-        *polygon_place_vertex(*verts[3]),
-        *polygon_place_vertex(*verts[0]),
+        *polygon_place_vertex(ax, verts[0]),
+        *polygon_place_vertex(ax, verts[1]),
+        *polygon_place_vertex(ax, verts[2]),
+        *polygon_place_vertex(ax, verts[3]),
+        *polygon_place_vertex(ax, verts[0]),
     ]
 
     # Create selector
     tool = widgets.PolygonSelector(ax, draw_bounding_box=True)
-    for (etype, event_args) in event_sequence:
-        do_event(tool, etype, **event_args)
-
-    # In order to trigger the correct callbacks, trigger events on the canvas
-    # instead of the individual tools
-    t = ax.transData
-    canvas = ax.get_figure(root=True).canvas
+    for event in event_sequence:
+        event._process()
 
     # Scale to half size using the top right corner of the bounding box
-    MouseEvent(
-        "button_press_event", canvas, *t.transform((40, 40)), 1)._process()
-    MouseEvent(
-        "motion_notify_event", canvas, *t.transform((20, 20)))._process()
-    MouseEvent(
-        "button_release_event", canvas, *t.transform((20, 20)), 1)._process()
+    MouseEvent._from_ax_coords("button_press_event", ax, (40, 40), 1)._process()
+    MouseEvent._from_ax_coords("motion_notify_event", ax, (20, 20))._process()
+    MouseEvent._from_ax_coords("button_release_event", ax, (20, 20), 1)._process()
     np.testing.assert_allclose(
         tool.verts, [(10, 0), (0, 10), (10, 20), (20, 10)])
 
     # Move using the center of the bounding box
-    MouseEvent(
-        "button_press_event", canvas, *t.transform((10, 10)), 1)._process()
-    MouseEvent(
-        "motion_notify_event", canvas, *t.transform((30, 30)))._process()
-    MouseEvent(
-        "button_release_event", canvas, *t.transform((30, 30)), 1)._process()
+    MouseEvent._from_ax_coords("button_press_event", ax, (10, 10), 1)._process()
+    MouseEvent._from_ax_coords("motion_notify_event", ax, (30, 30))._process()
+    MouseEvent._from_ax_coords("button_release_event", ax, (30, 30), 1)._process()
     np.testing.assert_allclose(
         tool.verts, [(30, 20), (20, 30), (30, 40), (40, 30)])
 
@@ -1671,27 +1813,70 @@ def test_polygon_selector_box(ax):
     np.testing.assert_allclose(
         tool._box.extents, (20.0, 40.0, 20.0, 40.0))
 
-    MouseEvent(
-        "button_press_event", canvas, *t.transform((30, 20)), 3)._process()
-    MouseEvent(
-        "button_release_event", canvas, *t.transform((30, 20)), 3)._process()
+    MouseEvent._from_ax_coords("button_press_event", ax, (30, 20), 3)._process()
+    MouseEvent._from_ax_coords("button_release_event", ax, (30, 20), 3)._process()
     np.testing.assert_allclose(
         tool.verts, [(20, 30), (30, 40), (40, 30)])
     np.testing.assert_allclose(
         tool._box.extents, (20.0, 40.0, 30.0, 40.0))
 
 
+def test_polygon_selector_box_props_handle_props(ax):
+    props = dict(color='r')
+    handle_props = dict(marker='o', markerfacecolor='w', markeredgecolor='r')
+    box_props = dict(linestyle=':', facecolor='c', edgecolor='b')
+    box_handle_props = dict(markeredgecolor='y')
+
+    tool = widgets.PolygonSelector(
+        ax, draw_bounding_box=True,
+        props=props, handle_props=handle_props,
+        box_props=box_props, box_handle_props=box_handle_props)
+
+    for event in [
+        *polygon_place_vertex(ax, (50, 50)),
+        *polygon_place_vertex(ax, (150, 50)),
+        *polygon_place_vertex(ax, (50, 150)),
+        *polygon_place_vertex(ax, (50, 50)),
+    ]:
+        event._process()
+
+    artist = tool._selection_artist
+    assert mcolors.same_color(artist.get_color(), 'r')
+    for artist in tool._handles_artists:
+        assert artist.get_marker() == 'o'
+        assert mcolors.same_color(artist.get_markerfacecolor(), 'w')
+        assert mcolors.same_color(artist.get_markeredgecolor(), 'r')
+
+    box_artist = tool._box._selection_artist
+    assert box_artist.get_linestyle() == ':'
+    assert mcolors.same_color(box_artist.get_facecolor(), 'c')
+    assert mcolors.same_color(box_artist.get_edgecolor(), 'b')
+    for artist in tool._box._handles_artists:
+        # marker and markerfacecolor are inherited from handle_props
+        # markeredgecolor is overridden by box_handle_props.
+        assert artist.get_marker() == 'o'
+        assert mcolors.same_color(artist.get_markerfacecolor(), 'w')
+        assert mcolors.same_color(artist.get_markeredgecolor(), 'y')
+
+
 def test_polygon_selector_clear_method(ax):
     onselect = mock.Mock(spec=noop, return_value=None)
     tool = widgets.PolygonSelector(ax, onselect)
+    artist = tool._selection_artist
+
+    tool.clear()
+    assert not tool._selection_completed
+    x0, x1 = ax.get_xlim()
+    y0, y1 = ax.get_ylim()
+    center = [((x0 + x1) / 2, (y0 + y1) / 2)]
+    # Cursor resets to center of the axes when last position is unknown.
+    np.testing.assert_equal(artist.get_xydata(), center)
 
     for result in ([(50, 50), (150, 50), (50, 150), (50, 50)],
                    [(50, 50), (100, 50), (50, 150), (50, 50)]):
-        for x, y in result:
-            for etype, event_args in polygon_place_vertex(x, y):
-                do_event(tool, etype, **event_args)
-
-        artist = tool._selection_artist
+        for xy in result:
+            for event in polygon_place_vertex(ax, xy):
+                event._process()
 
         assert tool._selection_completed
         assert tool.get_visible()
@@ -1701,30 +1886,34 @@ def test_polygon_selector_clear_method(ax):
 
         tool.clear()
         assert not tool._selection_completed
-        np.testing.assert_equal(artist.get_xydata(), [(0, 0)])
+        # Cursor resets to last known position.
+        np.testing.assert_equal(artist.get_xydata(), [result[-1]])
 
 
 @pytest.mark.parametrize("horizOn", [False, True])
 @pytest.mark.parametrize("vertOn", [False, True])
-def test_MultiCursor(horizOn, vertOn):
+@pytest.mark.parametrize("with_deprecated_canvas", [False, True])
+def test_MultiCursor(horizOn, vertOn, with_deprecated_canvas):
     fig = plt.figure()
     (ax1, ax3) = fig.subplots(2, sharex=True)
     ax2 = plt.figure().subplots()
 
-    # useblit=false to avoid having to draw the figure to cache the renderer
-    multi = widgets.MultiCursor(
-        None, (ax1, ax2), useblit=False, horizOn=horizOn, vertOn=vertOn
-    )
+    if with_deprecated_canvas:
+        with pytest.warns(mpl.MatplotlibDeprecationWarning, match=r"canvas.*deprecat"):
+            multi = widgets.MultiCursor(
+                None, (ax1, ax2), useblit=False, horizOn=horizOn, vertOn=vertOn
+            )
+    else:
+        # useblit=false to avoid having to draw the figure to cache the renderer
+        multi = widgets.MultiCursor(
+            (ax1, ax2), useblit=False, horizOn=horizOn, vertOn=vertOn
+        )
 
     # Only two of the axes should have a line drawn on them.
     assert len(multi.vlines) == 2
     assert len(multi.hlines) == 2
 
-    # mock a motion_notify_event
-    # Can't use `do_event` as that helper requires the widget
-    # to have a single .ax attribute.
-    event = mock_event(ax1, xdata=.5, ydata=.25)
-    multi.onmove(event)
+    MouseEvent._from_ax_coords("motion_notify_event", ax1, (.5, .25))._process()
     # force a draw + draw event to exercise clear
     fig.canvas.draw()
 
@@ -1742,8 +1931,7 @@ def test_MultiCursor(horizOn, vertOn):
     # After toggling settings, the opposite lines should be visible after move.
     multi.horizOn = not multi.horizOn
     multi.vertOn = not multi.vertOn
-    event = mock_event(ax1, xdata=.5, ydata=.25)
-    multi.onmove(event)
+    MouseEvent._from_ax_coords("motion_notify_event", ax1, (.5, .25))._process()
     assert len([line for line in multi.vlines if line.get_visible()]) == (
         0 if vertOn else 2)
     assert len([line for line in multi.hlines if line.get_visible()]) == (
@@ -1751,9 +1939,47 @@ def test_MultiCursor(horizOn, vertOn):
 
     # test a move event in an Axes not part of the MultiCursor
     # the lines in ax1 and ax2 should not have moved.
-    event = mock_event(ax3, xdata=.75, ydata=.75)
-    multi.onmove(event)
+    MouseEvent._from_ax_coords("motion_notify_event", ax3, (.75, .75))._process()
     for l in multi.vlines:
         assert l.get_xdata() == (.5, .5)
     for l in multi.hlines:
         assert l.get_ydata() == (.25, .25)
+
+
+def test_parent_axes_removal():
+
+    fig, (ax_radio, ax_checks) = plt.subplots(1, 2)
+
+    radio = widgets.RadioButtons(ax_radio, ['1', '2'], 0)
+    checks = widgets.CheckButtons(ax_checks, ['1', '2'], [True, False])
+
+    ax_checks.remove()
+    ax_radio.remove()
+    with io.BytesIO() as out:
+        # verify that saving does not raise
+        fig.savefig(out, format='raw')
+
+    # verify that this method which is triggered by a draw_event callback when
+    # blitting is enabled does not raise.  Calling private methods is simpler
+    # than trying to force blitting to be enabled with Agg or use a GUI
+    # framework.
+    renderer = fig._get_renderer()
+    evt = DrawEvent('draw_event', fig.canvas, renderer)
+    radio._clear(evt)
+    checks._clear(evt)
+
+
+def test_cursor_overlapping_axes_blitting_warning():
+    """Test that a warning is raised and useblit is disabled for overlapping axes."""
+    fig = plt.figure()
+    ax1 = fig.add_axes([0.1, 0.1, 0.8, 0.8])
+    ax2 = fig.add_axes([0.2, 0.2, 0.6, 0.6])  # Explicitly overlaps ax1
+
+    match_text = (
+        "Cursor blitting is currently not supported on "
+        "overlapping axes"
+    )
+    with pytest.warns(UserWarning, match=match_text):
+        cursor = widgets.Cursor(ax1, useblit=True)
+
+    assert cursor.useblit is False

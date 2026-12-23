@@ -232,7 +232,7 @@ def test_delaunay_robust():
     triang = mtri.Triangulation(tri_points[1:, 0], tri_points[1:, 1])
 
 
-@image_comparison(['tripcolor1.png'])
+@image_comparison(['tripcolor1.png'], style='mpl20')
 def test_tripcolor():
     x = np.asarray([0, 0.5, 1, 0,   0.5, 1,   0, 0.5, 1, 0.75])
     y = np.asarray([0, 0,   0, 0.5, 0.5, 0.5, 1, 1,   1, 0.75])
@@ -612,7 +612,7 @@ def test_triinterpcubic_cg_solver():
     # 1) A commonly used test involves a 2d Poisson matrix.
     def poisson_sparse_matrix(n, m):
         """
-        Return the sparse, (n*m, n*m) matrix in coo format resulting from the
+        Return the sparse, (n*m, n*m) matrix in COO format resulting from the
         discretisation of the 2-dimensional Poisson equation according to a
         finite difference numerical scheme on a uniform (n, m) grid.
         """
@@ -865,7 +865,8 @@ def test_triinterp_transformations():
             matest.assert_array_almost_equal(interpz, interp_z0[interp_key])
 
 
-@image_comparison(['tri_smooth_contouring.png'], remove_text=True, tol=0.072)
+@image_comparison(['tri_smooth_contouring.png'], remove_text=True,
+                  style='_classic_test', tol=0.072)
 def test_tri_smooth_contouring():
     # Image comparison based on example tricontour_smooth_user.
     n_angles = 20
@@ -904,7 +905,8 @@ def test_tri_smooth_contouring():
     plt.tricontour(tri_refi, z_test_refi, levels=levels, colors="black")
 
 
-@image_comparison(['tri_smooth_gradient.png'], remove_text=True, tol=0.092)
+@image_comparison(['tri_smooth_gradient.png'], remove_text=True, style='_classic_test',
+                  tol=0.092)
 def test_tri_smooth_gradient():
     # Image comparison based on example trigradient_demo.
 
@@ -1116,10 +1118,10 @@ def test_trirefiner_fortran_contiguous_triangles():
     # github issue 4180.  Test requires two arrays of triangles that are
     # identical except that one is C-contiguous and one is fortran-contiguous.
     triangles1 = np.array([[2, 0, 3], [2, 1, 0]])
-    assert not np.isfortran(triangles1)
+    assert not triangles1.flags.fnc
 
     triangles2 = np.array(triangles1, copy=True, order='F')
-    assert np.isfortran(triangles2)
+    assert triangles2.flags.fnc
 
     x = np.array([0.39, 0.59, 0.43, 0.32])
     y = np.array([33.99, 34.01, 34.19, 34.18])
@@ -1319,6 +1321,34 @@ def test_tricontourset_reuse():
     assert tcs2._contour_generator != tcs1._contour_generator
     tcs3 = ax.tricontour(tcs1, z)
     assert tcs3._contour_generator == tcs1._contour_generator
+
+
+@pytest.mark.parametrize("plotter", ["tricontour", "tricontourf"])
+@check_figures_equal()
+def test_tricontour_triangles_kwarg(fig_test, fig_ref, plotter):
+    # Passing triangles by keyword used to fall through to Collection.set().
+    x = [0.0, 1.0, 2.0, 0.0, 1.0, 0.0]
+    y = [0.0, 0.0, 0.0, 1.0, 1.0, 2.0]
+    z = [0.0, 1.0, 2.0, 1.0, 2.0, 3.0]
+    triangles = [[0, 1, 3], [1, 4, 3], [1, 2, 4], [3, 4, 5]]
+    levels = [0.5, 1.5, 2.5]
+    getattr(fig_test.subplots(), plotter)(x, y, z, triangles=triangles,
+                                          levels=levels)
+    getattr(fig_ref.subplots(), plotter)(x, y, triangles, z, levels=levels)
+
+
+@check_figures_equal()
+def test_tricontour_set_data(fig_test, fig_ref):
+    x = [0.0, 0.5, 1.0, 0.0, 0.5, 0.0]
+    y = [0.0, 0.0, 0.0, 0.5, 0.5, 1.0]
+    z1 = [0.0, 1.0, 2.0, 1.0, 2.0, 3.0]
+    z2 = [3.0, 2.0, 1.0, 2.0, 1.0, 0.0]
+    levels = [0.5, 1.5, 2.5]
+    triangles = [[0, 1, 3], [1, 4, 3], [1, 2, 4], [3, 4, 5]]
+    cs = fig_test.subplots().tricontour(x, y, z1, triangles=triangles,
+                                        levels=levels)
+    cs.set_data(x, y, z2, triangles=triangles)
+    fig_ref.subplots().tricontour(x, y, z2, triangles=triangles, levels=levels)
 
 
 @check_figures_equal()

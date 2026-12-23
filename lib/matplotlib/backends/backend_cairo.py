@@ -9,6 +9,8 @@ This backend depends on cairocffi or pycairo.
 import functools
 import gzip
 import math
+import logging
+from collections import namedtuple
 
 import numpy as np
 
@@ -24,14 +26,20 @@ except ImportError:
         raise ImportError(
             "cairo backend requires that pycairo>=1.14.0 or cairocffi "
             "is installed") from err
+    except OSError as err:
+        raise ImportError("cairocffi could not load cairo") from err
 
 from .. import _api, cbook, font_manager
+from matplotlib.artist import BlendMode
 from matplotlib.backend_bases import (
     _Backend, FigureCanvasBase, FigureManagerBase, GraphicsContextBase,
     RendererBase)
 from matplotlib.font_manager import ttfFontProperty
 from matplotlib.path import Path
 from matplotlib.transforms import Affine2D
+
+
+_log = logging.getLogger(__name__)
 
 
 def _set_rgba(ctx, color, alpha, forced_alpha):
@@ -79,6 +87,12 @@ def _cairo_font_args_from_font_prop(prop):
     return name, slant, weight
 
 
+# Store group parameters as well as a variable to restore after closing the group
+_GroupState = namedtuple(
+    '_GroupState', ['blend_mode', 'alpha', 'old_override']
+)
+
+
 class RendererCairo(RendererBase):
     def __init__(self, dpi):
         self.dpi = dpi
@@ -87,7 +101,10 @@ class RendererCairo(RendererBase):
         self.height = None
         self.text_ctx = cairo.Context(
            cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1))
+        self._group_states = []
         super().__init__()
+
+        self._override_blend_mode_to_knockout = False
 
     def set_context(self, ctx):
         surface = ctx.get_target()
@@ -118,6 +135,18 @@ class RendererCairo(RendererBase):
 
     def draw_path(self, gc, path, transform, rgbFace=None):
         # docstring inherited
+
+        # Use an isolated blend group if the path blend mode is other than "normal" and
+        # if more than one of fill/hatch/stroke is active to avoid internal blending
+        hatch_path = gc.get_hatch_path()
+        isolate = ((blend_mode := gc.get_blend_mode()) != "normal" and
+                   sum([rgbFace is not None,
+                        hatch_path is not None,
+                        gc.get_linewidth() > 0]) > 1)
+        if isolate:
+            self.open_blend_group(blend_mode)
+            gc.set_blend_mode("normal")
+
         ctx = gc.ctx
         # Clip the path to the actual rendering extents if it isn't filled.
         clip = (ctx.clip_extents()
@@ -132,7 +161,6 @@ class RendererCairo(RendererBase):
             _set_rgba(ctx, rgbFace, gc.get_alpha(), gc.get_forced_alpha())
             ctx.fill_preserve()
             ctx.restore()
-        hatch_path = gc.get_hatch_path()
         if hatch_path:
             dpi = int(self.dpi)
             hatch_surface = ctx.get_target().create_similar(
@@ -152,6 +180,9 @@ class RendererCairo(RendererBase):
             ctx.fill_preserve()
             ctx.restore()
         ctx.stroke()
+
+        if isolate:
+            self.close_blend_group()
 
     def draw_markers(self, gc, marker_path, marker_trans, path, transform,
                      rgbFace=None):
@@ -210,8 +241,10 @@ class RendererCairo(RendererBase):
         y = self.height - y - im.shape[0]
 
         ctx.save()
-        ctx.set_source_surface(surface, float(x), float(y))
-        ctx.paint()
+        ctx.set_source_surface(surface, x, y)
+        ctx.new_path()
+        ctx.rectangle(x, y, im.shape[1], im.shape[0])
+        ctx.fill()
         ctx.restore()
 
     def draw_text(self, gc, x, y, s, prop, angle, ismath=False, mtext=None):
@@ -248,13 +281,12 @@ class RendererCairo(RendererBase):
         if angle:
             ctx.rotate(np.deg2rad(-angle))
 
-        for font, fontsize, idx, ox, oy in glyphs:
+        for font, fontsize, ccode, _glyph_index, ox, oy in glyphs:
             ctx.new_path()
             ctx.move_to(ox, -oy)
-            ctx.select_font_face(
-                *_cairo_font_args_from_font_prop(ttfFontProperty(font)))
+            ctx.select_font_face(*_cairo_font_args_from_font_prop(ttfFontProperty(font)))
             ctx.set_font_size(self.points_to_pixels(fontsize))
-            ctx.show_text(chr(idx))
+            ctx.show_text(chr(ccode))
 
         for ox, oy, w, h in rects:
             ctx.new_path()
@@ -262,6 +294,32 @@ class RendererCairo(RendererBase):
             ctx.set_source_rgb(0, 0, 0)
             ctx.fill_preserve()
 
+        ctx.restore()
+
+    def draw_gouraud_triangles(self, gc, triangles_array, colors_array, transform):
+        # docstring inherited
+        transform = (transform
+                     + Affine2D().scale(1, -1).translate(0, self.height))
+        points_array = transform.transform(triangles_array.reshape((-1, 2)))
+        points_array = points_array.reshape((-1, 3, 2))
+
+        pattern = cairo.MeshPattern()
+        for points, colors in zip(points_array, colors_array):
+            pattern.begin_patch()
+            pattern.move_to(points[0, 0], points[0, 1])
+            pattern.line_to(points[1, 0], points[1, 1])
+            pattern.line_to(points[2, 0], points[2, 1])
+            for i in range(3):
+                pattern.set_corner_color_rgba(i, *colors[i, :])
+            pattern.end_patch()
+
+        ctx = gc.ctx
+        ctx.save()
+        ctx.set_source(pattern)
+        ctx.new_path()
+        for i in range(pattern.get_patch_count()):
+            ctx.append_path(pattern.get_path(i))
+        ctx.fill()
         ctx.restore()
 
     def get_canvas_width_height(self):
@@ -308,6 +366,55 @@ class RendererCairo(RendererBase):
         # docstring inherited
         return points / 72 * self.dpi
 
+    def open_blend_group(self, blend_mode, *, alpha=1, knockout=False):
+        # docstring inherited
+        if blend_mode is not None:
+            _api.check_in_list(BlendMode, blend_mode=blend_mode)
+        self._group_states.append(
+            _GroupState(blend_mode, alpha, self._override_blend_mode_to_knockout)
+        )
+
+        if knockout and blend_mode is None:
+            _log.warning("A non-isolated blend group cannot also be a knockout "
+                         "blend group in the Cairo backend.  Falling back to a "
+                         "non-knockout blend group.")
+            knockout = False
+
+        if blend_mode is not None:
+            self.gc.ctx.push_group()
+            self._override_blend_mode_to_knockout = knockout
+
+    def close_blend_group(self):
+        # docstring inherited
+        group_state = self._group_states.pop()
+        self._override_blend_mode_to_knockout = group_state.old_override
+        if group_state.blend_mode is not None:
+            ctx = self.gc.ctx
+            group = ctx.pop_group()
+            ctx.save()
+            self.gc.set_blend_mode(group_state.blend_mode)
+            ctx.set_source(group)
+
+            # For these two Porter-Duff compositing operators, we need to mask out fully
+            # transparent pixels, otherwise those pixels will override the backdrop
+            if group_state.blend_mode in {'knockout', 'clear'}:
+                # Extract the 8-bit alpha channel
+                mask_surface = ctx.get_target().create_similar_image(
+                    cairo.FORMAT_A8, self.width, self.height)
+                mask_ctx = cairo.Context(mask_surface)
+                mask_ctx.set_source(group)
+                mask_ctx.paint()
+                mask_surface.flush()
+
+                # Pixels that are not fully transparent are painted with the group alpha
+                mask_buf = np.asarray(mask_surface.get_data())
+                mask_buf[mask_buf > 0] = 255 * group_state.alpha + 0.5  # round to int
+                ctx.mask_surface(mask_surface)
+            else:
+                ctx.paint_with_alpha(group_state.alpha)
+
+            ctx.restore()
+
 
 class GraphicsContextCairo(GraphicsContextBase):
     _joind = {
@@ -320,6 +427,36 @@ class GraphicsContextCairo(GraphicsContextBase):
         'butt':        cairo.LINE_CAP_BUTT,
         'projecting':  cairo.LINE_CAP_SQUARE,
         'round':       cairo.LINE_CAP_ROUND,
+    }
+
+    _operatord = {
+        'normal':      cairo.OPERATOR_OVER,
+        'knockout':    cairo.OPERATOR_SOURCE,
+        'erase':       cairo.OPERATOR_DEST_OUT,
+        'clear':       cairo.OPERATOR_CLEAR,
+        'atop':        cairo.OPERATOR_ATOP,
+        'xor':         cairo.OPERATOR_XOR,
+        'plus':        cairo.OPERATOR_ADD,
+        'multiply':    cairo.OPERATOR_MULTIPLY,
+        'screen':      cairo.OPERATOR_SCREEN,
+        'overlay':     cairo.OPERATOR_OVERLAY,
+        'darken':      cairo.OPERATOR_DARKEN,
+        'lighten':     cairo.OPERATOR_LIGHTEN,
+        'color dodge': cairo.OPERATOR_COLOR_DODGE,
+        'color burn':  cairo.OPERATOR_COLOR_BURN,
+        'hard light':  cairo.OPERATOR_HARD_LIGHT,
+        'soft light':  cairo.OPERATOR_SOFT_LIGHT,
+        'difference':  cairo.OPERATOR_DIFFERENCE,
+        'exclusion':   cairo.OPERATOR_EXCLUSION,
+        'hue':         cairo.OPERATOR_HSL_HUE,
+        'saturation':  cairo.OPERATOR_HSL_SATURATION,
+        'color':       cairo.OPERATOR_HSL_COLOR,
+        'luminosity':  cairo.OPERATOR_HSL_LUMINOSITY,
+    }
+
+    _filld = {
+        'nonzero': cairo.FILL_RULE_WINDING,
+        'evenodd': cairo.FILL_RULE_EVEN_ODD,
     }
 
     def __init__(self, renderer):
@@ -342,7 +479,7 @@ class GraphicsContextCairo(GraphicsContextBase):
         return self.ctx.get_antialias()
 
     def set_capstyle(self, cs):
-        self.ctx.set_line_cap(_api.check_getitem(self._capd, capstyle=cs))
+        self.ctx.set_line_cap(_api.getitem_checked(self._capd, capstyle=cs))
         self._capstyle = cs
 
     def set_clip_rectangle(self, rectangle):
@@ -385,12 +522,25 @@ class GraphicsContextCairo(GraphicsContextBase):
         return self.ctx.get_source().get_rgba()[:3]
 
     def set_joinstyle(self, js):
-        self.ctx.set_line_join(_api.check_getitem(self._joind, joinstyle=js))
+        self.ctx.set_line_join(_api.getitem_checked(self._joind, joinstyle=js))
         self._joinstyle = js
 
     def set_linewidth(self, w):
         self._linewidth = float(w)
         self.ctx.set_line_width(self.renderer.points_to_pixels(w))
+
+    def set_blend_mode(self, blend_mode):
+        super().set_blend_mode(blend_mode)
+        if self.renderer._override_blend_mode_to_knockout:
+            self.ctx.set_operator(cairo.OPERATOR_SOURCE)
+        else:
+            self.ctx.set_operator(_api.getitem_checked(self._operatord,
+                                                       blend_mode=self._blend_mode))
+
+    def set_fill_rule(self, fill_rule):
+        super().set_fill_rule(fill_rule)
+        self.ctx.set_fill_rule(_api.getitem_checked(self._filld,
+                                                    fill_rule=self._fill_rule))
 
 
 class _CairoRegion:

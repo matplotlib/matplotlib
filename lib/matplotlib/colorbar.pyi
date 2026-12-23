@@ -13,12 +13,11 @@ from collections.abc import Sequence
 from typing import Any, Literal, overload
 from .typing import ColorType
 
-class _ColorbarSpine(mspines.Spines):
+class _ColorbarSpine(mspines.Spine):
     def __init__(self, axes: Axes): ...
-    def get_window_extent(self, renderer: RendererBase | None = ...) -> Bbox:...
+    def get_window_extent(self, renderer: RendererBase | None = ...) -> Bbox: ...
     def set_xy(self, xy: ArrayLike) -> None: ...
-    def draw(self, renderer: RendererBase | None) -> None:...
-
+    def draw(self, renderer: RendererBase | None) -> None: ...
 
 class Colorbar:
     n_rasterize: int
@@ -26,7 +25,7 @@ class Colorbar:
     ax: Axes
     alpha: float | None
     cmap: colors.Colormap
-    norm: colors.Normalize
+    norm: colors.Norm
     values: Sequence[float] | None
     boundaries: Sequence[float] | None
     extend: Literal["neither", "both", "min", "max"]
