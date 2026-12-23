@@ -114,3 +114,21 @@ def test_create_figure_on_worker_thread_fails():
         timeout=_test_timeout,
         extra_env={"MPLBACKEND": "macosx"}
     )
+
+
+def _test_customize_toolitems_raises_type_error():
+    from matplotlib.backend_bases import NavigationToolbar2
+
+    NavigationToolbar2.toolitems = NavigationToolbar2.toolitems[::2]
+    with pytest.raises(TypeError):
+        plt.figure()
+
+
+@pytest.mark.backend('macosx', skip_on_importerror=True)
+def test_customize_toolitems_raises_type_error():
+    proc = subprocess_run_helper(
+        _test_customize_toolitems_raises_type_error,
+        timeout=_test_timeout,
+        extra_env={"MPLBACKEND": "macosx"}
+    )
+    assert "_handle_window_will_close" not in proc.stderr

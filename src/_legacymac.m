@@ -769,6 +769,10 @@ static void
 FigureManager_dealloc(FigureManager* self)
 {
     BEGIN_OBJC_ENTRY
+    if (self->window) {
+        [self->window setDelegate:nil];
+        [self->window setManager:NULL];
+    }
     FigureManager__closeAndClearWindow(self);
     END_OBJC_ENTRY
     Py_TYPE(self)->tp_free((PyObject*)self);
