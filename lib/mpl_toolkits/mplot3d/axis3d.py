@@ -483,20 +483,17 @@ class Axis(maxis.XAxis):
 
         # Update ticks:
         tickdir = self._get_tickdir(pos)
-        tickdelta = deltas[tickdir] if highs[tickdir] else -deltas[tickdir]
 
         tick_info = info['tick']
-        tick_out = tick_info['outward_factor'] * tickdelta
-        tick_in = tick_info['inward_factor'] * tickdelta
         tick_lw = tick_info['linewidth']
         edgep1_tickdir = edgep1[tickdir]
-        out_tickdir = edgep1_tickdir + tick_out
-        in_tickdir = edgep1_tickdir - tick_in
-        # in_tickdir does not always point into the box (it depends on the
-        # view and the ticks position), so take the end nearer the center.
-        inner, outer = sorted([in_tickdir, out_tickdir],
-                              key=lambda v: abs(v - centers[tickdir]))
-        tick_ends = {'inout': (out_tickdir, in_tickdir),
+        # Despite the names, inward_factor is the length outside the box and
+        # outward_factor the length inside it.
+        outer = _move_from_center(
+            edgep1, centers, tick_info['inward_factor'] * deltas)[tickdir]
+        inner = _move_from_center(
+            edgep1, centers, -tick_info['outward_factor'] * deltas)[tickdir]
+        tick_ends = {'inout': (inner, outer),
                      'in': (edgep1_tickdir, inner),
                      'out': (outer, edgep1_tickdir)}
 

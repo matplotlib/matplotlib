@@ -1702,11 +1702,14 @@ def test_ax3d_tickcolour():
 
 @pytest.mark.parametrize("axis", ["x", "y", "z"])
 @pytest.mark.parametrize("position", ["default", "lower", "upper"])
-def test_tick_direction(axis, position):
+@pytest.mark.parametrize("inverted", ["", "x", "y", "z", "xyz"])
+def test_tick_direction(axis, position, inverted):
     # GH#21729: 'in' ticks point into the box, away from the tick labels.
     def tick_ends(direction=None):
         fig = plt.figure()
         ax = fig.add_subplot(projection='3d')
+        for name in inverted:
+            getattr(ax, f"invert_{name}axis")()
         ax_axis = getattr(ax, f"{axis}axis")
         if position != 'default':
             ax_axis.set_ticks_position(position)
@@ -1723,6 +1726,8 @@ def test_tick_direction(axis, position):
 
     inout = tick_ends()
     assert inout.min() < 0 < inout.max()
+    # the part outside the box is always the longer one
+    assert inout.max() > -inout.min()
     with mpl.rc_context({'xtick.direction': 'in', 'ytick.direction': 'in'}):
         np.testing.assert_allclose(tick_ends(), inout)
     np.testing.assert_allclose(tick_ends('inout'), inout)
