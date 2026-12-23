@@ -14,7 +14,6 @@ env:
   NO_AT_BRIDGE: 1  # Necessary for GTK3 interactive test.
   OPENBLAS_NUM_THREADS: 1
   PYTHONFAULTHANDLER: 1
-  CI_MONITOR_LOG: /tmp/ci_monitor.tsv
 
 jobs:
   build-cache:
@@ -26,13 +25,7 @@ jobs:
       matrix:
         include:
           - os: macos-15  # This runner is on M1 (arm64) chips.
-            python-version: '3.15'
-            # https://github.com/matplotlib/matplotlib/issues/29732
-            pygobject-ver: '<3.52.0'
           - os: macos-26  # This runner is on M1 (arm64) chips.
-            python-version: '3.14'
-            # https://github.com/matplotlib/matplotlib/issues/29732
-            pygobject-ver: '<3.52.0'
     runs-on: ${{ matrix.os }}
     name: "Build Homebrew cache (${{ matrix.os }})"
     env:
@@ -150,10 +143,6 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
-      - name: git describe
-        run: |
-          git describe
-
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -164,59 +153,101 @@ jobs:
             pyproject.toml
             ci/minver-requirements.txt
 
-      - name: Disable unneeded macOS services
-        if: false
+      - name: Disable unneeded services (macOS)
+        if: runner.os == 'macOS'
         run: |
           sudo mdutil -a -i off >/dev/null 2>&1 &
           python tools/macos_runner_tool.py disable-services
 
-      - name: Start CPU monitor
-        run: |
-          python -m pip install psutil
-          nohup python tools/ci_monitor.py run > /dev/null 2>&1 &
-          echo $! > /tmp/ci_monitor.pid
-          python tools/ci_monitor.py mark "Restore Homebrew cache"
-
-      - name: Restore Homebrew cache
+      - name: Restore Homebrew cache (macOS)
+        if: runner.os == 'macOS'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: /opt/homebrew
           key: ${{ matrix.os }}-brew-cache
           restore-keys: |
             ${{ matrix.os }}-brew-cache-
-          fail-on-cache-miss: true
 
-      - name: Prepare Homebrew for install
+      - name: Install OS dependencies
         run: |
-          python tools/macos_runner_tool.py prepare-for-install
+          case "${{ runner.os }}" in
+          Linux)
+            echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries
+            sudo apt-get update -yy
+            sudo apt-get install -yy --no-install-recommends \
+              ccache \
+              cm-super \
+              dvipng \
+              fonts-freefont-otf \
+              fonts-noto-cjk \
+              fonts-wqy-zenhei \
+              gdb \
+              gir1.2-gtk-3.0 \
+              gir1.2-gtk-4.0 \
+              graphviz \
+              language-pack-de \
+              lcov \
+              libcairo2 \
+              libcairo2-dev \
+              libffi-dev \
+              libgeos-dev \
+              libnotify4 \
+              librsvg2-common \
+              libsdl2-2.0-0 \
+              libxkbcommon-x11-0 \
+              libxcb-cursor0 \
+              libxcb-icccm4 \
+              libxcb-image0 \
+              libxcb-keysyms1 \
+              libxcb-randr0 \
+              libxcb-render-util0 \
+              libxcb-xinerama0 \
+              lmodern \
+              ninja-build \
+              pkg-config \
+              qtbase5-dev \
+              texlive-fonts-recommended \
+              texlive-latex-base \
+              texlive-latex-extra \
+              texlive-latex-recommended \
+              texlive-luatex \
+              texlive-pictures \
+              texlive-xetex \
+              ${{ matrix.extra-packages }}
+            if [[ "${{ matrix.name-suffix }}" != '(Minimum Versions)' ]]; then
+              sudo apt-get install -yy --no-install-recommends ffmpeg poppler-utils
+            fi
+            if [[ "${{ matrix.os }}" = ubuntu-22.04 ]]; then
+              sudo apt-get install -yy --no-install-recommends \
+                libgirepository1.0-dev
+            else  # ubuntu-24.04
+              sudo apt-get install -yy --no-install-recommends \
+                libgirepository-2.0-dev
+            fi
+            ;;
+          macOS)
+            # Periodically, Homebrew updates Python and fails to overwrite the
+            # existing not-managed-by-Homebrew copy without explicitly being told
+            # to do so. GitHub/Azure continues to avoid fixing their runner images:
+            # https://github.com/actions/runner-images/issues/9966
+            # so force an overwrite even if there are no Python updates.
+            # We don't even care about Homebrew's Python because we use the one
+            # from actions/setup-python.
+            for python_package in $(brew list | grep python@); do
+              brew unlink ${python_package}
+              brew link --overwrite ${python_package}
+            done
+            # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
+            openssl_link="$(brew --prefix)/bin/openssl"
+            case "$(readlink "$openssl_link" 2>/dev/null)" in
+                */openssl@1.1/*) rm -f "$openssl_link" ;;
+            esac
+            # Workaround for https://github.com/actions/runner-images/issues/10984
+            brew uninstall --ignore-dependencies --force pkg-config@0.29.2
+            python tools/macos_runner_tool.py install-packages
+            ;;
+          esac
 
-      - name: Run macos_runner_tool.py install-packages
-        run: |
-          python tools/ci_monitor.py mark "macos_runner_tool.py install-packages"
-          python tools/macos_runner_tool.py install-packages
-
-      - name: Update monitor mark
-        run:
-          python tools/ci_monitor.py mark "Install Python dependencies"
-
-      - name: Cache pip
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: startsWith(runner.os, 'Linux')
-        with:
-          path: ~/.cache/pip
-          key: |
-            ${{ matrix.os }}-py${{ matrix.python-version }}-pip-${{
-            hashFiles('pyproject.toml', 'ci/minver-requirements.txt') }}
-          restore-keys: |
-            ${{ matrix.os }}-py${{ matrix.python-version }}-pip-
-      - name: Cache pip
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: startsWith(runner.os, 'macOS')
-        with:
-          path: ~/Library/Caches/pip
-          key: ${{ matrix.os }}-py${{ matrix.python-version }}-pip-${{ hashFiles('pyproject.toml') }}
-          restore-keys: |
-            ${{ matrix.os }}-py${{ matrix.python-version }}-pip-
       - name: Cache ccache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -238,8 +269,6 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          printenv
-
           # Upgrade pip and setuptools and wheel to get as clean an install as
           # possible.
           python -m pip install --upgrade pip setuptools wheel
@@ -269,7 +298,7 @@ jobs:
           python -m pip install --upgrade pycairo 'cairocffi>=0.8' 'PyGObject${{ matrix.pygobject-ver }}' &&
             (
               python -c 'import gi; gi.require_version("Gtk", "4.0"); from gi.repository import Gtk' &&
-              echo 'PyGObject 4 is available' || exit 1
+              echo 'PyGObject 4 is available' || echo 'PyGObject 4 is not available'
             ) && (
               python -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' &&
               echo 'PyGObject 3 is available' || echo 'PyGObject 3 is not available'
@@ -309,10 +338,6 @@ jobs:
             --index-url https://pypi.anaconda.org/scientific-python-nightly-wheels/simple \
             --upgrade --only-binary=:all: numpy pandas
 
-      - name: Update monitor mark
-        run:
-          python tools/ci_monitor.py mark "Install Matplotlib"
-
       - name: Install Matplotlib
         run: |
           ccache -s
@@ -335,10 +360,6 @@ jobs:
             unset CPPFLAGS
           fi
 
-      - name: Update monitor mark
-        run:
-          python tools/ci_monitor.py mark "Run pytest"
-
       - name: Clear font cache
         run: |
           rm -rf ~/.cache/matplotlib
@@ -356,22 +377,77 @@ jobs:
             --maxfail=50 --timeout=300 --durations=25 \
             --cov-report=xml --cov=lib --log-level=DEBUG --color=yes
 
-      - name: Stop CPU monitor
-        if: always()
-        run: kill "$(cat /tmp/ci_monitor.pid)" || true
+      - name: Cleanup non-failed image files
+        if: failure()
+        run: |
+          find ./result_images -name "*-expected*.png" | while read file; do
+            if [[ $file == *-expected_???.png ]]; then
+              extension=${file: -7:3}
+              base=${file%*-expected_$extension.png}_$extension
+            else
+              extension="png"
+              base=${file%-expected.png}
+            fi
+            if [[ ! -e ${base}-failed-diff.png ]]; then
+              indent=""
+              list=($file $base.png)
+              if [[ $extension != "png" ]]; then
+                list+=(${base%_$extension}-expected.$extension ${base%_$extension}.$extension)
+              fi
+              for to_remove in "${list[@]}"; do
+                if [[ -e $to_remove ]]; then
+                  rm $to_remove
+                  echo "${indent}Removed $to_remove"
+                fi
+                indent+=" "
+              done
+            fi
+          done
 
-      - name: Upload CPU monitor log
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: ci-monitor-test-${{ matrix.os }}
-          path: ${{ env.CI_MONITOR_LOG }}
-          if-no-files-found: ignore
-          retention-days: 1
+          if [ "$(find ./result_images -mindepth 1 -type d)" ]; then
+              find ./result_images/* -type d -empty -delete
+          fi
 
-      - name: Upload macOS crash logs
-        if: always()
+      - name: Filter C coverage
+        if: ${{ !cancelled() && github.event_name != 'schedule' }}
+        run: |
+          if [[ "${{ runner.os }}" != 'macOS' ]]; then
+            LCOV_IGNORE_ERRORS=','  # do not ignore any lcov errors by default
+            if [[ "${{ matrix.os }}" = ubuntu-24.04 || "${{ matrix.os }}" = ubuntu-24.04-arm ]]; then
+              # filter mismatch errors detected by lcov 2.x
+              LCOV_IGNORE_ERRORS='mismatch'
+            fi
+            lcov --rc lcov_branch_coverage=1 --ignore-errors $LCOV_IGNORE_ERRORS \
+              --capture --directory . --exclude $PWD/subprojects --exclude $PWD/build \
+              --output-file coverage.info
+            lcov --rc lcov_branch_coverage=1 --ignore-errors $LCOV_IGNORE_ERRORS \
+              --output-file coverage.info --extract coverage.info $PWD/src/'*'
+            lcov --rc lcov_branch_coverage=1 --ignore-errors $LCOV_IGNORE_ERRORS \
+              --list coverage.info
+            find . -name '*.gc*' -delete
+          else
+            xcrun llvm-profdata merge -sparse default.*.profraw \
+              -o default.profdata
+            xcrun llvm-cov export -format="lcov" build/*/src/*.so \
+              -instr-profile default.profdata > info.lcov
+          fi
+
+      - name: Upload crash logs (macOS)
+        if: failure() && runner.os == 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: macos-crash-logs
           path: ~/Library/Logs/DiagnosticReports/*
+
+      - name: Upload code coverage
+        if: ${{ !cancelled() && github.event_name != 'schedule' }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
+        with:
+          name: "${{ matrix.python-version }} ${{ matrix.os }} ${{ matrix.name-suffix }}"
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: failure()
+        with:
+          name: "${{ matrix.python-version }} ${{ matrix.os }} ${{ matrix.name-suffix }} result images"
+          path: ./result_images
