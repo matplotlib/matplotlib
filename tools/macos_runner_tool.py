@@ -45,9 +45,6 @@ disable-services
     Disables various unneeded macOS system services which waste
     resources better spent installing packages or compiling.
 
-prepare-for-install
-    Applies workarounds related to pre-installed Homebrew packages.
-
 install-packages
     Performs the following in parallel:
     - Uses `brew upgrade` or `brew install` to upgrade/install PACKAGES.
@@ -150,8 +147,13 @@ DEBUG_SERVICES = (
 # Exercise caution as `killall -9 -m` uses partial matching.
 PROCESSES_TO_KILL = (
     r"^[Ss]iri.*",
-    r"Intelligence",
-    r"CrashReporter",
+    r"^[Ii]ntelligence",
+    r"^ReportCrash",
+    r"^CrashReporter",
+    r"^spindump_agent",
+    r"^mediaanalysis",
+    r"^visualintelligenced"
+    r"^knowledgeconstructiond"
 )
 
 
@@ -197,7 +199,7 @@ def download_cask(name: str, destination: Path) -> None:
 
     with destination.open("rb") as f:
         actual_hash = hashlib.file_digest(f, "sha256").hexdigest()
-    if (expected_hash != "no_check") and (actual_hash != expected_hash):
+    if expected_hash != "no_check" and actual_hash != expected_hash:
         raise RuntimeError(
             f"SHA-256 mismatch for {url}: expected {expected_hash}, got {actual_hash}"
         )
@@ -206,11 +208,11 @@ def download_cask(name: str, destination: Path) -> None:
 def make_manifest_dict(root: Path) -> dict[str, list]:
     """Return the type, mode, size, mtime, or link target of every entry under root."""
     entries = {}
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in root.walk():
         for name in dirnames + filenames:
-            path = os.path.join(dirpath, name)
+            path = dirpath / name
             try:
-                st = os.lstat(path)
+                st = path.lstat()
                 if stat.S_ISLNK(st.st_mode):
                     entry = ["l", os.readlink(path)]
                 elif stat.S_ISDIR(st.st_mode):
@@ -220,7 +222,7 @@ def make_manifest_dict(root: Path) -> dict[str, list]:
             except FileNotFoundError:
                 # File removed while scanning
                 continue
-            entries[os.path.relpath(path, root)] = entry
+            entries[str(path.relative_to(root))] = entry
     return entries
 
 
@@ -311,10 +313,6 @@ class Task:
         if check and proc.returncode != 0:
             raise subprocess.CalledProcessError(proc.returncode, argv)
         return proc.returncode
-
-    def run_bash(self, cmd: str, *args: str | Path, check: bool = True) -> int:
-        """Pass the specified string into `bash -c`"""
-        return self.run("bash", "-c", cmd, "bash", *args, check=check)
 
     def __call__(self) -> tuple[int, str, float]:
         try:
@@ -418,25 +416,26 @@ class PruneHomebrewTask(Task):
     def execute(self, tmp_path: Path) -> None:
         for glob in self._globs:
             for target in self._input.glob(glob):
-                if target.is_symlink() or target.is_file():
-                    if target.is_file():
-                        target.unlink()
-                        self.log(f"Removed {target}")
+                if target.is_symlink():
                     continue
-                if not target.is_dir():
-                    continue
-                for entry in target.iterdir():
-                    if entry.is_dir() and not entry.is_symlink():
-                        shutil.rmtree(entry)
-                    else:
-                        entry.unlink()
-                    self.log(f"Removed {entry}")
+
+                if target.is_file():
+                    target.unlink()
+                    self.log(f"Removed {target}")
+                elif target.is_dir():
+                    for entry in target.iterdir():
+                        if entry.is_dir() and not entry.is_symlink():
+                            shutil.rmtree(entry)
+                        else:
+                            entry.unlink()
+                        self.log(f"Removed {entry}")
 
 
 class PreserveToolsTask(Task):
     """
     Preserve select tools by copying to /usr/local and rewriting linker entries.
-    This is necessary as GitHub's actions/cache/restore needs both gtar and unzstd
+    GitHub's actions/cache/save uses `gtar` and `zstd`/`zstdmt`. These are normally in
+    /opt/homebrew, but /opt/homebrew is pointing to our cache during a save operation.
     """
 
     def __init__(self) -> None:
@@ -512,41 +511,6 @@ class DisableServicesTask(Task):
             self.run("sudo", "killall", "-9", "-m", pattern, check=False)
 
 
-class PrepareForInstallTask(Task):
-    """Perform various workarounds related to pre-installed Homebrew packages."""
-
-    def __init__(self) -> None:
-        super().__init__("PrepareForInstallTask")
-
-    def execute(self, tmp_path: Path) -> None:
-        # Periodically, Homebrew updates Python and fails to overwrite the
-        # existing not-managed-by-Homebrew copy without explicitly being told
-        # to do so. GitHub/Azure continues to avoid fixing their runner images:
-        # https://github.com/actions/runner-images/issues/9966
-        # so force an overwrite even if there are no Python updates.
-        # We don't even care about Homebrew's Python because we use the one
-        # from actions/setup-python.
-        self.run_bash(r"""
-            for python_package in $(brew list | grep python@); do
-                brew unlink ${python_package}
-                brew link --overwrite ${python_package}
-            done
-        """, check=False)
-
-        # Remove the stale openssl@1.1 symlink present in the macOS 15 runner image
-        self.run_bash(r"""
-            openssl_link="$(brew --prefix)/bin/openssl"
-            case "$(readlink "$openssl_link" 2>/dev/null)" in
-                */openssl@1.1/*) rm -f "$openssl_link" ;;
-            esac
-        """, check=False)
-
-        # Workaround for https://github.com/actions/runner-images/issues/10984
-        self.run_bash(r"""
-            brew uninstall --ignore-dependencies --force pkg-config@0.29.2
-        """, check=False)
-
-
 class InstallPackagesTask(Task):
     """
     Separate the specified packages based on their installed state. Run `brew upgrade`
@@ -620,7 +584,6 @@ def main() -> None:
 
     subparsers.add_parser("preserve-tools")
     subparsers.add_parser("disable-services")
-    subparsers.add_parser("prepare-for-install")
     subparsers.add_parser("install-packages")
 
     args = parser.parse_args()
@@ -650,9 +613,6 @@ def main() -> None:
             services += list(DEBUG_SERVICES)
 
         run_tasks(DisableServicesTask(services))
-
-    elif args.command == "prepare-for-install":
-        run_tasks(PrepareForInstallTask())
 
     elif args.command == "install-packages":
         run_tasks(
