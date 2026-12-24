@@ -44,12 +44,16 @@ jobs:
 
       - name: Preserve tools
         run: |
-          python tools/macos_runner_tool.py preserve-tools
+          mkdir /tmp/mpl-tools-preserved
+          sudo cp -L \
+            /opt/homebrew/bin/{zstd,zstdmt,unzstd,gtar} \
+            /opt/homebrew/lib/{libzstd.1.dylib,liblzma.5.dylib,liblz4.1.dylib} \
+            /tmp/mpl-tools-preserved
 
       - name: Manifest /opt/homebrew
         run: |
           python tools/macos_runner_tool.py prepare-diff \
-            --manifest /tmp/homebrew-manifest.json \
+            --manifest /tmp/mpl-homebrew-manifest.json \
             --input /opt/homebrew
 
       - name: Install packages
@@ -58,28 +62,29 @@ jobs:
 
       - name: Build diff
         run: |
-          sudo mkdir /opt/homebrew-cache
-          sudo chown "$(id -un):$(id -gn)" /opt/homebrew-cache
+          sudo mkdir /opt/mpl-homebrew-cache
+          sudo chown "$(id -un):$(id -gn)" /opt/mpl-homebrew-cache
           python tools/macos_runner_tool.py create-diff \
-            --manifest /tmp/homebrew-manifest.json \
+            --manifest /tmp/mpl-homebrew-manifest.json \
             --input /opt/homebrew \
-            --output /opt/homebrew-cache
+            --output /opt/mpl-homebrew-cache
           python tools/macos_runner_tool.py prune-homebrew \
-            --input /opt/homebrew-cache
+            --input /opt/mpl-homebrew-cache
 
-      - name: Report /opt/homebrew-cache size
+      - name: Report /opt/mpl-homebrew-cache size
         run: |
-          sudo du -d 4 -h /opt/homebrew-cache 2>/dev/null | sort -rh | head -200
+          sudo du -d 4 -h /opt/mpl-homebrew-cache 2>/dev/null | sort -rh | head -200
 
-      - name: Swap in homebrew-cache
+      - name: Swap in mpl-homebrew-cache
         run: |
-          sudo mv /opt/homebrew /opt/homebrew-aside
-          sudo mv /opt/homebrew-cache /opt/homebrew
+          sudo mv /opt/homebrew /opt/mpl-homebrew-aside
+          sudo mv /opt/mpl-homebrew-cache /opt/homebrew
 
       - name: Save homebrew-cache
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         env:
-          PATH: /usr/local/bin:/usr/bin:/usr/sbin
+          PATH: /tmp/mpl-tools-preserved:/usr/bin:/usr/sbin
+          DYLD_LIBRARY_PATH: /tmp/mpl-tools-preserved
         with:
           path: /opt/homebrew
           key: ${{ env.CACHE_KEY }}
