@@ -36,11 +36,6 @@ prune-homebrew --input INPUT
     INPUT
         Homebrew directory to prune.
 
-preserve-tools
-    Copies gnu-tar, Zstandard, and associated libraries to /usr/local
-    and modifies linker entries so the binaries can be run from this location.
-    These binaries must be present in PATH for GitHub's 'actions/cache/restore' to work.
-
 disable-services
     Disables various unneeded macOS system services which waste
     resources better spent installing packages or compiling.
@@ -147,8 +142,13 @@ DEBUG_SERVICES = (
 # Exercise caution as `killall -9 -m` uses partial matching.
 PROCESSES_TO_KILL = (
     r"^[Ss]iri.*",
-    r"Intelligence",
-    r"CrashReporter",
+    r"^[Ii]ntelligence",
+    r"^ReportCrash",
+    r"^CrashReporter",
+    r"^spindump_agent",
+    r"^mediaanalysis",
+    r"^visualintelligenced"
+    r"^knowledgeconstructiond"
 )
 
 
@@ -194,7 +194,7 @@ def download_cask(name: str, destination: Path) -> None:
 
     with destination.open("rb") as f:
         actual_hash = hashlib.file_digest(f, "sha256").hexdigest()
-    if (expected_hash != "no_check") and (actual_hash != expected_hash):
+    if expected_hash != "no_check" and actual_hash != expected_hash:
         raise RuntimeError(
             f"SHA-256 mismatch for {url}: expected {expected_hash}, got {actual_hash}"
         )
@@ -203,11 +203,11 @@ def download_cask(name: str, destination: Path) -> None:
 def make_manifest_dict(root: Path) -> dict[str, list]:
     """Return the type, mode, size, mtime, or link target of every entry under root."""
     entries = {}
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in root.walk():
         for name in dirnames + filenames:
-            path = os.path.join(dirpath, name)
+            path = dirpath / name
             try:
-                st = os.lstat(path)
+                st = path.lstat()
                 if stat.S_ISLNK(st.st_mode):
                     entry = ["l", os.readlink(path)]
                 elif stat.S_ISDIR(st.st_mode):
@@ -217,7 +217,7 @@ def make_manifest_dict(root: Path) -> dict[str, list]:
             except FileNotFoundError:
                 # File removed while scanning
                 continue
-            entries[os.path.relpath(path, root)] = entry
+            entries[str(path.relative_to(root))] = entry
     return entries
 
 
@@ -308,10 +308,6 @@ class Task:
         if check and proc.returncode != 0:
             raise subprocess.CalledProcessError(proc.returncode, argv)
         return proc.returncode
-
-    def run_bash(self, cmd: str, *args: str | Path, check: bool = True) -> int:
-        """Pass the specified string into `bash -c`"""
-        return self.run("bash", "-c", cmd, "bash", *args, check=check)
 
     def __call__(self) -> tuple[int, str, float]:
         try:
@@ -415,77 +411,19 @@ class PruneHomebrewTask(Task):
     def execute(self, tmp_path: Path) -> None:
         for glob in self._globs:
             for target in self._input.glob(glob):
-                if target.is_symlink() or target.is_file():
-                    if target.is_file():
-                        target.unlink()
-                        self.log(f"Removed {target}")
+                if target.is_symlink():
                     continue
-                if not target.is_dir():
-                    continue
-                for entry in target.iterdir():
-                    if entry.is_dir() and not entry.is_symlink():
-                        shutil.rmtree(entry)
-                    else:
-                        entry.unlink()
-                    self.log(f"Removed {entry}")
 
-
-class PreserveToolsTask(Task):
-    """
-    Preserve select tools by copying to /usr/local and rewriting linker entries.
-    GitHub's actions/cache/save uses `gtar` and `zstd`/`zstdmt`. These are normally in
-    /opt/homebrew, but /opt/homebrew is pointing to our cache during a save operation.
-    """
-
-    def __init__(self) -> None:
-        super().__init__("PreserveToolsTask")
-
-    def execute(self, tmp_path: Path) -> None:
-        HOMEBREW_PATH = Path("/opt/homebrew")
-        OUT_BIN_DIR = Path("/usr/local/bin")
-        OUT_LIB_DIR = Path("/usr/local/lib")
-        BINS = ("zstd", "zstdmt", "unzstd", "gtar")
-        LIBS = ("libzstd.1.dylib", "liblzma.5.dylib", "liblz4.1.dylib")
-
-        def get_linker_entries_to_rewrite(path: Path):
-            cmd = ("otool", "-L", str(path))
-            result = subprocess.run(cmd, check=True, capture_output=True, text=True)
-            entries = [
-                line.split(" (compatibility", 1)[0].strip()
-                for line in result.stdout.splitlines()[1:]
-            ]
-            return [e for e in entries if e.startswith(str(HOMEBREW_PATH))]
-
-        def rewrite_linker_entries(path: Path):
-            to_rewrite = get_linker_entries_to_rewrite(path)
-
-            if len(to_rewrite) == 0:
-                return
-
-            args: list[str | Path] = []
-            for entry in to_rewrite:
-                args += ["-change", entry, OUT_LIB_DIR / Path(entry).name]
-
-            self.run("sudo", "install_name_tool", *args, path)
-            self.run("sudo", "codesign", "--force", "--sign", "-", path)
-
-        self.run("sudo", "mkdir", "-p", OUT_BIN_DIR, OUT_LIB_DIR)
-
-        for bin in BINS:
-            self.run("sudo", "cp", "-L", HOMEBREW_PATH / "bin" / bin, OUT_BIN_DIR)
-            self.run("sudo", "chmod", "u+w", OUT_BIN_DIR / bin)
-
-        for lib in LIBS:
-            self.run("sudo", "cp", "-L", HOMEBREW_PATH / "lib" / lib, OUT_LIB_DIR)
-            self.run("sudo", "chmod", "u+w", OUT_LIB_DIR / lib)
-
-        for bin in BINS:
-            rewrite_linker_entries(OUT_BIN_DIR / bin)
-
-        for bin in BINS:
-            self.run("file", OUT_BIN_DIR / bin)
-            self.run(OUT_BIN_DIR / bin, "--version")
-            self.run("otool", "-L", OUT_BIN_DIR / bin)
+                if target.is_file():
+                    target.unlink()
+                    self.log(f"Removed {target}")
+                elif target.is_dir():
+                    for entry in target.iterdir():
+                        if entry.is_dir() and not entry.is_symlink():
+                            shutil.rmtree(entry)
+                        else:
+                            entry.unlink()
+                        self.log(f"Removed {entry}")
 
 
 class DisableServicesTask(Task):
@@ -581,7 +519,6 @@ def main() -> None:
     parser_prune_homebrew = subparsers.add_parser("prune-homebrew")
     parser_prune_homebrew.add_argument("--input", type=Path, required=True)
 
-    subparsers.add_parser("preserve-tools")
     subparsers.add_parser("disable-services")
     subparsers.add_parser("install-packages")
 
@@ -595,9 +532,6 @@ def main() -> None:
 
     elif args.command == "prune-homebrew":
         run_tasks(PruneHomebrewTask(args.input, PRUNE_HOMEBREW_GLOBS))
-
-    elif args.command == "preserve-tools":
-        run_tasks(PreserveToolsTask())
 
     elif args.command == "disable-services":
         # By default, we will disable crash/spin services unless running in debug
