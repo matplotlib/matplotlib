@@ -887,7 +887,8 @@ class Animation:
         support blitting, then this parameter has no effect.
     autostart : bool, default: True
         Whether to start playback after the initial draw. If False, playback
-        remains paused until `resume` is called.
+        remains paused until
+        :meth:`~matplotlib.animation.Animation.resume` is called.
 
     See Also
     --------
@@ -1528,7 +1529,8 @@ class TimedAnimation(Animation):
         Whether blitting is used to optimize drawing.
     autostart : bool, default: True
         Whether to start playback after the initial draw. If False, playback
-        remains paused until `resume` is called.
+        remains paused until
+        :meth:`~matplotlib.animation.Animation.resume` is called.
     """
     def __init__(self, fig, interval=200, repeat_delay=0, repeat=True,
                  event_source=None, *args, autostart=True, **kwargs):
@@ -1606,7 +1608,8 @@ class ArtistAnimation(TimedAnimation):
         Whether blitting is used to optimize drawing.
     autostart : bool, default: True
         Whether to start playback after the initial draw. If False, playback
-        remains paused until `resume` is called.
+        remains paused until
+        :meth:`~matplotlib.animation.Animation.resume` is called.
     """
 
     def __init__(self, fig, artists, *args, **kwargs):
@@ -1766,7 +1769,8 @@ class FuncAnimation(TimedAnimation):
         frames contain large objects.
     autostart : bool, default: True
         Whether to start playback after the initial draw. If False, playback
-        remains paused until `resume` is called.
+        remains paused until
+        :meth:`~matplotlib.animation.Animation.resume` is called.
     """
     def __init__(self, fig, func, frames=None, init_func=None, fargs=None,
                  save_count=None, *, cache_frame_data=True, autostart=True,
