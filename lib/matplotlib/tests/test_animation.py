@@ -190,6 +190,30 @@ def test_pause_resume_before_first_draw(blit):
 
 
 @pytest.mark.parametrize('blit', [False, True])
+def test_repeated_pause_resume(blit):
+    event_source = RecordingEventSource()
+    fig, anim = _color_animation(event_source, blit=blit)
+    fig.canvas.draw()
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
+
+    anim.pause()
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
+
+    anim.resume()
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [0, 0, 255, 255])
+    anim.pause()
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [0, 0, 255, 255])
+
+    anim.resume()
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [0, 128, 0, 255])
+
+
+@pytest.mark.parametrize('blit', [False, True])
 def test_resume_after_autostart_false(blit):
     event_source = RecordingEventSource()
     fig, anim = _color_animation(event_source, autostart=False, blit=blit)
@@ -201,6 +225,38 @@ def test_resume_after_autostart_false(blit):
     assert event_source.start_count == 1
     assert event_source.running
     event_source.fire()
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [0, 0, 255, 255])
+
+
+@pytest.mark.parametrize('blit', [False, True])
+def test_autostart_false_with_init_func(blit):
+    event_source = RecordingEventSource()
+    fig, ax = plt.subplots(figsize=(1, 1), dpi=20)
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.set_axis_off()
+    patch = plt.Rectangle((0, 0), 1, 1, facecolor='black')
+    ax.add_patch(patch)
+
+    def init():
+        patch.set_facecolor('black')
+        return patch,
+
+    def animate(frame):
+        patch.set_facecolor(['red', 'blue', 'green'][frame])
+        return patch,
+
+    anim = FuncAnimation(
+        fig, animate, frames=range(3), init_func=init, blit=blit,
+        cache_frame_data=False, event_source=event_source, autostart=False)
+
+    fig.canvas.draw()
+    np.testing.assert_array_equal(_center_pixel(fig), [0, 0, 0, 255])
+    assert event_source.start_count == 0
+
+    anim.resume()
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
     event_source.fire()
     np.testing.assert_array_equal(_center_pixel(fig), [0, 0, 255, 255])
 
@@ -277,6 +333,25 @@ def test_pause_is_per_animation_with_shared_event_source():
     np.testing.assert_array_equal(_center_pixel(fig2), [0, 0, 255, 255])
 
 
+def test_pause_is_per_animation_with_shared_blitting_event_source():
+    event_source = RecordingEventSource()
+    fig1, anim1 = _color_animation(event_source, blit=True)
+    fig2, _ = _color_animation(event_source, blit=True)
+    fig1.canvas.draw()
+    fig2.canvas.draw()
+    event_source.fire()
+    event_source.fire()
+    stops_before_pause = event_source.stop_count
+
+    anim1.pause()
+    event_source.fire()
+
+    assert event_source.running
+    assert event_source.stop_count == stops_before_pause
+    np.testing.assert_array_equal(_center_pixel(fig1), [0, 0, 255, 255])
+    np.testing.assert_array_equal(_center_pixel(fig2), [0, 128, 0, 255])
+
+
 def test_closing_animation_does_not_stop_shared_event_source():
     event_source = RecordingEventSource()
     fig1, anim1 = _color_animation(event_source)
@@ -309,6 +384,39 @@ def test_resize_while_paused_does_not_restart_animation():
     np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
 
 
+def test_resize_while_playing_restarts_blitted_animation():
+    event_source = RecordingEventSource()
+    fig, anim = _color_animation(event_source, blit=True)
+    fig.canvas.draw()
+    event_source.fire()
+    event_source.fire()
+    starts_before_resize = event_source.start_count
+
+    fig.canvas.callbacks.process('resize_event', None)
+    fig.canvas.draw()
+
+    assert event_source.start_count > starts_before_resize
+    assert event_source.running
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [0, 128, 0, 255])
+
+
+def test_resize_while_paused_without_blitting_keeps_last_frame():
+    event_source = RecordingEventSource()
+    fig, anim = _color_animation(event_source)
+    fig.canvas.draw()
+    event_source.fire()
+    event_source.fire()
+    anim.pause()
+    starts_before_resize = event_source.start_count
+
+    fig.canvas.callbacks.process('resize_event', None)
+    fig.canvas.draw()
+
+    assert event_source.start_count == starts_before_resize
+    np.testing.assert_array_equal(_center_pixel(fig), [0, 0, 255, 255])
+
+
 def test_artist_animation_blit_remains_visible_after_resize_while_paused():
     event_source = RecordingEventSource()
     fig, ax = plt.subplots(figsize=(1, 1), dpi=20)
@@ -331,6 +439,35 @@ def test_artist_animation_blit_remains_visible_after_resize_while_paused():
 
     after_resize = np.asarray(fig.canvas.buffer_rgba())
     assert np.any(np.all(after_resize[:, :, :3] == [255, 0, 0], axis=-1))
+
+
+def test_blit_unsupported_canvas_uses_autostart_pause_behavior(monkeypatch):
+    event_source = RecordingEventSource()
+    fig, ax = plt.subplots(figsize=(1, 1), dpi=20)
+    monkeypatch.setattr(fig.canvas, 'supports_blit', False)
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.set_axis_off()
+    patch = plt.Rectangle((0, 0), 1, 1, facecolor='black')
+    ax.add_patch(patch)
+
+    def animate(frame):
+        patch.set_facecolor(['red', 'blue', 'green'][frame])
+        return patch,
+
+    anim = FuncAnimation(
+        fig, animate, frames=range(3), blit=True, cache_frame_data=False,
+        event_source=event_source, autostart=False)
+
+    fig.canvas.draw()
+    np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
+    assert event_source.start_count == 0
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
+
+    anim.resume()
+    event_source.fire()
+    event_source.fire()
+    np.testing.assert_array_equal(_center_pixel(fig), [0, 0, 255, 255])
 
 
 @pytest.mark.parametrize('anim', [dict(), dict(autostart=False)],
@@ -358,6 +495,46 @@ def test_null_movie_writer(anim):
     for k, v in savefig_kwargs.items():
         assert writer.savefig_kwargs[k] == v
     assert writer._count == anim._save_count
+
+
+def test_to_jshtml_with_autostart_false_writes_all_frames(monkeypatch):
+    event_source = RecordingEventSource()
+    fig, anim = _color_animation(event_source, autostart=False)
+
+    class CountingHTMLWriter(animation.HTMLWriter):
+        instance = None
+
+        def setup(self, *args, **kwargs):
+            super().setup(*args, **kwargs)
+            type(self).instance = self
+
+    monkeypatch.setattr(animation, 'HTMLWriter', CountingHTMLWriter)
+    html = anim.to_jshtml()
+
+    assert 'frames[2]' in html
+    assert len(CountingHTMLWriter.instance._saved_frames) == 3
+    assert event_source.start_count == 0
+
+
+def test_to_html5_video_with_autostart_false_writes_all_frames():
+    event_source = RecordingEventSource()
+    fig, anim = _color_animation(event_source, autostart=False)
+
+    class CountingVideoWriter(NullMovieWriter):
+        instance = None
+
+        def setup(self, *args, **kwargs):
+            super().setup(*args, **kwargs)
+            type(self).instance = self
+
+        def finish(self):
+            Path(self.outfile).write_bytes(b'test video')
+
+    html = anim.to_html5_video(_writer_cls=CountingVideoWriter)
+
+    assert '<video ' in html
+    assert CountingVideoWriter.instance._count == 3
+    assert event_source.start_count == 0
 
 
 def test_frame_size():
