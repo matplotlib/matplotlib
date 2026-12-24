@@ -9562,6 +9562,20 @@ def test_bar_label_location_center():
     assert labels[1].get_horizontalalignment() == 'center'
     assert labels[1].get_verticalalignment() == 'center'
 
+def test_bar_label_center_picklable():
+    import pickle
+
+    fig, ax = plt.subplots()
+    bars = ax.bar([0, 1], [1, 2])
+    ax.bar_label(bars, label_type='center')
+
+    restored_fig = pickle.loads(pickle.dumps(fig))
+    restored_fig.canvas.draw()
+
+    assert [text.get_text() for text in restored_fig.axes[0].texts] == [
+        '1', '2'
+    ]
+
 
 @image_comparison(['test_centered_bar_label_nonlinear.svg'], style='mpl20')
 def test_centered_bar_label_nonlinear():
