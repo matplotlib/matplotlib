@@ -28,6 +28,7 @@ classifiers=[
 # - ci/minver-requirements.txt
 # - doc/install/dependencies.rst
 # - environment.yml
+# - pixi.toml
 dependencies = [
     "contourpy >= 1.2.1",
     "cycler >= 0.12.0",
@@ -63,6 +64,7 @@ requires = [
 ]
 
 [dependency-groups]
+# keep in sync with pixi.toml
 build = [
     # Should be the same as `[project] dependencies` above.
     "contourpy >= 1.2.1",
@@ -102,25 +104,27 @@ dev = [
 # Install the documentation requirements with:
 #     pip install --group doc
 #
+# keep in sync with pixi.toml
 doc = [
-    "sphinx>=5.1.0,!=6.1.2",
+    "PyStemmer",
     "colour-science",
+    "ipykernel",
     "ipython",
     "ipywidgets",
-    "ipykernel",
-    "numpydoc>=1.0",
     "mpl-sphinx-theme~=3.11.0",
+    "numpydoc>=1.0",
     "pyyaml",
-    "PyStemmer",
-    "sphinxcontrib-svg2pdfconverter>=1.1.0",
-    "sphinxcontrib-video>=0.2.1",
     "sphinx-copybutton",
     "sphinx-design",
     "sphinx-gallery[parallel]>=0.17.0",
     "sphinx-tags>=0.4.0",
+    "sphinx>=5.1.0,!=6.1.2",
+    "sphinxcontrib-svg2pdfconverter>=1.1.0",
+    "sphinxcontrib-video>=0.2.1",
 ]
 
 # pip requirements for all the CI builds
+# keep in sync with pixi.toml
 test = [
     "black<27",
     "certifi",
@@ -137,6 +141,7 @@ test = [
 ]
 
 # Extra pip requirements
+# keep in sync with pixi.toml
 test-extra = [
     "ipykernel",
     # jupyter/nbconvert#1970 for the 7.3 series exclusions
@@ -149,15 +154,16 @@ test-extra = [
 ]
 
 # Extra pip requirements for the GitHub Actions mypy build
+# keep in sync with pixi.toml
 typing = [
     "mypy>=1.14",
-    "typing-extensions>=4.6",
     # Extra stubs distributed separately from the main pypi package
     "pandas-stubs",
-    "types-pillow",
-    "types-python-dateutil",
-    "types-psutil",
     "sphinx",
+    "types-pillow",
+    "types-psutil",
+    "types-python-dateutil",
+    "typing-extensions>=4.6",
 ]
 
 [tool.meson-python.args]
