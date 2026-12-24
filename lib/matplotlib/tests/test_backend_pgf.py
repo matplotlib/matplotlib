@@ -139,6 +139,12 @@ try:
 except mpl.ExecutableNotFoundError:
     _new_pdftex_version = True
 
+try:
+    _new_xetex_version = \
+        mpl._get_executable_info('xelatex').version > parse_version('0.999997')
+except mpl.ExecutableNotFoundError:
+    _new_xetex_version = True
+
 
 # test updating the rc parameters for each figure
 @needs_pgf_xelatex
@@ -163,11 +169,11 @@ def test_rcupdate():
                 'pgf.preamble': ('\\usepackage[utf8x]{inputenc}'
                                  '\\usepackage[T1]{fontenc}'
                                  '\\usepackage{sfmath}')}]
-    # Account for both Ghostscript and pdfTeX rendering differences.
+    # Account for Ghostscript, pdfTeX, and XeTeX rendering differences.
     tol = [
-          0,
-          (13.2 if _old_gs_version else 0) + (4.3 if _new_pdftex_version else 0)
-          ]
+        1.1 if _new_xetex_version else 0,
+        (13.2 if _old_gs_version else 0) + (4.3 if _new_pdftex_version else 0)
+    ]
     for i, rc_set in enumerate(rc_sets):
         with mpl.rc_context(rc_set):
             for substring, pkg in [('sfmath', 'sfmath'), ('utf8x', 'ucs')]:

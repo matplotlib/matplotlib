@@ -496,6 +496,8 @@ def _get_executable_info(name):
         return impl([sys.executable, "--version"], "(?m)^Python(?: .*)? (.+)", "3")
     elif name == "pdflatex":
         return impl(["pdflatex", "-version"], r"pdfTeX .*-(\d+\.\d+\.\d+)")
+    elif name == "xelatex":
+        return impl(["xelatex", "-version"], r"XeTeX .*-(\d+\.\d+)")
     else:
         raise ValueError(f"Unknown executable: {name!r}")
 
