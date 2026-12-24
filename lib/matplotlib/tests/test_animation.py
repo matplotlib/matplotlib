@@ -164,6 +164,9 @@ def test_pause_before_first_draw(blit):
     event_source.fire()
     fig.canvas.draw()
     np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
+    if blit:
+        assert all(not artist.get_animated()
+                   for artist in anim._drawn_artists)
     event_source.start()
     assert event_source.running
     event_source.fire()
@@ -223,6 +226,39 @@ def test_artist_animation_autostart_false(blit):
     np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
 
 
+def test_func_animation_resume_blit_does_not_leave_ghost():
+    event_source = RecordingEventSource()
+    fig, ax = plt.subplots(figsize=(2, 1), dpi=20)
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.set_axis_off()
+    ax.set_position([0, 0, 1, 1])
+    patch = plt.Rectangle((0.1, 0.3), 0.2, 0.4, facecolor='red')
+    ax.add_patch(patch)
+
+    def animate(frame):
+        patch.set_x([0.1, 0.7][frame])
+        return patch,
+
+    anim = FuncAnimation(
+        fig, animate, frames=[0, 1], repeat=False, blit=True,
+        cache_frame_data=False, event_source=event_source, autostart=False)
+
+    fig.canvas.draw()
+    anim.resume()
+    for _ in range(4):
+        event_source.fire()
+
+    pixels = np.asarray(fig.canvas.buffer_rgba())
+    red = np.all(pixels[:, :, :3] == [255, 0, 0], axis=-1)
+
+    def red_at(point):
+        x, y = np.round(ax.transData.transform(point)).astype(int)
+        return red[pixels.shape[0] - y - 1, x]
+
+    assert not red_at((0.2, 0.5))
+    assert red_at((0.8, 0.5))
+
+
 def test_pause_is_per_animation_with_shared_event_source():
     event_source = RecordingEventSource()
     fig1, anim1 = _color_animation(event_source)
@@ -271,6 +307,30 @@ def test_resize_while_paused_does_not_restart_animation():
 
     assert event_source.start_count == starts_before_resize
     np.testing.assert_array_equal(_center_pixel(fig), [255, 0, 0, 255])
+
+
+def test_artist_animation_blit_remains_visible_after_resize_while_paused():
+    event_source = RecordingEventSource()
+    fig, ax = plt.subplots(figsize=(1, 1), dpi=20)
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.set_axis_off()
+    red = plt.Rectangle((0, 0), 1, 1, facecolor='red')
+    blue = plt.Rectangle((0, 0), 1, 1, facecolor='blue')
+    ax.add_patch(red)
+    ax.add_patch(blue)
+    animation.ArtistAnimation(
+        fig, [(red,), (blue,)], blit=True, event_source=event_source,
+        autostart=False)
+
+    fig.canvas.draw()
+    before_resize = np.asarray(fig.canvas.buffer_rgba())
+    assert np.any(np.all(before_resize[:, :, :3] == [255, 0, 0], axis=-1))
+
+    fig.canvas.callbacks.process('resize_event', None)
+    fig.canvas.draw()
+
+    after_resize = np.asarray(fig.canvas.buffer_rgba())
+    assert np.any(np.all(after_resize[:, :, :3] == [255, 0, 0], axis=-1))
 
 
 @pytest.mark.parametrize('anim', [dict(), dict(autostart=False)],

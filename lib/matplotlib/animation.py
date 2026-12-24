@@ -1324,6 +1324,8 @@ class Animation:
         # Now that the redraw has happened, do the post draw flushing and
         # blit handling. Then re-enable all of the original events.
         if self._paused:
+            for artist in self._drawn_artists:
+                artist.set_visible(True)
             self.pause()
         self._post_draw(None, False)
         self._resizing = False
@@ -1489,11 +1491,14 @@ class Animation:
         if self._stopped:
             return
         self._paused = False
-        if self._started and not self._resizing:
-            self.event_source.start()
         if self._blit:
             for artist in self._drawn_artists:
                 artist.set_animated(True)
+            if self._started:
+                self._blit_cache.clear()
+                self._fig.canvas.draw_idle()
+        if self._started and not self._resizing:
+            self.event_source.start()
 
 
 class TimedAnimation(Animation):
