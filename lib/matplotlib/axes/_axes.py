@@ -7978,7 +7978,8 @@ such objects
             # Ensure that we end at exactly 1, avoiding floating point errors.
             cum_weights = (1 + np.arange(len(x))) / len(x)
         else:
-            weights = np.take(weights, argsort)   # Reorder weights like we reordered x.
+            # Reorder weights like we reordered x.
+            weights = np.asanyarray(weights)[argsort]
             cum_weights = np.cumsum(weights / np.sum(weights))
         if compress:
             # Get indices of unique x values.
