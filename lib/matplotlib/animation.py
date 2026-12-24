@@ -885,14 +885,21 @@ class Animation:
     blit : bool, default: False
         Whether blitting is used to optimize drawing.  If the backend does not
         support blitting, then this parameter has no effect.
+    autostart : bool, default: True
+        Whether to start playback after the initial draw. If False, playback
+        remains paused until `resume` is called.
 
     See Also
     --------
     FuncAnimation,  ArtistAnimation
     """
 
-    def __init__(self, fig, event_source, blit=False):
+    def __init__(self, fig, event_source, blit=False, *, autostart=True):
         self._draw_was_started = False
+        self._paused = not autostart
+        self._stopped = False
+        self._started = False
+        self._resizing = False
 
         self._fig = fig
         # Disables blitting for backends that don't support it.  This
@@ -908,16 +915,16 @@ class Animation:
         self.event_source = event_source
         self.event_source.add_callback(self._step)
 
-        # Instead of starting the event source now, we connect to the figure's
-        # draw_event, so that we only start once the figure has been drawn.
-        self._first_draw_id = fig.canvas.mpl_connect('draw_event', self._start)
-
         # Connect to the figure's close_event so that we don't continue to
         # fire events and try to draw to a deleted figure.
-        self._close_id = self._fig.canvas.mpl_connect('close_event',
-                                                      self._stop)
         if self._blit:
             self._setup_blit()
+        # Instead of starting the event source now, we connect to the figure's
+        # draw_event, so that we only start once the figure has been drawn.
+        # Connect after blitting setup, which can itself trigger a draw.
+        self._first_draw_id = fig.canvas.mpl_connect('draw_event', self._start)
+        self._close_id = self._fig.canvas.mpl_connect('close_event',
+                                                      self._stop)
 
     def __del__(self):
         if not getattr(self, '_draw_was_started', True):
@@ -934,6 +941,8 @@ class Animation:
         Starts interactive animation. Adds the draw frame command to the GUI
         handler, calls show to start the event loop.
         """
+        if self._stopped:
+            return
         # Do not start the event source if saving() it.
         if self._fig.canvas.is_saving():
             return
@@ -941,16 +950,47 @@ class Animation:
         self._fig.canvas.mpl_disconnect(self._first_draw_id)
         # Now do any initial draw
         self._init_draw()
-        # Actually start the event_source.
-        self.event_source.start()
+        self._started = True
+        if self._paused:
+            self._draw_initial_frame()
+            self.pause()
+            self._post_draw(None, False)
+        else:
+            self.event_source.start()
+
+    def _draw_initial_frame(self):
+        """Draw an initial frame for animation types that need one."""
+        pass
 
     def _stop(self, *args):
+        if self._stopped:
+            return
+        self._stopped = True
+        self._paused = True
         # On stop we disconnect all of our events.
+        self._fig.canvas.mpl_disconnect(self._first_draw_id)
         if self._blit:
             self._fig.canvas.mpl_disconnect(self._resize_id)
         self._fig.canvas.mpl_disconnect(self._close_id)
         self.event_source.remove_callback(self._step)
-        self.event_source.stop()
+        if not self._has_active_event_source_callbacks():
+            self.event_source.stop()
+
+    def _has_active_event_source_callbacks(self):
+        callbacks = getattr(self.event_source, 'callbacks', None)
+        if callbacks is None:
+            return False
+        for callback in callbacks:
+            if isinstance(callback, tuple):
+                callback = callback[0]
+            owner = getattr(callback, '__self__', None)
+            if owner is self:
+                continue
+            if (isinstance(owner, Animation)
+                    and (owner._paused or owner._stopped or owner._resizing)):
+                continue
+            return True
+        return False
 
     def save(self, filename, writer=None, fps=None, dpi=None, codec=None,
              bitrate=None, extra_args=None, metadata=None, extra_anim=None,
@@ -1159,6 +1199,9 @@ class Animation:
         Handler for getting events. By default, gets the next frame in the
         sequence and hands the data off to be drawn.
         """
+        if (self._paused or self._stopped or self._resizing
+                or not self._started):
+            return True
         # Returns True to indicate that the event source should continue to
         # call _step, until the frame sequence reaches the end of iteration,
         # at which point False will be returned.
@@ -1266,11 +1309,12 @@ class Animation:
 
     def _on_resize(self, event):
         # On resize, we need to disable the resize event handling so we don't
-        # get too many events. Also stop the animation events, so that
-        # we're paused. Reset the cache and re-init. Set up an event handler
-        # to catch once the draw has actually taken place.
+        # get too many events. Temporarily suspend this animation while
+        # resetting the cache and waiting for the redraw.
         self._fig.canvas.mpl_disconnect(self._resize_id)
-        self.event_source.stop()
+        self._resizing = True
+        if not self._has_active_event_source_callbacks():
+            self.event_source.stop()
         self._blit_cache.clear()
         self._init_draw()
         self._resize_id = self._fig.canvas.mpl_connect('draw_event',
@@ -1279,8 +1323,12 @@ class Animation:
     def _end_redraw(self, event):
         # Now that the redraw has happened, do the post draw flushing and
         # blit handling. Then re-enable all of the original events.
+        if self._paused:
+            self.pause()
         self._post_draw(None, False)
-        self.event_source.start()
+        self._resizing = False
+        if not self._paused and not self._stopped:
+            self.event_source.start()
         self._fig.canvas.mpl_disconnect(self._resize_id)
         self._resize_id = self._fig.canvas.mpl_connect('resize_event',
                                                        self._on_resize)
@@ -1426,15 +1474,23 @@ class Animation:
             return self.to_jshtml(**kwargs)
 
     def pause(self):
-        """Pause the animation."""
-        self.event_source.stop()
+        """Pause this animation without pausing animations sharing its event
+        source.
+        """
+        self._paused = True
+        if not self._has_active_event_source_callbacks():
+            self.event_source.stop()
         if self._blit:
             for artist in self._drawn_artists:
                 artist.set_animated(False)
 
     def resume(self):
-        """Resume the animation."""
-        self.event_source.start()
+        """Resume this animation, starting playback after its initial draw."""
+        if self._stopped:
+            return
+        self._paused = False
+        if self._started and not self._resizing:
+            self.event_source.start()
         if self._blit:
             for artist in self._drawn_artists:
                 artist.set_animated(True)
@@ -1465,9 +1521,12 @@ class TimedAnimation(Animation):
         Whether the animation repeats when the sequence of frames is completed.
     blit : bool, default: False
         Whether blitting is used to optimize drawing.
+    autostart : bool, default: True
+        Whether to start playback after the initial draw. If False, playback
+        remains paused until `resume` is called.
     """
     def __init__(self, fig, interval=200, repeat_delay=0, repeat=True,
-                 event_source=None, *args, **kwargs):
+                 event_source=None, *args, autostart=True, **kwargs):
         self._interval = interval
         # Undocumented support for repeat_delay = None as backcompat.
         self._repeat_delay = repeat_delay if repeat_delay is not None else 0
@@ -1476,7 +1535,8 @@ class TimedAnimation(Animation):
         # sharing timers between animation objects for syncing animations.
         if event_source is None:
             event_source = fig.canvas.new_timer(interval=self._interval)
-        super().__init__(fig, event_source=event_source, *args, **kwargs)
+        super().__init__(fig, event_source=event_source, *args,
+                         autostart=autostart, **kwargs)
 
     def _step(self, *args):
         """Handler for getting events."""
@@ -1498,11 +1558,11 @@ class TimedAnimation(Animation):
                 # We are done with the animation. Call pause to remove
                 # animated flags from artists that were using blitting
                 self.pause()
+                self._stopped = True
                 if self._blit:
                     # Remove the resize callback if we were blitting
                     self._fig.canvas.mpl_disconnect(self._resize_id)
                 self._fig.canvas.mpl_disconnect(self._close_id)
-                self.event_source.stop()
                 return False
 
         self.event_source.interval = self._interval
@@ -1539,6 +1599,9 @@ class ArtistAnimation(TimedAnimation):
         Whether the animation repeats when the sequence of frames is completed.
     blit : bool, default: False
         Whether blitting is used to optimize drawing.
+    autostart : bool, default: True
+        Whether to start playback after the initial draw. If False, playback
+        remains paused until `resume` is called.
     """
 
     def __init__(self, fig, artists, *args, **kwargs):
@@ -1565,6 +1628,14 @@ class ArtistAnimation(TimedAnimation):
         # Flush the needed figures
         for fig in figs:
             fig.canvas.draw_idle()
+
+    def _draw_initial_frame(self):
+        self.frame_seq = self.new_frame_seq()
+        try:
+            framedata = next(self.frame_seq)
+        except StopIteration:
+            return
+        self._draw_next_frame(framedata, self._blit)
 
     def _pre_draw(self, framedata, blit):
         """Clears artists from the last frame."""
@@ -1688,9 +1759,13 @@ class FuncAnimation(TimedAnimation):
     cache_frame_data : bool, default: True
         Whether frame data is cached.  Disabling cache might be helpful when
         frames contain large objects.
+    autostart : bool, default: True
+        Whether to start playback after the initial draw. If False, playback
+        remains paused until `resume` is called.
     """
     def __init__(self, fig, func, frames=None, init_func=None, fargs=None,
-                 save_count=None, *, cache_frame_data=True, **kwargs):
+                 save_count=None, *, cache_frame_data=True, autostart=True,
+                 **kwargs):
         if fargs:
             self._args = fargs
         else:
@@ -1752,7 +1827,7 @@ class FuncAnimation(TimedAnimation):
         # Needs to be initialized so the draw functions work without checking
         self._save_seq = collections.deque([], self._save_count)
 
-        super().__init__(fig, **kwargs)
+        super().__init__(fig, autostart=autostart, **kwargs)
 
         # Need to reset the saved seq, since right now it will contain data
         # for a single frame from init, which is not what we want.

@@ -162,7 +162,12 @@ class Animation:
     frame_seq: Iterable[Artist]
     event_source: EventSourceProtocol
     def __init__(
-        self, fig: Figure, event_source: EventSourceProtocol, blit: bool = ...
+        self,
+        fig: Figure,
+        event_source: EventSourceProtocol,
+        blit: bool = ...,
+        *,
+        autostart: bool = ...,
     ) -> None: ...
     def __del__(self) -> None: ...
     def save(
@@ -203,6 +208,7 @@ class TimedAnimation(Animation):
         repeat: bool = ...,
         event_source: TimerBase | None = ...,
         *args,
+        autostart: bool = ...,
         **kwargs
     ) -> None: ...
 
@@ -220,5 +226,6 @@ class FuncAnimation(TimedAnimation):
         save_count: int | None = ...,
         *,
         cache_frame_data: bool = ...,
+        autostart: bool = ...,
         **kwargs
     ) -> None: ...
