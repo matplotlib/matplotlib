@@ -267,7 +267,7 @@ jobs:
 
           # PyQt5 does not have any wheels for ARM on Linux.
           if [[ "${{ matrix.os }}" != 'ubuntu-24.04-arm' ]]; then
-            python -mpip install --upgrade --only-binary :all: pyqt5 &&
+            python -mpip install --upgrade --only-binary :all: pyqt5!=5.15.12 &&
               python -c 'import PyQt5.QtCore' &&
               echo 'PyQt5 is available' ||
               echo 'PyQt5 is not available'
