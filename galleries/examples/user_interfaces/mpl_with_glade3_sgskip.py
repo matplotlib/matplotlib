@@ -4,6 +4,8 @@ Matplotlib with Glade 3
 =======================
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/glade_gtk3_3.24.49.png'
+
 from pathlib import Path
 
 import gi

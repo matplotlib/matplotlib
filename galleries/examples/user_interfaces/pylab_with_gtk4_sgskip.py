@@ -7,6 +7,8 @@ An example of how to use pyplot to manage your figure windows, but modify the
 GUI by accessing the underlying GTK widgets.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/pyplot_gtk4_4.18.6.png'
+
 import matplotlib
 
 matplotlib.use('GTK4Agg')  # or 'GTK4Cairo'

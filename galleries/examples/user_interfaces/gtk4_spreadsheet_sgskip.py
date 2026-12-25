@@ -7,6 +7,8 @@ Example of embedding Matplotlib in an application and interacting with a
 treeview to store data.  Double-click on an entry to update plot data.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/spreadsheet_gtk4_4.18.6.png'
+
 import gi
 
 gi.require_version('Gtk', '4.0')
