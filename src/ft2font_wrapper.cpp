@@ -896,7 +896,7 @@ PyFT2Font_load_glyph(PyFT2Font *self, FT_UInt glyph_index,
         throw py::type_error("flags must be LoadFlags or int");
     }
 
-    self->load_glyph(glyph_index, static_cast<FT_Int32>(flags));
+    self->load_get_and_push_glyph(glyph_index, static_cast<FT_Int32>(flags));
 
     return PyGlyph_from_FT2Font(self);
 }
@@ -1558,7 +1558,7 @@ PyFT2Font_layout(PyFT2Font *self, std::u32string text, LoadFlags flags,
     for (auto &glyph : glyphs) {
         auto ft_object = static_cast<PyFT2Font *>(glyph.ftface->generic.data);
 
-        ft_object->load_glyph(glyph.index, load_flags);
+        ft_object->load_get_and_push_glyph(glyph.index, load_flags);
 
         double prev_kern = 0.0;
         if (prev_advance) {
@@ -1942,7 +1942,7 @@ PYBIND11_MODULE(ft2font, m, py::mod_gil_not_used())
         .def("_render_glyph",
              [](PyFT2Font *self, FT_UInt idx, LoadFlags flags, FT_Render_Mode render_mode) {
                 auto face = self->get_face();
-                FT_CHECK(FT_Load_Glyph, face, idx, static_cast<FT_Int32>(flags));
+                FT_CHECK(load_glyph_with_autohint_fallback, face, idx, static_cast<FT_Int32>(flags));
                 FT_CHECK(FT_Render_Glyph, face->glyph, render_mode);
                 return PyPositionedBitmap{face->glyph};
             })

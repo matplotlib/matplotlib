@@ -63,6 +63,9 @@ inline char const* ft_error_string(FT_Error error) {
     } \
 } (void)0
 
+FT_Error load_glyph_with_autohint_fallback(
+    FT_Face face, FT_UInt glyph_index, FT_Int32 flags);
+
 // the FreeType string rendered into a width, height buffer
 class FT2Image
 {
@@ -134,7 +137,8 @@ class FT2Font
                                  FT_Error &charcode_error,
                                  FT_Error &glyph_error,
                                  std::set<FT_String*> &glyph_seen_fonts);
-    void load_glyph(FT_UInt glyph_index, FT_Int32 flags);
+    void load_get_and_push_glyph(FT_UInt glyph_index, FT_Int32 flags);
+
     std::tuple<long, long> get_width_height();
     std::tuple<long, long> get_bitmap_offset();
     long get_descent();
