@@ -732,6 +732,7 @@ class AxisArtist(martist.Artist):
         self._init_ticks(**kwargs)
         self._init_offsetText(axis_direction)
         self._init_label()
+        self._label_has_position = False
 
         # axis direction
         self._ticklabel_add_angle = 0.
@@ -1031,7 +1032,7 @@ class AxisArtist(martist.Artist):
 
     def _update_label(self, renderer):
         if not self.label.get_visible():
-            return
+            return False
 
         if self._ticklabel_add_angle != self._axislabel_add_angle:
             axislabel_pad = max(
@@ -1055,17 +1056,24 @@ class AxisArtist(martist.Artist):
         xy, angle_tangent = \
             self._axis_artist_helper.get_axislabel_pos_angle(self.axes)
         if xy is None:
-            return
+            draw_default_label = getattr(
+                self._axis_artist_helper,
+                "should_draw_label_when_position_is_none",
+                lambda: True,
+            )()
+            return not self._label_has_position and draw_default_label
 
         angle_label = angle_tangent - 90
 
         x, y = xy
         self.label._ref_angle = angle_label + self._axislabel_add_angle
         self.label.set(x=x, y=y)
+        self._label_has_position = True
+        return True
 
     def _draw_label(self, renderer):
-        self._update_label(renderer)
-        self.label.draw(renderer)
+        if self._update_label(renderer):
+            self.label.draw(renderer)
 
     def set_label(self, s):
         # docstring inherited
@@ -1076,7 +1084,7 @@ class AxisArtist(martist.Artist):
             return
         self._axis_artist_helper.update_lim(self.axes)
         self._update_ticks(renderer)
-        self._update_label(renderer)
+        label_has_position = self._update_label(renderer)
 
         self.line.set_path(self._axis_artist_helper.get_line(self.axes))
         if self.get_axisline_style() is not None:
@@ -1085,10 +1093,12 @@ class AxisArtist(martist.Artist):
         bb = [
             *self.major_ticklabels.get_window_extents(renderer),
             *self.minor_ticklabels.get_window_extents(renderer),
-            self.label.get_window_extent(renderer),
             self.offsetText.get_window_extent(renderer),
             self.line.get_tightbbox(renderer),
         ]
+        if label_has_position:
+            bb.append(self.label.get_window_extent(renderer))
+
         bb = [b for b in bb if b and (b.width != 0 or b.height != 0)]
         if bb:
             _bbox = Bbox.union(bb)

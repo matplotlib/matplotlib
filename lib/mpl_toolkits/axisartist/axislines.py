@@ -92,6 +92,9 @@ class _AxisArtistHelperBase:
     def update_lim(self, axes):
         pass
 
+    def should_draw_label_when_position_is_none(self):
+        return True
+
     def get_nth_coord(self):
         return self.nth_coord
 
@@ -233,6 +236,9 @@ class FloatingAxisArtistHelperRectilinear(_FloatingAxisArtistHelperBase):
         p = data_to_axes.transform([self._value, self._value])
         verts = self._to_xy(0.5, const=p[fixed_coord])
         return (verts, angle) if 0 <= verts[fixed_coord] <= 1 else (None, None)
+
+    def should_draw_label_when_position_is_none(self):
+        return False
 
     def get_tick_transform(self, axes):
         return axes.transData
