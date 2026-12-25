@@ -96,6 +96,11 @@ def do_constrained_layout(fig, h_pad, w_pad,
     layoutgrid : private debugging structure
     """
 
+    if not check_no_zero_ratios(fig):
+        _api.warn_external('constrained_layout not applied because a '
+                           'width or height ratio is zero.')
+        return
+
     renderer = fig._get_renderer()
     # make layoutgrid tree...
     layoutgrids = make_layoutgrids(fig, None, rect=rect)
@@ -243,6 +248,28 @@ def make_layoutgrids_gs(layoutgrids, gs):
                 width_ratios=gs.get_width_ratios(),
                 height_ratios=gs.get_height_ratios())
     return layoutgrids
+
+
+def check_no_zero_ratios(fig):
+    """Check that gridspecs in the layout have no zero ratios."""
+    for sfig in fig.subfigs:
+        if not (_no_zero_ratios(sfig._subplotspec.get_gridspec())
+                and check_no_zero_ratios(sfig)):
+            return False
+    return all(_no_zero_ratios(ax.get_gridspec()) for ax in fig._localaxes)
+
+
+def _no_zero_ratios(gs):
+    # Gridspecs without a figure are not part of the layout; see
+    # make_layoutgrids_gs.
+    while gs is not None and gs.figure is not None:
+        if (0 in gs.get_width_ratios()
+                or 0 in gs.get_height_ratios()):
+            return False
+        subplot_spec = getattr(gs, "_subplot_spec", None)
+        gs = (subplot_spec.get_gridspec()
+              if subplot_spec is not None else None)
+    return True
 
 
 def check_no_collapsed_axes(layoutgrids, fig):
