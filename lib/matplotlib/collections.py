@@ -342,8 +342,7 @@ class Collection(mcolorizer.ColorizingArtist):
             offsets = np.ma.column_stack([xs, ys])
 
         if not transform.is_affine:
-            paths = [transform.transform_path_non_affine(path)
-                     for path in paths]
+            paths = self._transform_paths_non_affine(paths, transform)
             transform = transform.get_affine()
         if not offset_trf.is_affine:
             offsets = offset_trf.transform_non_affine(offsets)
@@ -356,6 +355,9 @@ class Collection(mcolorizer.ColorizingArtist):
             # is probably most efficient at this point.
 
         return transform, offset_trf, offsets, paths
+
+    def _transform_paths_non_affine(self, paths, transform):
+        return [transform.transform_path_non_affine(path) for path in paths]
 
     @artist.allow_rasterization
     def draw(self, renderer):
@@ -1384,6 +1386,31 @@ class PolyCollection(_CollectionWithSizes):
         self._paths = [mpath.Path(xy, cds) if len(xy) else mpath.Path(xy)
                        for xy, cds in zip(verts, codes)]
         self.stale = True
+
+    def _transform_paths_non_affine(self, paths, transform):
+        transformed = super()._transform_paths_non_affine(paths, transform)
+        if not len(self.get_facecolor()) and not self.get_hatch():
+            return transformed
+
+        for index, (original, path) in enumerate(zip(paths, transformed)):
+            codes = path.codes
+            if codes is None or len(codes) < 4 or codes[-1] != mpath.Path.CLOSEPOLY:
+                continue
+
+            vertices = path.vertices[:-1]  # CLOSEPOLY ignores its vertex.
+            if np.isfinite(vertices).all():
+                continue
+
+            # Keep a simple polygon closed when its scale makes vertices
+            # undefined. This applies to polygons made from finite data and
+            # straight segments in a single ring.
+            if (not np.all(codes[1:-1] == mpath.Path.LINETO)
+                    or not np.isfinite(original.vertices).all()):
+                continue
+            vertices = vertices[np.isfinite(vertices).all(axis=1)]
+            if len(vertices) >= 3:
+                transformed[index] = mpath.Path._create_closed(vertices)
+        return transformed
 
 
 class FillBetweenPolyCollection(PolyCollection):
