@@ -1398,6 +1398,7 @@ def test_scalarmappable_to_rgba(bytes):
     expected = x.copy() if bytes else x.astype(np.float32)/255
     expected[0, 0, 3] = 0
     np.testing.assert_almost_equal(sm.to_rgba(xm, bytes=bytes), expected)
+    assert x[0, 0, 3] == 1
     # uint8 masked RGB
     expected[..., 3] = alpha_1
     expected[0, 0, 3] = 0
@@ -1416,6 +1417,7 @@ def test_scalarmappable_to_rgba(bytes):
     expected = (x * 255).astype(np.uint8) if bytes else x.copy()
     expected[0, 0, 3] = 0
     np.testing.assert_almost_equal(sm.to_rgba(xm, bytes=bytes), expected)
+    assert x[0, 0, 3] == 0.5
     # float masked RGB
     expected[..., 3] = alpha_1
     expected[0, 0, 3] = 0
