@@ -137,17 +137,12 @@ def do_constrained_layout(fig, h_pad, w_pad,
                 layoutgrids[fig].update_variables()
                 if check_no_collapsed_axes(layoutgrids, fig):
                     reposition_axes(layoutgrids, fig, renderer, h_pad=h_pad,
-                                    w_pad=w_pad, hspace=hspace, wspace=wspace,
-                                    compress=True)
+                                    w_pad=w_pad, hspace=hspace, wspace=wspace)
                 else:
                     _api.warn_external(warn_collapsed)
 
-                if ((suptitle := fig._suptitle) is not None and
-                        suptitle.get_in_layout() and suptitle._autopos):
-                    x, _ = suptitle.get_position()
-                    suptitle.set_position(
-                        (x, layoutgrids[fig].get_inner_bbox().y1 + h_pad))
-                    suptitle.set_verticalalignment('bottom')
+                compress_move_suplabels(layoutgrids[fig], fig, h_pad, w_pad)
+
         else:
             _api.warn_external(warn_collapsed)
         reset_margins(layoutgrids, fig)
@@ -292,14 +287,65 @@ def compress_fixed_aspect(layoutgrids, fig):
     if gs is None:
         raise ValueError('Cannot do compressed layout if no Axes '
                          'are part of a gridspec.')
-    w = np.sum(extraw) / 2
-    layoutgrids[fig].edit_margin_min('left', w)
-    layoutgrids[fig].edit_margin_min('right', w)
 
-    h = np.sum(extrah) / 2
-    layoutgrids[fig].edit_margin_min('top', h)
-    layoutgrids[fig].edit_margin_min('bottom', h)
+    w = np.sum(extraw)
+    if w > 0:
+        compress_update_figure_margin(layoutgrids, 'left', 'right', fig, gs, w)
+
+    h = np.sum(extrah)
+    if h > 0:
+        compress_update_figure_margin(layoutgrids, 'top', 'bottom', fig, gs, h)
+
     return layoutgrids
+
+
+def compress_update_figure_margin(layoutgrids, todo1, todo2, fig, gs, delta):
+    """
+    Increase figure margins by delta.  todo1 and todo2 are either 'left' and 'right'
+    or 'top' and 'bottom'.  If possible the new total of the figure margin and outer
+    axes margin will be the same on both sides, so the axes are centered in the figure.
+    """
+    # Space for axes decorations
+    axes_outer1 = layoutgrids[gs].get_margins(todo1, 0)
+    axes_outer2 = layoutgrids[gs].get_margins(todo2, -1)
+
+    # Current total margins on each side of figure
+    current1 = layoutgrids[fig].get_margins(todo1, 0) + axes_outer1
+    current2 = layoutgrids[fig].get_margins(todo2, 0) + axes_outer2
+
+    # Aim to make total margin on each side the same size
+    new_target = (current1 + current2 + delta) / 2
+
+    if new_target < current1:
+        layoutgrids[fig].increase_margin(todo2, delta)
+    elif new_target < current2:
+        layoutgrids[fig].increase_margin(todo1, delta)
+    else:
+        # Increase figure margins on both sides so totals match
+        layoutgrids[fig].edit_margin(todo1, new_target - axes_outer1, 0)
+        layoutgrids[fig].edit_margin(todo2, new_target - axes_outer2, 0)
+
+
+def compress_move_suplabels(layoutgrid, fig, h_pad, w_pad):
+    """Move figure level title and labels close to the axes."""
+    for name in ('_suptitle', '_supxlabel', '_supylabel'):
+        suplabel = getattr(fig, name)
+        if suplabel is None or not suplabel.get_in_layout() or not suplabel._autopos:
+            continue
+
+        x, y = suplabel.get_position()
+        match name:
+            case '_suptitle':
+                suplabel.set_position((x, layoutgrid.get_inner_bbox().y1 + h_pad))
+                suplabel.set_verticalalignment('bottom')
+
+            case '_supxlabel':
+                suplabel.set_position((x, layoutgrid.get_inner_bbox().y0 - h_pad))
+                suplabel.set_verticalalignment('top')
+
+            case '_supylabel':
+                suplabel.set_position((layoutgrid.get_inner_bbox().x0 - w_pad, y))
+                suplabel.set_horizontalalignment('right')
 
 
 def get_margin_from_padding(obj, *, w_pad=0, h_pad=0,
@@ -643,7 +689,7 @@ def get_pos_and_bbox(ax, renderer):
 
 
 def reposition_axes(layoutgrids, fig, renderer, *,
-                    w_pad=0, h_pad=0, hspace=0, wspace=0, compress=False):
+                    w_pad=0, h_pad=0, hspace=0, wspace=0):
     """
     Reposition all the Axes based on the new inner bounding box.
     """
@@ -654,7 +700,7 @@ def reposition_axes(layoutgrids, fig, renderer, *,
             bbox=bbox.transformed(trans_fig_to_subfig))
         reposition_axes(layoutgrids, sfig, renderer,
                         w_pad=w_pad, h_pad=h_pad,
-                        wspace=wspace, hspace=hspace, compress=compress)
+                        wspace=wspace, hspace=hspace)
 
     for ax in fig._localaxes:
         if ax.get_subplotspec() is None or not ax.get_in_layout():
@@ -680,11 +726,10 @@ def reposition_axes(layoutgrids, fig, renderer, *,
         offset = {'left': 0, 'right': 0, 'bottom': 0, 'top': 0}
         for nn, cbax in enumerate(ax._colorbars[::-1]):
             if ax == cbax._colorbar_info['parents'][0]:
-                reposition_colorbar(layoutgrids, cbax, renderer,
-                                    offset=offset, compress=compress)
+                reposition_colorbar(layoutgrids, cbax, renderer, offset=offset)
 
 
-def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None, compress=False):
+def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None):
     """
     Place the colorbar in its new place.
 
@@ -698,8 +743,6 @@ def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None, compress=Fa
     offset : array-like
         Offset the colorbar needs to be pushed to in order to
         account for multiple colorbars.
-    compress : bool
-        Whether we're in compressed layout mode.
     """
 
     parents = cbax._colorbar_info['parents']
@@ -717,31 +760,6 @@ def reposition_colorbar(layoutgrids, cbax, renderer, *, offset=None, compress=Fa
     fraction = cbax._colorbar_info['fraction']
     aspect = cbax._colorbar_info['aspect']
     shrink = cbax._colorbar_info['shrink']
-
-    # For colorbars with a single parent in compressed layout,
-    # use the actual visual size of the parent axis after apply_aspect()
-    # has been called. This ensures colorbars align with their parent axes.
-    # This fix is specific to single-parent colorbars where alignment is critical.
-    if compress and len(parents) == 1:
-        from matplotlib.transforms import Bbox
-        # Get the actual parent position after apply_aspect()
-        parent_ax = parents[0]
-        actual_pos = parent_ax.get_position(original=False)
-        # Transform to figure coordinates
-        actual_pos_fig = actual_pos.transformed(fig.transSubfigure - fig.transFigure)
-
-        if location in ('left', 'right'):
-            # For vertical colorbars, use the actual parent bbox height
-            # for colorbar sizing
-            # Keep the pb x-coordinates but use actual y-coordinates
-            pb = Bbox.from_extents(pb.x0, actual_pos_fig.y0,
-                                   pb.x1, actual_pos_fig.y1)
-        elif location in ('top', 'bottom'):
-            # For horizontal colorbars, use the actual parent bbox width
-            # for colorbar sizing
-            # Keep the pb y-coordinates but use actual x-coordinates
-            pb = Bbox.from_extents(actual_pos_fig.x0, pb.y0,
-                                   actual_pos_fig.x1, pb.y1)
 
     cbpos, cbbbox = get_pos_and_bbox(cbax, renderer)
 
