@@ -966,7 +966,14 @@ class AxesImage(_ImageBase):
         )
 
     def get_window_extent(self, renderer=None):
-        x0, x1, y0, y1 = self._extent
+        # An explicit extent is kept as-is. NonUniformImage.get_extent ignores
+        # _extent and reports the coordinate arrays, so only consult it when no
+        # extent was stored. AxesImage.get_extent fills in the array bounds.
+        if self._extent is None:
+            extent = self.get_extent()
+        else:
+            extent = self._extent
+        x0, x1, y0, y1 = extent
         bbox = Bbox.from_extents([x0, y0, x1, y1])
         return bbox.transformed(self.get_transform())
 
