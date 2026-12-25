@@ -139,7 +139,8 @@ def _draw_list_compositing_images(
         def flush_images():
             if len(image_group) == 1:
                 image_group[0].draw(renderer)
-            elif len(image_group) > 1:
+            elif (len(image_group) > 1
+                  and not all(im._can_skip_draw(renderer) for im in image_group)):
                 data, l, b = composite_images(image_group, renderer, mag)
                 if data.size != 0:
                     gc = renderer.new_gc()
@@ -636,6 +637,25 @@ class _ImageBase(mcolorizer.ColorizingArtist):
         """
         raise NotImplementedError('The make_image method must be overridden')
 
+    def _can_skip_draw(self, renderer):
+        """
+        Return whether drawing can be skipped because *renderer* discards it.
+
+        Subclasses that override make_image or _make_image may set state
+        there that the layout reads, such as color limits, so they are always
+        drawn.
+        """
+        if not getattr(renderer, "_drawing_disabled", False):
+            return False
+        # An unscaled norm takes its limits from the first resample,
+        # so we can't skip the first render.
+        if self.get_array().ndim == 2 and not self.norm.scaled():
+            return False
+        # Don't skip if the user has overridden make_image
+        cls = type(self)
+        return all(getattr(getattr(cls, name), "__module__", None) == __name__
+                   for name in ("make_image", "_make_image"))
+
     def _check_unsampled_image(self):
         """
         Return whether the image is better to be drawn unsampled.
@@ -652,6 +672,9 @@ class _ImageBase(mcolorizer.ColorizingArtist):
             return
         # for empty images, there is nothing to draw!
         if self.get_array().size == 0:
+            self.stale = False
+            return
+        if self._can_skip_draw(renderer):
             self.stale = False
             return
         # actually render the image.

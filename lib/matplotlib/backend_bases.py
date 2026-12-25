@@ -151,6 +151,9 @@ class RendererBase:
     * `draw_path_collection`
     * `draw_quad_mesh`
     """
+    # `_draw_disabled()` flag, to allow skipping no-op calculations
+    _drawing_disabled = False
+
     def __init__(self):
         super().__init__()
         self._texmanager = None
@@ -747,7 +750,7 @@ class RendererBase:
                 or meth_name in ["open_group", "close_group"])
         }
 
-        return _setattr_cm(self, **no_ops)
+        return _setattr_cm(self, _drawing_disabled=True, **no_ops)
 
 
 class GraphicsContextBase:
