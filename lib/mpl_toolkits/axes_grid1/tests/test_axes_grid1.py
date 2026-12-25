@@ -779,6 +779,26 @@ def test_removal():
     fig.canvas.draw()
 
 
+@pytest.mark.parametrize("method, shared", [("twinx", "x"), ("twiny", "y")])
+def test_removed_twin_unlinks_shared_axes(method, shared):
+    # Removing a twin has to unlink it from the shared-axes group, like
+    # removing a regular Axes does.  Otherwise it stays a sibling of the host
+    # along the shared axis, and the next limit change is propagated to an
+    # Axes that no longer has a figure.
+    fig = plt.figure()
+    host = host_subplot(111)
+    host.plot([0, 1], [0, 1])
+    twin = getattr(host, method)()
+    twin.remove()
+
+    assert not host._shared_axes[shared].joined(host, twin)
+
+    getattr(host, f"set_{shared}lim")(0, 2)
+    host.margins(0.2)
+    host.autoscale()
+    fig.canvas.draw()
+
+
 @image_comparison(['anchored_locator_base_call.png'], style="mpl20")
 def test_anchored_locator_base_call():
     fig = plt.figure(figsize=(3, 3))
