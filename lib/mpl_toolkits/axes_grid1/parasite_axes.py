@@ -214,7 +214,8 @@ class HostAxesBase:
         return ax
 
     def _remove_any_twin(self, ax):
-        self.parasites.remove(ax)
+        # Also breaks the shared-axes link, like removal of a regular Axes.
+        self.get_figure(root=False)._remove_axes(ax, owners=[self.parasites])
         restore = ["top", "right"]
         if ax._sharex:
             restore.remove("top")

@@ -89,6 +89,19 @@ def test_twin_axes_empty_and_removed():
     plt.subplots_adjust(wspace=0.5, hspace=1)
 
 
+@pytest.mark.parametrize("twin", ["twinx", "twiny", "twin"])
+def test_twin_axes_removed_then_rescaled(twin):
+    fig = plt.figure()
+    host = host_subplot(111, figure=fig)
+    host.plot([0, 1], [0, 1])
+    getattr(host, twin)().remove()
+    host.set_xlim(0, 2)
+    host.set_ylim(0, 2)
+    host.margins(0.2)
+    host.autoscale()
+    fig.canvas.draw()
+
+
 def test_twin_axes_both_with_units():
     host = host_subplot(111)
     host.yaxis.axis_date()
