@@ -1289,6 +1289,22 @@ class TestLogFormatter:
         ax.set_xlim(0.5, 0.9)
         self._sub_labels(ax.xaxis, subs=np.arange(2, 10, dtype=int))
 
+    @pytest.mark.parametrize('formatter', [
+        mticker.LogFormatter, mticker.LogFormatterMathtext])
+    @pytest.mark.parametrize('limits, thresholds, expected', [
+        ((10, 20), (0, 0), [True, False, False]),
+        ((11, 14), (0, 0), [True, False, False]),  # No major tick in view.
+        ((10, 100), (1, 0.4), [True, False, False]),
+        ((10, 14), (1, 0.4), [True, True, True]),
+    ])
+    def test_minor_thresholds(self, formatter, limits, thresholds, expected):
+        fmt = formatter(minor_thresholds=thresholds)
+        fmt.create_dummy_axis()
+        fmt.axis.set_view_interval(*limits)
+        # The coefficients of 11 and 14 round to 1, but only 10 is a power.
+        labels = fmt.format_ticks([10, 11, 14])
+        assert [bool(label) for label in labels] == expected
+
     @pytest.mark.parametrize('val', [1, 10, 100, 1000])
     def test_LogFormatter_call(self, val):
         # test _num_to_string method used in __call__

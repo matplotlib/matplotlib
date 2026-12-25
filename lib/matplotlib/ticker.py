@@ -955,9 +955,9 @@ class LogFormatter(Formatter):
     minor_thresholds logic by using ``minor_thresholds=(np.inf, np.inf)``,
     so that all ticks will be labeled.
 
-    To disable labeling of minor ticks when 'labelOnlyBase' is False,
-    use ``minor_thresholds=(0, 0)``.  This is the default for the
-    "classic" style.
+    To disable labeling of ticks between powers of the base when
+    *labelOnlyBase* is False, use ``minor_thresholds=(0, 0)``.  This is the
+    default for the "classic" style.
 
     Examples
     --------
@@ -1007,8 +1007,13 @@ class LogFormatter(Formatter):
 
         The *locs* parameter is ignored in the present algorithm.
         """
-        if np.isinf(self.minor_thresholds[0]):
+        subset, all_ = self.minor_thresholds
+        if np.isinf(subset):
             self._sublabels = None
+            return
+        if subset == all_ == 0:
+            # Disable minor labels even when no major ticks are in view.
+            self._sublabels = set()
             return
 
         # Handle symlog case:
@@ -1027,7 +1032,7 @@ class LogFormatter(Formatter):
             # It's probably a colorbar with
             # a format kwarg setting a LogFormatter in the manner
             # that worked with 1.5.x, but that doesn't work now.
-            self._sublabels = {1}  # label powers of base
+            self._sublabels = set()  # label only powers of base
             return
 
         b = self._base
@@ -1056,19 +1061,29 @@ class LogFormatter(Formatter):
                         - math.floor(math.nextafter(lmin, -math.inf)))
             numdec = abs(lmax - lmin)
 
-        if numticks > self.minor_thresholds[0]:
+        if numticks > subset:
             # Label only bases
-            self._sublabels = {1}
-        elif numdec > self.minor_thresholds[1]:
-            # Add labels between bases at log-spaced coefficients;
-            # include base powers in case the locations include
-            # "major" and "minor" points, as in colorbar.
+            self._sublabels = set()
+        elif numdec > all_:
+            # Add labels between bases at log-spaced coefficients.
             c = np.geomspace(1, b, int(b)//2 + 1)
             self._sublabels = set(np.round(c))
             # For base 10, this yields (1, 2, 3, 4, 6, 10).
         else:
             # Label all integer multiples of base**n.
             self._sublabels = set(np.arange(1, b + 1))
+
+    def _should_label(self, fx, is_x_decade):
+        # Check for powers of the base separately because other ticks
+        # (e.g. 12 in base 10) can also have a coefficient that rounds to 1.
+        if is_x_decade:
+            return True
+        if self.labelOnlyBase:
+            return False
+        if self._sublabels is None:
+            return True
+        coeff = round(self._base ** (fx - math.floor(fx)))
+        return coeff in self._sublabels
 
     def _num_to_string(self, x, vmin, vmax):
         return self._pprint_val(x, vmax - vmin) if 1 <= x <= 10000 else f"{x:1.0e}"
@@ -1079,16 +1094,8 @@ class LogFormatter(Formatter):
             return '0'
 
         x = abs(x)
-        b = self._base
-        # only label the decades
-        fx = math.log(x) / math.log(b)
-        is_x_decade = _is_close_to_int(fx)
-        exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
-
-        if self.labelOnlyBase and not is_x_decade:
-            return ''
-        if self._sublabels is not None and coeff not in self._sublabels:
+        fx = math.log(x) / math.log(self._base)
+        if not self._should_label(fx, _is_close_to_int(fx)):
             return ''
 
         vmin, vmax = self.axis.get_view_interval()
@@ -1160,15 +1167,9 @@ class LogFormatterMathtext(LogFormatter):
         x = abs(x)
         b = self._base
 
-        # only label the decades
         fx = math.log(x) / math.log(b)
         is_x_decade = _is_close_to_int(fx)
-        exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
-
-        if self.labelOnlyBase and not is_x_decade:
-            return ''
-        if self._sublabels is not None and coeff not in self._sublabels:
+        if not self._should_label(fx, is_x_decade):
             return ''
 
         if is_x_decade:
