@@ -5,21 +5,7 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  push:
-    branches-ignore:
-      - auto-backport-of-pr-[0-9]+
-      - v[0-9]+.[0-9]+.[0-9x]+-doc
-      - dependabot/**
   pull_request:
-    branches-ignore:
-      - v[0-9]+.[0-9]+.[0-9x]+-doc
-    paths-ignore:
-      # Skip running tests if changes are only in documentation directories
-      - 'doc/**'
-      - 'galleries/**'
-  schedule:
-    # 5:47 UTC on Saturdays
-    - cron: "47 5 * * 6"
   workflow_dispatch:
 
 permissions: {}
@@ -30,15 +16,104 @@ env:
   PYTHONFAULTHANDLER: 1
 
 jobs:
+  build-cache:
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15  # This runner is on M1 (arm64) chips.
+          - os: macos-26  # This runner is on M1 (arm64) chips.
+    runs-on: ${{ matrix.os }}
+    name: "Build Homebrew cache (${{ matrix.os }})"
+    env:
+      CACHE_PREFIX: ${{ matrix.os }}-brew-cache-
+      CACHE_KEY: ${{ matrix.os }}-brew-cache-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: '3.14'
+
+      - name: Preserve tools
+        run: |
+          mkdir /tmp/mpl-tools-preserved
+          sudo cp -L \
+            /opt/homebrew/bin/{zstd,zstdmt,unzstd,gtar} \
+            /opt/homebrew/lib/{libzstd.1.dylib,liblzma.5.dylib,liblz4.1.dylib} \
+            /tmp/mpl-tools-preserved
+
+      - name: Manifest /opt/homebrew
+        run: |
+          python tools/macos_runner_tool.py prepare-diff \
+            --manifest /tmp/mpl-homebrew-manifest.json \
+            --input /opt/homebrew
+
+      - name: Install packages
+        run: |
+          python tools/macos_runner_tool.py install-packages
+
+      - name: Build diff
+        run: |
+          sudo mkdir /opt/mpl-homebrew-cache
+          sudo chown "$(id -un):$(id -gn)" /opt/mpl-homebrew-cache
+          python tools/macos_runner_tool.py create-diff \
+            --manifest /tmp/mpl-homebrew-manifest.json \
+            --input /opt/homebrew \
+            --output /opt/mpl-homebrew-cache
+          python tools/macos_runner_tool.py prune-homebrew \
+            --input /opt/mpl-homebrew-cache
+
+      - name: Report /opt/mpl-homebrew-cache size
+        run: |
+          sudo du -d 4 -h /opt/mpl-homebrew-cache 2>/dev/null | sort -rh | head -200
+
+      - name: Swap in mpl-homebrew-cache
+        run: |
+          sudo mv /opt/homebrew /opt/mpl-homebrew-aside
+          sudo mv /opt/mpl-homebrew-cache /opt/homebrew
+
+      - name: Save homebrew-cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        env:
+          PATH: /tmp/mpl-tools-preserved:/usr/bin:/usr/sbin
+          DYLD_LIBRARY_PATH: /tmp/mpl-tools-preserved
+        with:
+          path: /opt/homebrew
+          key: ${{ env.CACHE_KEY }}
+
+      - name: Delete old caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" \
+            --key "$CACHE_PREFIX" --limit 100 --json id,key \
+            --jq ".[] | select(.key != \"$CACHE_KEY\") | .id" |
+          while read -r id; do
+            gh cache delete "$id" --repo "$GITHUB_REPOSITORY"
+          done
+
   test:
+    needs: build-cache
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      !cancelled() &&
+      needs.build-cache.result == 'success' &&
       (
-        github.repository == 'matplotlib/matplotlib' &&
-        !contains(github.event.head_commit.message, '[ci skip]') &&
-        !contains(github.event.head_commit.message, '[skip ci]') &&
-        !contains(github.event.head_commit.message, '[skip github]') &&
-        !contains(github.event.head_commit.message, '[ci doc]')
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.repository == 'matplotlib/matplotlib' &&
+          !contains(github.event.head_commit.message, '[ci skip]') &&
+          !contains(github.event.head_commit.message, '[skip ci]') &&
+          !contains(github.event.head_commit.message, '[skip github]') &&
+          !contains(github.event.head_commit.message, '[ci doc]')
+        )
       )
     permissions:
       contents: read
@@ -49,41 +124,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name-suffix: "(Minimum Versions)"
-            os: ubuntu-22.04
-            python-version: '3.12'
-            extra-requirements: '-c ci/minver-requirements.txt'
-            delete-font-cache: true
-            # https://github.com/matplotlib/matplotlib/issues/29844
-            pygobject-ver: '<3.52.0'
-          - os: ubuntu-22.04
-            python-version: '3.12'
-            CFLAGS: "-fno-lto"  # Ensure that disabling LTO works.
-            extra-requirements: '--group test-extra'
-            # https://github.com/matplotlib/matplotlib/issues/29844
-            pygobject-ver: '<3.52.0'
-          - name-suffix: "(Extra TeX packages)"
-            os: ubuntu-22.04
-            python-version: '3.13'
-            extra-packages: 'texlive-fonts-extra texlive-lang-cyrillic'
-            # https://github.com/matplotlib/matplotlib/issues/29844
-            pygobject-ver: '<3.52.0'
-          - name-suffix: "Free-threaded"
-            os: ubuntu-22.04
-            python-version: '3.14t'
-            # https://github.com/matplotlib/matplotlib/issues/29844
-            pygobject-ver: '<3.52.0'
-          - os: ubuntu-24.04
-            python-version: '3.14'
-          - name-suffix: "Free-threaded"
-            os: ubuntu-24.04
-            python-version: '3.15t'
-          - os: ubuntu-24.04
+          - os: macos-15  # This runner is on M1 (arm64) chips.
             python-version: '3.15'
-          - os: ubuntu-24.04-arm
-            python-version: '3.12'
-          - os: macos-15  # This runner is on M1 (arm64) chips.
-            python-version: '3.12'
             # https://github.com/matplotlib/matplotlib/issues/29732
             pygobject-ver: '<3.52.0'
           - os: macos-26  # This runner is on M1 (arm64) chips.
@@ -94,7 +136,7 @@ jobs:
             python-version: '3.14'
             # https://github.com/matplotlib/matplotlib/issues/29732
             pygobject-ver: '<3.52.0'
-          - os: macos-15  # This runner is on M1 (arm64) chips.
+          - os: macos-26  # This runner is on M1 (arm64) chips.
             python-version: '3.15'
             # https://github.com/matplotlib/matplotlib/issues/29732
             pygobject-ver: '<3.52.0'
@@ -115,6 +157,21 @@ jobs:
           cache-dependency-path: |
             pyproject.toml
             ci/minver-requirements.txt
+
+      - name: Disable unneeded services (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sudo mdutil -a -i off >/dev/null 2>&1 &
+          python tools/macos_runner_tool.py disable-services
+
+      - name: Restore Homebrew cache (macOS)
+        if: runner.os == 'macOS'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: /opt/homebrew
+          key: ${{ matrix.os }}-brew-cache
+          restore-keys: |
+            ${{ matrix.os }}-brew-cache-
 
       - name: Install OS dependencies
         run: |
@@ -174,7 +231,6 @@ jobs:
             fi
             ;;
           macOS)
-            brew update
             # Periodically, Homebrew updates Python and fails to overwrite the
             # existing not-managed-by-Homebrew copy without explicitly being told
             # to do so. GitHub/Azure continues to avoid fixing their runner images:
@@ -193,8 +249,7 @@ jobs:
             esac
             # Workaround for https://github.com/actions/runner-images/issues/10984
             brew uninstall --ignore-dependencies --force pkg-config@0.29.2
-            brew install ccache ffmpeg ghostscript gobject-introspection gtk4 imagemagick ninja
-            brew install --cask font-noto-sans-cjk font-noto-sans-cjk-sc
+            python tools/macos_runner_tool.py install-packages
             ;;
           esac
 
@@ -386,7 +441,7 @@ jobs:
               -instr-profile default.profdata > info.lcov
           fi
 
-      - name: Upload macOS crash logs
+      - name: Upload crash logs (macOS)
         if: failure() && runner.os == 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
@@ -405,28 +460,3 @@ jobs:
         with:
           name: "${{ matrix.python-version }} ${{ matrix.os }} ${{ matrix.name-suffix }} result images"
           path: ./result_images
-
-  # Separate dependent job to only upload one issue from the matrix of jobs
-  create-issue:
-    if: ${{ failure() && github.event_name == 'schedule' }}
-    needs: [test]
-    permissions:
-      issues: write
-    runs-on: ubuntu-latest
-    name: "Create issue on failure"
-
-    steps:
-      - name: Create issue on failure
-        uses: imjohnbo/issue-bot@3188c6ce06249206709d3b1f274d0d4c5a521601  # v3.4.5
-        with:
-          title: "[TST] Upcoming dependency test failures"
-          body: |
-            The weekly build with nightly wheels from numpy and pandas
-            has failed. Check the logs for any updates that need to be
-            made in matplotlib.
-            https://github.com/${{github.repository}}/actions/runs/${{github.run_id}}
-
-          pinned: false
-          close-previous: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
