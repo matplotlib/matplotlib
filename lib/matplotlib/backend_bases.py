@@ -3358,7 +3358,10 @@ class NavigationToolbar2:
         # to the edge of the Axes bbox in the other dimension. To do that we
         # store the orientation of the colorbar for later.
         parent_ax = axes[0]
-        if hasattr(parent_ax, "_colorbar"):
+        # "_colorbar" is set on the Axes when a colorbar is created. Not all
+        # colorbar types have an "orientation" (e.g. BivarColorbar does not).
+        if hasattr(parent_ax, "_colorbar") and hasattr(parent_ax._colorbar,
+                                                       "orientation"):
             cbar = parent_ax._colorbar.orientation
         else:
             cbar = None
