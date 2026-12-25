@@ -9222,6 +9222,20 @@ def test_box_aspect_custom_position():
     assert_array_equal(bb1.extents, bb2.extents)
 
 
+def test_box_aspect_adjustable_box_auto_aspect():
+    # gh-32782: set_adjustable("box") after set_box_aspect, with the
+    # default aspect="auto", raised TypeError at draw time.
+    fig, ax = plt.subplots()
+    ax.set_box_aspect(1)
+    ax.set_adjustable("box")
+    fig.canvas.draw()
+    # The fixed box aspect still determines the Axes box.
+    bb = ax.get_position()
+    fig_bb = fig.get_window_extent()
+    assert bb.height * fig_bb.height == pytest.approx(
+        bb.width * fig_bb.width)
+
+
 def test_bbox_aspect_axes_init():
     # Test that box_aspect can be given to axes init and produces
     # all equal square axes.
