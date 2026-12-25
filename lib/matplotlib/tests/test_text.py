@@ -1313,7 +1313,7 @@ def test_text_skips_bitmaps():
     # This font contains a bitmap strike at 25px = 18pt @ 100dpi. As we don't support
     # bitmap strikes, they would previously appear empty (though actually rendered at
     # the wrong scale and location.)
-    font = Path('lib/matplotlib/tests/data/mpltest.ttf')
+    font = Path(__file__).parent / 'data/mpltest.ttf'
     fig = plt.figure(figsize=(2, 1))
     fig.text(0.5, 0.5, 'ABCDE',
              horizontalalignment='center', verticalalignment='center',
