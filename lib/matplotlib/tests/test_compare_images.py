@@ -1,11 +1,14 @@
 from pathlib import Path
+import os
 import shutil
+import tempfile
 
 import numpy as np
 import pytest
 from pytest import approx
 
 from matplotlib import _image
+import matplotlib.pyplot as plt
 from matplotlib.testing.compare import compare_images
 from matplotlib.testing.decorators import _image_directories
 from matplotlib.testing.exceptions import ImageComparisonFailure
@@ -98,3 +101,26 @@ def test_invalid_input():
     with pytest.raises(ImageComparisonFailure,
                        match=r'expected size: \(16, 16, 4\) actual size \(16, 16, 3\)'):
         _image.calculate_rms_and_diff(img, img[:, :, :3])
+
+
+def test_force_convert():
+    def render_box(expected: Path, actual: Path, color: str) -> None:
+        fig, ax = plt.subplots(figsize=(2, 2))
+        ax.bar([0], [1], color=color)
+        ax.set_axis_off()
+        fig.savefig(expected, format="svg")
+        os.utime(expected, (0, 0))
+        fig.savefig(actual, format="svg")
+        plt.close(fig)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        expected = Path(tmpdir) / "expected.svg"
+        actual = Path(tmpdir) / "actual.svg"
+
+        render_box(expected, actual, "red")
+        assert compare_images(expected, actual, tol=0, in_decorator=True) is None
+        render_box(expected, actual, "green")
+
+        # At this point, "expected_svg.png" is stale and red. All other files are green.
+        # compare_images() should perform a force re-convert. See #32675
+        assert compare_images(expected, actual, tol=0, in_decorator=True) is None
