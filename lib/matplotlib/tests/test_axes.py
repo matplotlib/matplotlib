@@ -1339,6 +1339,20 @@ def test_fill_between_interpolate():
                      interpolate=True)
 
 
+@pytest.mark.parametrize("method, expected", [
+    ("fill_between", (0.5, 5.5, 0, 1)),
+    ("fill_betweenx", (0, 1, 0.5, 5.5)),
+])
+def test_fill_between_interpolate_autoscale(method, expected):
+    # Both filled regions extend beyond the samples selected by where.
+    t = np.arange(7)
+    f = np.array([-1, 1, 1, -1, 1, 1, -1])
+    fig, ax = plt.subplots()
+    ax.margins(0)
+    getattr(ax, method)(t, f, where=f > 0, interpolate=True)
+    assert_allclose(ax.axis(), expected)
+
+
 @image_comparison(['fill_between_interpolate_decreasing.png'],
                   style='mpl20', remove_text=True)
 def test_fill_between_interpolate_decreasing():
