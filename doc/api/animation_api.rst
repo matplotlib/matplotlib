@@ -46,6 +46,16 @@ See :ref:`ani_writer_classes` below for details about what movie formats are
 supported.
 
 
+Playback control
+----------------
+
+Animations can be paused and resumed with the following methods:
+
+.. automethod:: matplotlib.animation.Animation.pause
+
+.. automethod:: matplotlib.animation.Animation.resume
+
+
 .. _func-animation:
 
 ``FuncAnimation``
