@@ -6660,6 +6660,8 @@ or pandas.DataFrame
                                       ●╶───╴●
                           (X[j], Y[i])       (X[j+1], Y[i])
 
+            Categorical dtypes *must* use this specification.
+
             *X* and *Y* may also be 2D arrays, which enables specifying arbitrary
             quadrilaterals::
 
@@ -6887,6 +6889,8 @@ or pandas.DataFrame
                                       │     │
                                       ●╶───╴●
                           (X[j], Y[i])       (X[j+1], Y[i])
+
+            Categorical dtypes *must* use this specification.
 
             *X* and *Y* may also be 2D arrays, which enables specifying arbitrary
             quadrilaterals::
