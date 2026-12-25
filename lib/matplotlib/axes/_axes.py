@@ -85,6 +85,14 @@ class _GroupedBarReturn:
         [b.remove() for b in self.bar_containers]
 
 
+def _bar_label_center_coords(renderer, bar):
+    return (
+        mtransforms.Bbox.intersection(
+            bar.get_window_extent(renderer), bar.get_clip_box()
+        ) or mtransforms.Bbox.null()
+    )
+
+
 @_docstring.interpd
 class Axes(_AxesBase):
     """
@@ -2907,11 +2915,8 @@ class Axes(_AxesBase):
 
             if label_type == "center":
                 xy = (0.5, 0.5)
-                kwargs["xycoords"] = (
-                    lambda r, b=bar:
-                        mtransforms.Bbox.intersection(
-                            b.get_window_extent(r), b.get_clip_box()
-                        ) or mtransforms.Bbox.null()
+                kwargs["xycoords"] = functools.partial(
+                    _bar_label_center_coords, bar=bar
                 )
             else:  # edge
                 if orientation == "vertical":
