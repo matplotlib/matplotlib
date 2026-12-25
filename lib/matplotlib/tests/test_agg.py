@@ -248,6 +248,40 @@ def test_chunksize_does_not_modify_path():
     np.testing.assert_array_equal(path.vertices, vertices)
 
 
+@pytest.mark.parametrize("npts", [200, 211, 300, 1001])
+@pytest.mark.parametrize("with_codes", [False, True])
+def test_chunksize_keeps_all_segments(npts, with_codes):
+    # Chunks must have at most agg.path.chunksize vertices and together
+    # contain every segment of the input path.
+    renderer = RendererAgg(10, 10, 72)
+    chunks = []
+
+    class Recorder:
+        def draw_path(self, gc, path, transform, rgbFace):
+            chunks.append(path)
+
+    renderer._renderer = Recorder()
+    vertices = np.column_stack([np.arange(npts), np.arange(npts) % 2])
+    codes = None
+    if with_codes:
+        codes = np.full(npts, Path.LINETO, dtype=Path.code_type)
+        codes[0] = Path.MOVETO
+    with rc_context({'agg.path.chunksize': 101}):
+        renderer.draw_path(renderer.new_gc(), Path(vertices, codes),
+                           IdentityTransform())
+    assert len(chunks) > 1
+    for chunk in chunks:
+        assert len(chunk.vertices) <= 101
+        if with_codes:
+            assert chunk.codes[0] == Path.MOVETO
+            assert (chunk.codes[1:] == Path.LINETO).all()
+    for prev, chunk in zip(chunks[:-1], chunks[1:]):
+        np.testing.assert_array_equal(prev.vertices[-1], chunk.vertices[0])
+    np.testing.assert_array_equal(
+        np.concatenate([chunks[0].vertices] + [c.vertices[1:] for c in chunks[1:]]),
+        vertices)
+
+
 @pytest.mark.backend('Agg')
 def test_jpeg_dpi():
     # Check that dpi is set correctly in jpg files.
