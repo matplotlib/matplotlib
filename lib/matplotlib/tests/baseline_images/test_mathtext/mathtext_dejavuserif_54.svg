@@ -6,11 +6,11 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-03-12T18:23:44.902951</dc:date>
+    <dc:date>2026-12-16T13:37:41.680903</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
-      <dc:title>Matplotlib v3.11.0.dev2071+g094de868c8, https://matplotlib.org/</dc:title>
+      <dc:title>Matplotlib v3.12.0.dev1029+gc9be5e627.d20261216, https://matplotlib.org/</dc:title>
      </cc:Agent>
     </dc:creator>
    </cc:Work>
@@ -30,7 +30,7 @@ z
   </g>
   <g id="text_1">
    <!-- $\left(\frac{{\partial }^{2}}{\partial {x}^{2}}+\frac{{\partial }^{2}}{\partial {y}^{2}}\right){|\varphi \left(x+iy\right)|}^{2}=0$ -->
-   <g transform="translate(117.42 29.1) scale(0.12 -0.12)">
+   <g transform="translate(117.42 29.88) scale(0.12 -0.12)">
     <defs>
      <path id="STIXSizeTwoSym-Regular-4" d="M 3219 -1555 
 L 3219 -1786 
@@ -299,43 +299,43 @@ Q 2797 -91 2034 -91
 z
 " transform="scale(0.015625)"/>
     </defs>
-    <use xlink:href="#STIXSizeTwoSym-Regular-4" transform="translate(0 -39.648125) scale(0.898161)"/>
-    <use xlink:href="#DejaVuSerif-8c3" transform="translate(80.149567 35.722813) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(116.981683 64.632812) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-8c3" transform="translate(59.149567 -49.1575) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-Italic-5b" transform="translate(95.345856 -49.1575) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(137.790782 -20.2475) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-e" transform="translate(195.997569 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-8c3" transform="translate(326.001475 35.722813) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(362.833592 64.632812) scale(0.49)"/>
-    <use xlink:href="#DejaVuSerif-8c3" transform="translate(305.001475 -49.1575) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-Italic-5c" transform="translate(341.197764 -49.1575) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(383.71105 -20.2475) scale(0.49)"/>
-    <use xlink:href="#STIXSizeTwoSym-Regular-5" transform="translate(422.952993 -39.648125) scale(0.898161)"/>
-    <use xlink:href="#DejaVuSerif-5f" transform="translate(477.559011 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-Italic-33e" transform="translate(511.250417 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-b" transform="translate(581.269949 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-Italic-5b" transform="translate(620.283621 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-e" transform="translate(695.644949 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-Italic-4c" transform="translate(798.398855 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-Italic-5c" transform="translate(830.381277 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-c" transform="translate(886.875417 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-5f" transform="translate(925.889089 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(960.488821 41.794687) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-20" transform="translate(1026.585012 0.494687)"/>
-    <use xlink:href="#DejaVuSerif-13" transform="translate(1129.338918 0.494687)"/>
-    <path d="M 59.149567 22.369687 
-L 59.149567 28.619687 
-L 170.782725 28.619687 
-L 170.782725 22.369687 
-L 59.149567 22.369687 
+    <use xlink:href="#STIXSizeTwoSym-Regular-4" transform="translate(0 -33.648125) scale(0.898161)"/>
+    <use xlink:href="#DejaVuSerif-8c3" transform="translate(80.149567 41.722813) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(116.981683 70.632812) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-8c3" transform="translate(59.149567 -43.1575) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-Italic-5b" transform="translate(95.345856 -43.1575) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(137.790782 -14.2475) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-e" transform="translate(195.997569 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-8c3" transform="translate(326.001475 41.722813) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(362.833592 70.632812) scale(0.49)"/>
+    <use xlink:href="#DejaVuSerif-8c3" transform="translate(305.001475 -43.1575) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-Italic-5c" transform="translate(341.197764 -43.1575) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(383.71105 -14.2475) scale(0.49)"/>
+    <use xlink:href="#STIXSizeTwoSym-Regular-5" transform="translate(422.952993 -33.648125) scale(0.898161)"/>
+    <use xlink:href="#DejaVuSerif-5f" transform="translate(477.559011 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-Italic-33e" transform="translate(511.250417 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-b" transform="translate(581.269949 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-Italic-5b" transform="translate(620.283621 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-e" transform="translate(695.644949 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-Italic-4c" transform="translate(798.398855 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-Italic-5c" transform="translate(830.381277 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-c" transform="translate(886.875417 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-5f" transform="translate(925.889089 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(960.488821 41.450937) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-20" transform="translate(1026.585012 0.150937)"/>
+    <use xlink:href="#DejaVuSerif-13" transform="translate(1129.338918 0.150937)"/>
+    <path d="M 59.149567 28.369687 
+L 59.149567 34.619687 
+L 170.782725 34.619687 
+L 170.782725 28.369687 
+L 59.149567 28.369687 
 z
 "/>
-    <path d="M 305.001475 22.369687 
-L 305.001475 28.619687 
-L 416.702993 28.619687 
-L 416.702993 22.369687 
-L 305.001475 22.369687 
+    <path d="M 305.001475 28.369687 
+L 305.001475 34.619687 
+L 416.702993 34.619687 
+L 416.702993 28.369687 
+L 305.001475 28.369687 
 z
 "/>
    </g>

@@ -1092,9 +1092,9 @@ class DejaVuSerifFontConstants(FontConstantsBase):
     num3 = 970.752 / _x_height
     denom1 = 1548.29 / _x_height
     denom2 = 768 / _x_height
-    # These come from the same TeX table, scaled by Em size so they are in multiples of
-    # design size.
-    axis_height = 512 / 2048
+    # The TeX table's axis height (512 / 2048) is not where the font's minus sign sits
+    # (its centre is at 642 / 2048), so fraction bars would end up below the minus.
+    # Leave axis_height unset to fall back to the centre of the minus sign.
 
 
 class DejaVuSansFontConstants(FontConstantsBase):
@@ -1113,9 +1113,9 @@ class DejaVuSansFontConstants(FontConstantsBase):
     num3 = 970.752 / _x_height
     denom1 = 1548.29 / _x_height
     denom2 = 768 / _x_height
-    # These come from the same TeX table, scaled by Em size so they are in multiples of
-    # design size.
-    axis_height = 512 / 2048
+    # The TeX table's axis height (512 / 2048) is not where the font's minus sign sits
+    # (its centre is at 642 / 2048), so fraction bars would end up below the minus.
+    # Leave axis_height unset to fall back to the centre of the minus sign.
 
 
 class Node:
