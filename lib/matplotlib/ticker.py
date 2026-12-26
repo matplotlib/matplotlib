@@ -285,6 +285,30 @@ class Formatter(TickHelper):
         """
         return self.format_data(value)
 
+    def _get_cursor_precision(self, value):
+        """Return the significant digits needed to resolve a one-pixel step."""
+        if getattr(self.axis, "__name__", "") in ["xaxis", "yaxis"]:
+            if self.axis.__name__ == "xaxis":
+                axis_trf = self.axis.axes.get_xaxis_transform()
+                point, offsets, index = (value, 0), [[-1, 0], [1, 0]], 0
+            else:  # yaxis
+                axis_trf = self.axis.axes.get_yaxis_transform()
+                point, offsets, index = (0, value), [[0, -1], [0, 1]], 1
+            screen_xy = axis_trf.transform(point)
+            # On log scales one neighbor can overflow near the float limit.
+            with np.errstate(over='ignore'):
+                neighbors = axis_trf.inverted().transform(screen_xy + offsets)
+                steps = abs(neighbors[:, index] - value)
+            steps = steps[np.isfinite(steps)]
+            if not steps.size:
+                return 6  # Default precision for %g.
+            delta = steps.max()
+        else:
+            # Rough approximation: no more than 1e4 divisions.
+            a, b = self.axis.get_view_interval()
+            delta = abs(b - a) / 1e4
+        return cbook._g_sig_digits(value, delta)
+
     def get_offset(self):
         return ''
 
@@ -728,25 +752,7 @@ class ScalarFormatter(Formatter):
         if isinstance(value, Integral):
             fmt = "%d"
         else:
-            if getattr(self.axis, "__name__", "") in ["xaxis", "yaxis"]:
-                if self.axis.__name__ == "xaxis":
-                    axis_trf = self.axis.axes.get_xaxis_transform()
-                    axis_inv_trf = axis_trf.inverted()
-                    screen_xy = axis_trf.transform((value, 0))
-                    neighbor_values = axis_inv_trf.transform(
-                        screen_xy + [[-1, 0], [+1, 0]])[:, 0]
-                else:  # yaxis:
-                    axis_trf = self.axis.axes.get_yaxis_transform()
-                    axis_inv_trf = axis_trf.inverted()
-                    screen_xy = axis_trf.transform((0, value))
-                    neighbor_values = axis_inv_trf.transform(
-                        screen_xy + [[0, -1], [0, +1]])[:, 1]
-                delta = abs(neighbor_values - value).max()
-            else:
-                # Rough approximation: no more than 1e4 divisions.
-                a, b = self.axis.get_view_interval()
-                delta = (b - a) / 1e4
-            fmt = f"%-#.{cbook._g_sig_digits(value, delta)}g"
+            fmt = f"%-#.{self._get_cursor_precision(value)}g"
         return self._format_maybe_minus_and_locale(fmt, value)
 
     def format_data(self, value):
@@ -1102,7 +1108,14 @@ class LogFormatter(Formatter):
 
     def format_data_short(self, value):
         # docstring inherited
-        return ('%-12g' % value).rstrip()
+        if value is np.ma.masked:
+            return ""
+        # Nonpositive values have no screen position on a pure log scale.
+        if (getattr(self.axis, "__name__", "") not in ("xaxis", "yaxis")
+                or not math.isfinite(value)
+                or (value <= 0 and self.axis.get_scale() == "log")):
+            return f"{value:g}"
+        return f"{value:.{self._get_cursor_precision(value)}g}"
 
     def _pprint_val(self, x, d):
         # If the number is not too big and it's an int, format it as an int.
