@@ -4587,6 +4587,18 @@ def test_violinplot_pandas_series(fig_test, fig_ref, pd):
     fig_ref.subplots().violinplot([s1.values, s2.values, s3.values])
 
 
+@check_figures_equal()
+def test_violinplot_pandas_series_positions_and_widths(fig_test, fig_ref, pd):
+    data = [[1, 2, 3, 4], [2, 3, 5, 6], [1, 4, 4, 8]]
+    positions = [1, 3, 7]
+    widths = [0.3, 0.5, 0.7]
+    index = [9, 8, 7]
+    fig_test.subplots().violinplot(
+        data, positions=pd.Series(positions, index=index),
+        widths=pd.Series(widths, index=index))
+    fig_ref.subplots().violinplot(data, positions=positions, widths=widths)
+
+
 def test_manage_xticks():
     _, ax = plt.subplots()
     ax.set_xlim(0, 4)
