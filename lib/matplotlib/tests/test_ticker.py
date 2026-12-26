@@ -1236,6 +1236,42 @@ class TestLogFormatter:
         assert fmt.format_data(value) == long
         assert fmt.format_data_short(value) == short
 
+    @pytest.mark.parametrize('limits', [(1, 10), (1.23454, 1.23456)])
+    def test_cursor_precision(self, limits):
+        fig, ax = plt.subplots()
+        ax.set_xscale('log')
+        ax.set_xlim(*limits)
+        # Convert adjacent screen pixels to data coordinates (issue #28057).
+        x = round(ax.bbox.x0 + ax.bbox.width / 2)
+        pixels = [(x, 0), (x + 1, 0)]
+        left, right = ax.transData.inverted().transform(pixels)[:, 0]
+        fmt = ax.xaxis.get_major_formatter().format_data_short
+        assert fmt(left) != fmt(right)
+
+    def test_cursor_zoom_out(self):
+        fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
+        ax.set_xscale('log')
+        fmt = ax.xaxis.get_major_formatter().format_data_short
+        ax.set_xlim(1.23454, 1.23456)
+        assert fmt(1.23455123) == '1.23455123'
+        ax.set_xlim(1, 10)
+        assert fmt(1.23455123) == '1.235'
+
+    def test_cursor_log_overflow(self):
+        fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
+        ax.set_xscale('log')
+        ax.set_xlim(1e300, 1.79e308)
+        # The pixel to the right is beyond the largest finite float.
+        fmt = ax.xaxis.get_major_formatter().format_data_short
+        assert fmt(1.789123e308) == '1.79e+308'
+
+    def test_cursor_nonpositive(self):
+        fig, ax = plt.subplots()
+        ax.set_xscale('log', nonpositive='mask')
+        fmt = ax.xaxis.get_major_formatter().format_data_short
+        assert fmt(0) == '0'
+        assert fmt(-1) == '-1'
+
     def _sub_labels(self, axis, subs=()):
         """Test whether locator marks subs to be labeled."""
         fmt = axis.get_minor_formatter()
