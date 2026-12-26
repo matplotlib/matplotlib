@@ -9375,6 +9375,10 @@ such objects
         elif len(widths) != N:
             raise ValueError(datashape_message.format("widths"))
 
+        # Drop any pandas index, so that the code below works by position, not label.
+        positions = np.asanyarray(positions)
+        widths = np.asanyarray(widths)
+
         # For usability / better error message:
         # Validate that datetime-like positions have timedelta-like widths.
         # Checking only the first element is good enough for standard misuse cases
