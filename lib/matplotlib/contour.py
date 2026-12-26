@@ -1072,6 +1072,16 @@ class ContourSet(mcoll.Collection):
         except AttributeError:
             pass
 
+        # MaxNLocator treats a limit within round-off of a tick as lying on it,
+        # so its outermost ticks can fall just inside the data range.  Add one
+        # more step there, so that all of the data is covered.
+        if (isinstance(self.locator, ticker.MaxNLocator)
+                and not self.logscale and len(lev) > 1):
+            if lev[0] > self.zmin:
+                lev = np.concatenate([[2 * lev[0] - lev[1]], lev])
+            if lev[-1] < self.zmax:
+                lev = np.concatenate([lev, [2 * lev[-1] - lev[-2]]])
+
         # Trim excess levels the locator may have supplied.
         under = np.nonzero(lev < self.zmin)[0]
         i0 = under[-1] if len(under) else 0
