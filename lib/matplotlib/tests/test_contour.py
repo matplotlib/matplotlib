@@ -1005,3 +1005,12 @@ def test_contour_set_data_rejects_style_kwargs(kwargs):
 ])
 def test_contour_set_data_rejects_bad_data(args):
     _assert_set_data_rejects((TypeError, ValueError), None, args)
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_contourf_auto_levels_cover_data(sign):
+    # Regression test for gh-21382.
+    z = sign * np.array([[0, 0, 2], [0, 0, 1], [2, 1, -1.7e-13]])
+    cs = plt.figure().subplots().contourf(z)
+    assert cs.levels[0] <= z.min()
+    assert cs.levels[-1] >= z.max()
