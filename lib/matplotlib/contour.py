@@ -1033,6 +1033,23 @@ class ContourSet(mcoll.Collection):
             label.set_color(self.labelMappable.to_rgba(cv))
         super().changed()
 
+    def set_color(self, c):
+        """
+        Set the color(s) of the contour set.
+
+        For unfilled contours (``filled=False``), only the contour line color
+        (edgecolor) is set, keeping the facecolor as ``'none'``. For filled
+        contours (``filled=True``), this delegates to `.Collection.set_color`.
+
+        Parameters
+        ----------
+        c : :mpltype:`color` or list of :mpltype:`color` or None
+        """
+        if not self.filled:
+            self.set_edgecolor(c)
+        else:
+            super().set_color(c)
+
     def _ensure_locator_exists(self, N):
         """
         Set a locator on this ContourSet if it's not already set.

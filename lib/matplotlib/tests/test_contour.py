@@ -1005,3 +1005,52 @@ def test_contour_set_data_rejects_style_kwargs(kwargs):
 ])
 def test_contour_set_data_rejects_bad_data(args):
     _assert_set_data_rejects((TypeError, ValueError), None, args)
+
+
+def test_contour_set_color():
+    x, y = np.meshgrid(np.linspace(-2, 2, 10), np.linspace(-2, 2, 10))
+    z = np.exp(-(x**2 + y**2))
+
+    fig, ax = plt.subplots()
+    cs = ax.contour(x, y, z)
+    fig.canvas.draw()
+    mapped_ec = cs.get_edgecolor().copy()
+
+    # Setting color on unfilled contours only updates edgecolors, never facecolors.
+    cs.set_color('k')
+    fig.canvas.draw()
+    assert cs.get_facecolor().size == 0
+    assert_array_equal(cs.get_edgecolor(), [[0, 0, 0, 1]])
+
+    cs.set_color(['r', 'b'])
+    fig.canvas.draw()
+    assert cs.get_facecolor().size == 0
+    assert_array_equal(cs.get_edgecolor(), [[1, 0, 0, 1], [0, 0, 1, 1]])
+
+    # Resetting to None restores colormapped contour lines without filling.
+    cs.set_color(None)
+    fig.canvas.draw()
+    assert cs.get_facecolor().size == 0
+    assert_array_almost_equal(cs.get_edgecolor(), mapped_ec)
+
+    # Calling set(color=...) also keeps unfilled contours unfilled.
+    cs.set(color='g')
+    fig.canvas.draw()
+    assert cs.get_facecolor().size == 0
+    assert_array_equal(cs.get_edgecolor(), [mpl.colors.to_rgba('g')])
+
+    # Filled contours continue delegating to Collection.set_color.
+    csf = ax.contourf(x, y, z)
+    csf.set_color('k')
+    fig.canvas.draw()
+    assert csf.get_facecolor().size > 0
+    assert_array_equal(csf.get_edgecolor(), [[0, 0, 0, 1]])
+    assert_array_equal(csf.get_hatchcolor(), [[0, 0, 0, 1]])
+
+
+@check_figures_equal()
+def test_contour_set_color_matches_set_edgecolor(fig_test, fig_ref):
+    x, y = np.meshgrid(np.linspace(-2, 2, 15), np.linspace(-2, 2, 15))
+    z = np.exp(-(x**2 + y**2)) - np.exp(-((x - 1)**2 + (y - 1)**2))
+    fig_test.subplots().contour(x, y, z).set_color('k')
+    fig_ref.subplots().contour(x, y, z).set_edgecolor('k')
