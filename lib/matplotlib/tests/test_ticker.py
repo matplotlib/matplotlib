@@ -579,6 +579,23 @@ class TestLogitLocator:
         assert vmin2 == vmin
         assert vmin2 < vmax2 < 1
 
+    def test_nonsingular_tiny_minpos(self):
+        loc = mticker.LogitLocator()
+        loc.create_dummy_axis(minpos=1e-20)
+        vmin, vmax = loc.nonsingular(1e-20, 1.0)
+        assert vmin == 1e-20
+        assert vmax < 1.0
+        ticks = loc.tick_values(1e-20, 1.0)
+        assert len(ticks) > 0
+        assert np.all((ticks > 0) & (ticks < 1))
+
+        vmin_eq, vmax_eq = loc.nonsingular(1e-20, 1e-20)
+        assert 0 < vmin_eq < vmax_eq < 1
+
+        tiny = np.nextafter(0.0, 1.0)
+        vmin_tiny, vmax_tiny = loc.nonsingular(tiny, tiny)
+        assert 0 < vmin_tiny < vmax_tiny < 1
+
 
 class TestFixedLocator:
     def test_set_params(self):

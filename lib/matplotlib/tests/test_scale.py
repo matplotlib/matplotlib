@@ -1,4 +1,5 @@
 import copy
+import math
 
 import matplotlib.pyplot as plt
 from matplotlib.scale import (
@@ -497,3 +498,30 @@ def test_val_in_range_array():
     out = mscale._scale_mapping['log'](axis=None).val_in_range(
         np.array([[1.0, -1.0], [0.5, np.nan]]))
     np.testing.assert_array_equal(out, [[True, False], [True, False]])
+
+
+def test_logit_limit_range_for_scale_tiny_minpos():
+    scale = mscale.LogitScale(axis=None)
+    vmin, vmax = scale.limit_range_for_scale(1e-20, 1.0, 1e-20)
+    assert vmin == 1e-20
+    assert vmax < 1.0
+    assert vmax == np.nextafter(1.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    "y",
+    [
+        [1e-20, 0.5, 1.0],
+        [2**-54, 0.5, 1.0],
+        [1e-20, 0.5, 1 - 1e-15],
+        [1e-20],
+        [0.5 * math.erfc(-t / math.sqrt(2)) for t in np.linspace(-10, 10, 201)],
+    ],
+)
+def test_logit_autoscale_near_one(y):
+    fig, ax = plt.subplots()
+    ax.plot(range(len(y)), y)
+    ax.set_yscale("logit")
+    ymin, ymax = ax.get_ylim()
+    assert 0 < ymin < ymax < 1
+    fig.canvas.draw()

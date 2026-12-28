@@ -3059,9 +3059,10 @@ class LogitLocator(MaxNLocator):
             # Unfortunately, Bbox._minpos is defined very deep in the BBox and
             # updated with data, so for now we use 1 - minpos as a substitute.
             if vmax >= 1:
-                vmax = 1 - minpos
+                vmax = min(1 - minpos, np.nextafter(1.0, 0.0))
             if vmin == vmax:
-                vmin, vmax = 0.1 * vmin, 1 - 0.1 * vmin
+                vmin = max(0.1 * vmin, np.nextafter(0.0, 1.0))
+                vmax = min(1 - vmin, np.nextafter(1.0, 0.0))
 
         return vmin, vmax
 

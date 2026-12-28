@@ -887,7 +887,7 @@ class LogitScale(ScaleBase):
         if not np.isfinite(minpos):
             minpos = 1e-7  # Should rarely (if ever) have a visible effect.
         return (minpos if vmin <= 0 else vmin,
-                1 - minpos if vmax >= 1 else vmax)
+                min(1 - minpos, np.nextafter(1.0, 0.0)) if vmax >= 1 else vmax)
 
     def val_in_range(self, val):
         """
