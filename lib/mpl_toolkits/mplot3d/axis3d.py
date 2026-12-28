@@ -407,32 +407,14 @@ class Axis(maxis.XAxis):
         """
         _api.check_in_list(('upper', 'lower', 'default'), position=position)
 
-        # TODO: Move somewhere else where it's triggered less:
-        tickdirs_base = [v["tickdir"] for v in self._AXINFO.values()]  # default
-        elev_mod = np.mod(self.axes.elev + 180, 360) - 180
-        azim_mod = np.mod(self.axes.azim, 360)
-        if position == 'upper':
-            if elev_mod >= 0:
-                tickdirs_base = [2, 2, 0]
-            else:
-                tickdirs_base = [1, 0, 0]
-            if 0 <= azim_mod < 180:
-                tickdirs_base[2] = 1
-        elif position == 'lower':
-            if elev_mod >= 0:
-                tickdirs_base = [1, 0, 1]
-            else:
-                tickdirs_base = [2, 2, 1]
-            if 0 <= azim_mod < 180:
-                tickdirs_base[2] = 0
-        info_i = [v["i"] for v in self._AXINFO.values()]
-
-        i = self._axinfo["i"]
-        vert_ax = self.axes._vertical_axis
-        j = vert_ax - 2
-        # default: tickdir = [[1, 2, 1], [2, 2, 0], [1, 0, 0]][vert_ax][i]
-        tickdir = np.roll(info_i, -j)[np.roll(tickdirs_base, j)][i]
-        return tickdir
+        mins, maxs, _, highs = self._get_coord_info()
+        minmax = np.where(highs, maxs, mins)
+        maxmin = np.where(~highs, maxs, mins)
+        edgep1, _ = self._get_axis_line_edge_points(minmax, maxmin, position)
+        # The axis line lies on exactly one of the other two axes' panes. Its grid
+        # lines on that pane, and so the ticks, run along the remaining direction.
+        i, j = np.delete([0, 1, 2], self._axinfo["i"])
+        return i if edgep1[i] != minmax[i] else j
 
     def active_pane(self):
         mins, maxs, tc, highs = self._get_coord_info()
@@ -483,26 +465,34 @@ class Axis(maxis.XAxis):
 
         # Update ticks:
         tickdir = self._get_tickdir(pos)
-        tickdelta = deltas[tickdir] if highs[tickdir] else -deltas[tickdir]
 
         tick_info = info['tick']
-        tick_out = tick_info['outward_factor'] * tickdelta
-        tick_in = tick_info['inward_factor'] * tickdelta
         tick_lw = tick_info['linewidth']
         edgep1_tickdir = edgep1[tickdir]
-        out_tickdir = edgep1_tickdir + tick_out
-        in_tickdir = edgep1_tickdir - tick_in
+        # Despite the names, inward_factor is the length outside the box and
+        # outward_factor the length inside it.
+        outer = _move_from_center(
+            edgep1, centers, tick_info['inward_factor'] * deltas)[tickdir]
+        inner = _move_from_center(
+            edgep1, centers, -tick_info['outward_factor'] * deltas)[tickdir]
+        tick_ends = {'inout': (inner, outer),
+                     'in': (edgep1_tickdir, inner),
+                     'out': (outer, edgep1_tickdir)}
 
         default_label_offset = 8.  # A rough estimate
         points = deltas_per_point * deltas
         # All coordinates below are in transformed coordinates for proper projection
         for tick in ticks:
+            # 3D ticks stay 'inout' unless set with tick_params, so the
+            # xtick.direction rcParam doesn't change existing 3D plots.
+            tick_kw = self._major_tick_kw if tick._major else self._minor_tick_kw
+            start, end = tick_ends[tick_kw.get('tickdir', 'inout')]
             # Get tick line positions
             pos = edgep1.copy()
             pos[index] = axis_trans.transform([tick.get_loc()])[0]
-            pos[tickdir] = out_tickdir
+            pos[tickdir] = start
             x1, y1, z1 = proj3d.proj_transform(*pos, self.axes.M)
-            pos[tickdir] = in_tickdir
+            pos[tickdir] = end
             x2, y2, z2 = proj3d.proj_transform(*pos, self.axes.M)
 
             # Get position of label
