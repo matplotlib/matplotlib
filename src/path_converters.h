@@ -565,6 +565,7 @@ class PathSnapper
 
         switch (snap_mode) {
         case SNAP_AUTO:
+        {
             if (total_vertices > 1024) {
                 return false;
             }
@@ -574,9 +575,21 @@ class PathSnapper
                 return false;
             }
 
-            // Store the initial vertex in case the path gets closed
+            // Store the initial vertex in case the path gets closed or is a short segment
             x_start = x0;
             y_start = y0;
+            unsigned subpath_linetos = 0;
+            bool subpath_closed = false;
+            // Do not snap 2-point non-zero segments shorter than 1 pixel in both
+            // axes, as snapping can collapse them to zero length. Ignore
+            // sub-1e-6 px differences caused by floating-point rounding noise.
+            auto is_short_segment = [&]() {
+                double dx = fabs(x_start - x0);
+                double dy = fabs(y_start - y0);
+                return subpath_linetos == 1 && !subpath_closed &&
+                       (dx > 1e-6 || dy > 1e-6) &&
+                       dx < 1.0 && dy < 1.0;
+            };
 
             while ((code = path.vertex(&x1, &y1)) != agg::path_cmd_stop) {
                 switch (code) {
@@ -584,26 +597,42 @@ class PathSnapper
                 case agg::path_cmd_curve4:
                     return false;
                 case agg::path_cmd_line_to:
+                    subpath_linetos++;
                     if (fabs(x0 - x1) >= 1e-4 && fabs(y0 - y1) >= 1e-4) {
                         return false;
                     }
+                    x0 = x1;
+                    y0 = y1;
                     break;
                 case (agg::path_cmd_end_poly | agg::path_flags_close):
+                    subpath_closed = true;
                     if (fabs(x0 - x_start) >= 1e-4 && fabs(y0 - y_start) >= 1e-4) {
                         return false;
                     }
+                    x0 = x_start;
+                    y0 = y_start;
                     break;
                 case agg::path_cmd_move_to:
+                    if (is_short_segment()) {
+                        return false;
+                    }
                     // Update the initial vertex for a new sub-path
                     x_start = x1;
                     y_start = y1;
+                    x0 = x1;
+                    y0 = y1;
+                    subpath_linetos = 0;
+                    subpath_closed = false;
+                    break;
+                default:
+                    x0 = x1;
+                    y0 = y1;
                     break;
                 }
-                x0 = x1;
-                y0 = y1;
             }
 
-            return true;
+            return !is_short_segment();
+        }
         case SNAP_FALSE:
             return false;
         case SNAP_TRUE:

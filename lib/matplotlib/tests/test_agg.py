@@ -492,3 +492,78 @@ def test_stroke_centered_outside_canvas(collection):
     rgb = np.asarray(canvas.buffer_rgba())[..., :3]
     for edge in [rgb[:, -5:], rgb[:, :5], rgb[-5:, :], rgb[:5, :]]:
         assert (edge == 0).all()
+
+
+@check_figures_equal()
+def test_short_line_autosnap(fig_test, fig_ref):
+    axt = fig_test.subplots()
+    axr = fig_ref.subplots()
+    for ax in (axt, axr):
+        ax.set_xlim(0, 100)
+        ax.set_ylim(0, 100)
+
+    # Sub-pixel 2-point segments (< 1 px in both axes) should not autosnap.
+    for x0, y0, x1, y1 in [
+        (10.1, 10.2, 10.4, 10.2),  # horizontal, < 1 px, same pixel bin
+        (20.4, 20.2, 20.8, 20.2),  # horizontal, < 1 px, across pixel bin
+        (30.2, 30.1, 30.2, 30.4),  # vertical, < 1 px, same pixel bin
+    ]:
+        axt.add_line(Line2D([x0, x1], [y0, y1], transform=IdentityTransform(),
+                            lw=2, snap=None))
+        axr.add_line(Line2D([x0, x1], [y0, y1], transform=IdentityTransform(),
+                            lw=2, snap=False))
+
+    # Compound path of NaN-separated sub-pixel segments should not autosnap.
+    compound_short = Path(
+        [[40.1, 40.2], [40.4, 40.2], [50.2, 50.1], [50.2, 50.4]],
+        [Path.MOVETO, Path.LINETO, Path.MOVETO, Path.LINETO],
+    )
+    axt.add_patch(PathPatch(compound_short, facecolor='none',
+                            transform=IdentityTransform(), lw=2, snap=None))
+    axr.add_patch(PathPatch(compound_short, facecolor='none',
+                            transform=IdentityTransform(), lw=2, snap=False))
+
+    # Segments >= 1 px should still autosnap.
+    axt.add_line(Line2D([60.2, 61.7], [60.2, 60.2],
+                        transform=IdentityTransform(), lw=2, snap=None))
+    axr.add_line(Line2D([60.2, 61.7], [60.2, 60.2],
+                        transform=IdentityTransform(), lw=2, snap=True))
+
+    # A degenerate zero-length (or floating-point rounding noise) subpath must
+    # not disable autosnapping on a compound path with a rectilinear polygon.
+    for eps in (0.0, 1e-12):
+        rect_with_zero = Path(
+            [[70.2, 70.2], [75.2, 70.2], [75.2, 75.2], [70.2, 75.2], [0, 0],
+             [80.2, 80.2], [80.2 + eps, 80.2]],
+            [Path.MOVETO, Path.LINETO, Path.LINETO, Path.LINETO, Path.CLOSEPOLY,
+             Path.MOVETO, Path.LINETO],
+        )
+        axt.add_patch(PathPatch(rect_with_zero, facecolor='none',
+                                transform=IdentityTransform(), lw=2, snap=None))
+        axr.add_patch(PathPatch(rect_with_zero, facecolor='none',
+                                transform=IdentityTransform(), lw=2, snap=True))
+
+
+@pytest.mark.parametrize('dpi', [96, 300])
+def test_short_segments_not_dropped(dpi):
+    # Regression test for gh-20192: short horizontal/vertical segments must not
+    # be snapped out of existence regardless of DPI or subpixel position.
+    fig = Figure(dpi=dpi)
+    FigureCanvasAgg(fig)
+    ax = fig.add_subplot()
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_axis_off()
+
+    rng = np.random.default_rng(0)
+    xs = rng.random(20)
+    ys = rng.random(20)
+    for x, y in zip(xs, ys):
+        ax.clear()
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_axis_off()
+        ax.plot((x, x + 0.001), (y, y), color='red', linewidth=2)
+        fig.canvas.draw()
+        rgb = np.asarray(fig.canvas.buffer_rgba())[..., :3]
+        assert np.any(rgb != 255), f"Segment missing at x={x}, y={y}, dpi={dpi}"
