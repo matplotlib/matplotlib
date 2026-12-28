@@ -474,8 +474,8 @@ class LambertAxes(GeoAxes):
 
             latitude = np.arcsin(cos_c*np.sin(clat) +
                                  ((y*sin_c*np.cos(clat)) / p))
-            longitude = clong + np.arctan(
-                (x*sin_c) / (p*np.cos(clat)*cos_c - y*np.sin(clat)*sin_c))
+            longitude = clong + np.arctan2(
+                x*sin_c, p*np.cos(clat)*cos_c - y*np.sin(clat)*sin_c)
 
             return np.column_stack([longitude, latitude])
 
