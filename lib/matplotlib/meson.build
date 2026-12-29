@@ -107,6 +107,7 @@ typing_sources = [
   'colors.pyi',
   'container.pyi',
   'contour.pyi',
+  'dates.pyi',
   'dviread.pyi',
   'figure.pyi',
   'font_manager.pyi',
