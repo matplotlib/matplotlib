@@ -758,6 +758,17 @@ def test_get_window_extent_for_AxisImage():
     assert_array_equal(im_bbox.get_points(), [[400, 200], [700, 900]])
 
 
+def test_AxesImage_get_window_extent_with_default_extent():
+    # Create AxesImage directly, because imshow() always sets an explicit extent.
+    fig, ax = plt.subplots(figsize=(4, 4), dpi=100)
+    ax.set_position([0, 0, 1, 1])
+    ax.set(xlim=(-0.5, 3.5), ylim=(-0.5, 3.5))
+    im = AxesImage(ax, origin='lower')
+    im.set_data(np.zeros((2, 3)))
+    ax.add_image(im)
+    assert_allclose(im.get_window_extent().get_points(), [[0, 0], [300, 200]])
+
+
 @image_comparison(['zoom_and_clip_upper_origin.png'],
                   remove_text=True, style='mpl20')
 def test_zoom_and_clip_upper_origin():
