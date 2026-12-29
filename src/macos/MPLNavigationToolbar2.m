@@ -517,6 +517,8 @@ static void sGenerateCallbackMaps(void)
 
         compactModeButton = [[MPLToolbarButton alloc] initWithFrame:compactFrame leftmost:YES selectable:NO];
         [compactModeButton setDrawsDots:YES];
+        [compactModeButton setAccessibilityTitle:@"Tools"];
+        [compactModeButton setAccessibilityRole:NSAccessibilityMenuButtonRole];
 
         [compactModeButton setTarget:self];
         [compactModeButton setAction:@selector(_showCompactModeMenu:)];
@@ -573,6 +575,7 @@ static void sGenerateCallbackMaps(void)
         [button setNeedsDisplay:YES];
     }
 
+    [_compactModeButton setNeedsDisplay:YES];
     [_backgroundView setNeedsDisplay:YES];
 }
 

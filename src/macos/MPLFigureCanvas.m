@@ -236,10 +236,11 @@
 
 - (BOOL) _isFullKeyboardAccessEvent:(NSEvent *)event
 {
-    return (
-        [[event characters] characterAtIndex:0] == NSTabCharacter &&
-        [[NSApplication sharedApplication] isFullKeyboardAccessEnabled]
-    );
+    NSString *characters = [event characters];
+    unichar character = [characters length] > 0 ? [characters characterAtIndex:0] : 0;
+
+    return (character == NSTabCharacter || character == NSBackTabCharacter) &&
+        [[NSApplication sharedApplication] isFullKeyboardAccessEnabled];
 }
 
 
