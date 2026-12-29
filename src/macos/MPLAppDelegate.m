@@ -11,16 +11,19 @@
 @end
 
 
-@implementation MPLAppDelegate
+@implementation MPLAppDelegate {
+    NSMutableDictionary *_appIconAppearanceToImageMap;
+}
 
 #pragma mark - Lifecycle
 
 - (instancetype) initWithImageDictionary: (MPLStringDictionary *) imageDictionary
-                             useDarkIcon: (BOOL) useDarkIcon
+                       appIconAppearance: (MPLAppIconAppearance) appIconAppearance
 {
     if ((self = [super init])) {
         _imageDictionary = imageDictionary;
-        _useDarkIcon = useDarkIcon;
+        _appIconAppearance = appIconAppearance;
+        _appIconAppearanceToImageMap = [NSMutableDictionary dictionary];
 
         MPLLog("[Lifecycle] MPLAppDelegate<%p> init", self);
     }
@@ -37,6 +40,17 @@
 
 #pragma mark - Superclass Overrides
 
+- (void) observeValueForKeyPath: (NSString *) keyPath
+                       ofObject: (id) object
+                         change: (NSDictionary<NSKeyValueChangeKey,id> *) change
+                        context: (void *) context
+{
+    if (object == NSApp && [keyPath isEqualToString:@"effectiveAppearance"]) {
+        [self _updateAppIcon];
+    }
+}
+
+
 - (BOOL) applicationSupportsSecureRestorableState:(NSApplication *)app
 {
     return YES;
@@ -45,8 +59,10 @@
 
 - (void) applicationWillFinishLaunching:(NSNotification *)notification
 {
+    [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:NULL];
+
     [self _buildMainMenu];
-    [self _buildAppIcon];
+    [self _updateAppIcon];
 
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
 }
@@ -134,14 +150,17 @@
 }
 
 
-- (void) _buildAppIcon
+- (nullable NSImage *) _appIconImageWithAppearance:(MPLAppIconAppearance)appearance
 {
+    NSImage *result = [_appIconAppearanceToImageMap objectForKey:@(appearance)];
+    if (result) return result;
+
     MPLStringDictionary *imageDictionary = _imageDictionary;
     NSImage *shadowImage;
     NSImage *maskImage;
     NSImage *darkBackgroundImage;
 
-    BOOL useDarkIcon = _useDarkIcon;
+    BOOL useDarkIcon = (appearance == MPLAppIconAppearanceDark);
 
     __auto_type getImage = ^(NSString *key) {
         NSString *path = [imageDictionary objectForKey:key];
@@ -166,7 +185,7 @@
         getImage(@"macos_appicon_dark") :
         getImage(@"macos_appicon_light");
 
-    if (!maskImage || !shadowImage || !contentImage) return;
+    if (!maskImage || !shadowImage || !contentImage) return nil;
 
     // Use standard size of 256 physical pixels (128x128 @2x)
     CGSize iconSize = CGSizeMake(256, 256);
@@ -218,12 +237,32 @@
         CGImageRelease(maskCGImage);
     });
 
-    if (iconCGImage) {
-        NSImage *iconImage = [[NSImage alloc] initWithCGImage:iconCGImage size:iconSize];
-        [NSApp setApplicationIconImage:iconImage];
-        CGImageRelease(iconCGImage);
+    result = iconCGImage ? [[NSImage alloc] initWithCGImage:iconCGImage size:iconSize] : nil;
+    CGImageRelease(iconCGImage);
+
+    if (result) {
+        [_appIconAppearanceToImageMap setObject:result forKey:@(appearance)];
     }
+
+    return result;
 }
 
+
+- (void) _updateAppIcon
+{
+    MPLAppIconAppearance appIconAppearance = _appIconAppearance;
+
+    if (appIconAppearance == MPLAppIconAppearanceSystem) {
+        NSAppearanceName appearanceName = [[NSApp effectiveAppearance] bestMatchFromAppearancesWithNames:@[
+            NSAppearanceNameAqua,
+            NSAppearanceNameDarkAqua
+        ]];
+
+        appIconAppearance = [appearanceName isEqualToString:NSAppearanceNameDarkAqua] ?
+            MPLAppIconAppearanceDark : MPLAppIconAppearanceLight;
+    }
+
+    [NSApp setApplicationIconImage:[self _appIconImageWithAppearance:appIconAppearance]];
+}
 
 @end

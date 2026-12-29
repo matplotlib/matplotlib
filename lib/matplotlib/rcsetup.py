@@ -1392,7 +1392,7 @@ _validators = {
     "savefig.directory":    _validate_pathlike,
     "savefig.transparent":  validate_bool,
 
-    "macos.app_icon":     ["light", "dark"],
+    "macos.app_icon":     ["system", "light", "dark"],
     "macos.appearance":   ["system", "light", "dark"],
     "macos.window_mode":  ["system", "tab", "window"],
     "macosx.window_mode": ["system", "tab", "window"],
@@ -3556,10 +3556,11 @@ _DEFINITION = [
     _Subsection("macOS backend parameters"),
     _Param(
         "macos.app_icon",
-        default="light",
-        type=Literal["light", "dark"],
-        validator=["light", "dark"],
-        description="Whether the application icon uses a light or dark style"
+        default="system",
+        type=Literal["system", "light", "dark"],
+        validator=["system", "light", "dark"],
+        description="Whether the application icon uses a light or dark style; "
+                    "'system' uses 'Appearance' from System Settings."
     ),
     _Param(
         "macos.appearance",

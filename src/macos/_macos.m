@@ -937,11 +937,31 @@ _macos__init(PyObject *unused, PyObject *args)
     BEGIN_OBJC_ENTRY
 
     PyObject *imagesPyDict;
-    int useDarkIcon;
-    if (!PyArg_ParseTuple(args, "O!i", &PyDict_Type, &imagesPyDict, &useDarkIcon)) { return NULL; }
+    PyObject *appIconPyString;
+
+    if (!PyArg_ParseTuple(
+        args, "O!O!",
+        &PyDict_Type, &imagesPyDict,
+        &PyUnicode_Type, &appIconPyString
+    )) {
+        return NULL;
+    }
 
     NSDictionary *imagesDictionary = MPLGetStringDictionaryWithPyDict(imagesPyDict);
     if (!imagesDictionary) { return NULL; }
+
+    NSString *appIconString = MPLGetStringWithPyString(appIconPyString);
+    if (!appIconString) { return NULL; }
+
+    MPLAppIconAppearance appIconAppearance = MPLAppIconAppearanceSystem;
+
+    if (appIconString) {
+        appIconAppearance = [[@{
+            @"system": @( MPLAppIconAppearanceSystem ),
+            @"light":  @( MPLAppIconAppearanceLight  ),
+            @"dark":   @( MPLAppIconAppearanceDark   )
+        } objectForKey:appIconString] integerValue];
+    }
 
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -951,7 +971,7 @@ _macos__init(PyObject *unused, PyObject *args)
 
         if (![NSApp delegate]) {
             sAppDelegate = [[MPLAppDelegate alloc] initWithImageDictionary: imagesDictionary
-                                                               useDarkIcon: (useDarkIcon > 0)];
+                                                         appIconAppearance: appIconAppearance];
 
             [NSApp setDelegate:sAppDelegate];
         }

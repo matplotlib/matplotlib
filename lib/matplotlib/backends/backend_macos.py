@@ -27,8 +27,7 @@ def _allow_interrupt_macos():
 def _init_macos():
     data_path = cbook._get_data_path("images")
     images = {path.stem: str(path) for path in data_path.glob("macos_*.png")}
-    use_dark_appicon = mpl.rcParams["macos.app_icon"] == "dark"
-    _macos._init(images, use_dark_appicon)
+    _macos._init(images, mpl.rcParams["macos.app_icon"])
 
 
 class FigureCanvasMac(_macos.FigureCanvas, FigureCanvasBase):
