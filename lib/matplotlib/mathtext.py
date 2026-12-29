@@ -43,7 +43,7 @@ class MathTextParser:
         'stix':        _mathtext.StixFonts,
         'stixsans':    _mathtext.StixSansFonts,
         'custom':      _mathtext.UnicodeFonts,
-        'newcm':       _mathtext.NewCMFonts, 
+        'newcm':       _mathtext.NewCMFonts,
     }
 
     def __init__(self, output):

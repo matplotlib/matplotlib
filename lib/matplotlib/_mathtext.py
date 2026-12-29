@@ -787,13 +787,13 @@ class DejaVuSansFonts(DejaVuFonts):
     def get_font_constants(self) -> type[FontConstantsBase]:
         return DejaVuSansFontConstants
 
-class NewCMFonts(UnicodeFonts):
 
-    """ 
+class NewCMFonts(UnicodeFonts):
+    """
     A font handling class for New Computer Modern fonts.
 
     These fonts are a comprehensive Unicode extension to Computer Modern
-    fonts and cover a wide range of mathematical symbols, so no fallback 
+    fonts and cover a wide range of mathematical symbols, so no fallback
     font is required.
     """
 
@@ -819,6 +819,7 @@ class NewCMFonts(UnicodeFonts):
 
     def get_font_constants(self) -> type[FontConstantsBase]:
         return ComputerModernFontConstants
+
 
 class StixFonts(UnicodeFonts):
     """

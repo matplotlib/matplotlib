@@ -722,5 +722,8 @@ def test_newcm_fontset_upright_mu():
     with mpl.rc_context({'mathtext.fontset': 'newcm'}):
         parsed = mathtext.MathTextParser('path').parse(r'$\mathrm{\mu}$')
 
-    assert any(font.postscript_name.startswith("NewCM10")
-               for font, *_ in parsed.glyphs)
+    assert any(
+        font.postscript_name.startswith("NewCM10")
+               for font, *_ in parsed.glyphs
+               )
+    

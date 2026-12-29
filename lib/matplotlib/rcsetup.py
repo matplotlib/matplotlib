@@ -1129,7 +1129,7 @@ _validators = {
     "mathtext.bfit":           validate_font_properties,
     "mathtext.sf":             validate_font_properties,
     "mathtext.fontset":        ["dejavusans", "dejavuserif", "cm", "stix",
-                                "stixsans", "custom","newcm"],
+                                "stixsans", "custom", "newcm"],
     "mathtext.default":        ["rm", "cal", "bfit", "it", "tt", "sf", "bf", "default",
                                 "bb", "frak", "scr", "regular", "normal"],
     "mathtext.fallback":       _validate_mathtext_fallback,
@@ -3155,8 +3155,12 @@ _DEFINITION = [
     _Param(
         "mathtext.fontset",
         default="dejavusans",
-        type=Literal["dejavusans", "dejavuserif", "cm", "stix", "stixsans", "custom", "newcm"],
-        validator=["dejavusans", "dejavuserif", "cm", "stix", "stixsans", "custom", "newcm"],
+        type=Literal[
+            "dejavusans", "dejavuserif", "cm", "stix", "stixsans", "custom", "newcm"
+            ],
+        validator=[
+            "dejavusans", "dejavuserif", "cm", "stix", "stixsans", "custom", "newcm"
+            ],
         description="Should be 'dejavusans' (default), 'dejavuserif', "
                     "'cm' (Computer Modern), 'stix', 'stixsans', 'custom' or 'newcm'"
     ),
