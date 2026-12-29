@@ -84,6 +84,17 @@ pikepdf = '*'
 pytz = '*'
 xarray = '*'
 
+# keep in sync with pyproject.toml
+[feature.typing.dependencies]
+mypy = ">=1.14"
+pandas-stubs = "*"
+# Not in the pyproject.toml group: stubtest imports matplotlib.testing, which needs pytest.
+pytest = "!=4.6.0,!=5.4.0,!=8.1.0"
+sphinx = "*"
+types-psutil = "*"
+types-python-dateutil = "*"
+typing-extensions = ">=4.6"
+
 [tasks.build-doc]
 # for users: don't use for CI
 cmd = "make -C doc html"
@@ -98,6 +109,15 @@ description = "Run Matplotlib tests (no toolkits)"
 # for users: don't use for CI
 cmd = "pytest -n logical --pyargs matplotlib mpl_toolkits.axes_grid1 mpl_toolkits.axisartist mpl_toolkits.mplot3d"
 description = "Run Matplotlib tests (including all toolkits)"
+
+# Defined on the feature so that "pixi run stubtest" selects the typing environment.
+[feature.typing.tasks.stubtest]
+cmd = "python tools/stubtest.py"
+# mypy can not follow the import hook of the editable install, so point it to the sources.
+# This also means, we're testing the source stubs not the packaged stubs, but they
+# should be identical.
+env = { MYPYPATH = "lib" }
+description = "Check the type stubs against the runtime with mypy's stubtest"
 
 [feature.py312.dependencies]
 python = "3.12.*"
@@ -125,6 +145,7 @@ default = { features = ["test", "doc", "py315"], solve-group = "py315" }
 test = { features = ["test"], solve-group = "py315" }
 test-extra = { features = ["test", "test-extra"], solve-group = "py315" }
 doc = { features = ["doc"], solve-group = "py315" }
+typing = { features = ["typing"], solve-group = "py315" }
 
 # pinned back to py314
 default314 = { features = ["test", "doc", "py314"], solve-group = "py314" }
