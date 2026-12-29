@@ -6,7 +6,7 @@ matplotlib\._.*
 matplotlib\.rcsetup\._validate_linestyle
 matplotlib\.ft2font\.Glyph
 matplotlib\.ft2font\.LayoutItem
-matplotlib\.testing\.jpl_units\..*
+matplotlib\.testing\.jpl_units(\..*)?
 matplotlib\.sphinxext(\..*)?
 
 # set methods have heavy dynamic usage of **kwargs, with differences for subclasses
