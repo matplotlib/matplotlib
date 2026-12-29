@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import io
 import logging
 from pathlib import Path
 import platform
 import re
 import textwrap
+import threading
 from typing import Any
 from xml.etree import ElementTree as ET
 
@@ -370,6 +372,44 @@ def test_mathtext_exceptions(math, msg):
     match = re.escape(msg) if isinstance(msg, str) else msg
     with pytest.raises(ValueError, match=match):
         parser.parse(math)
+
+
+def test_mathtext_parser_thread_safe(monkeypatch):
+    started = threading.Event()
+    release = threading.Event()
+    state_lock = threading.Lock()
+    active = 0
+
+    class Parser:
+        def parse(self, s, fontset, fontsize, dpi):
+            nonlocal active
+            with state_lock:
+                active += 1
+                assert active == 1
+            started.set()
+            assert release.wait(timeout=2)
+            with state_lock:
+                active -= 1
+            return None
+
+    class ShipResult:
+        def to_raster(self, antialiased):
+            return (1, 1, 1, 1, b'')
+
+    monkeypatch.setattr(mathtext.MathTextParser, '_parser', Parser())
+    monkeypatch.setattr(_mathtext, 'ship', lambda box: ShipResult())
+    parser = mathtext.MathTextParser('agg')
+    parser._parse_cached.cache_clear()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(parser.parse, r'$threadsafe$')
+        assert started.wait(timeout=2)
+        second = executor.submit(parser.parse, r'$threadsafe$')
+        release_timer = threading.Timer(0.1, release.set)
+        release_timer.start()
+        first.result()
+        second.result()
+        release_timer.cancel()
 
 
 def test_mathtext_fonts(caplog):
