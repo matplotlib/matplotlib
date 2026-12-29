@@ -616,11 +616,12 @@ static void sGenerateCallbackMaps(void)
                 imagePath: (NSString *) imagePath
              callbackName: (NSString *) callbackName
 {
+    MPLToolbarTag tag = [[sCallbackNameToTagMap objectForKey:callbackName] integerValue];
+    if (!tag) return;
+
     NSImage *image = [[NSImage alloc] initWithContentsOfFile:imagePath];
     [image setSize:CGSizeMake(24, 24)];
     [image setTemplate:YES];
-
-    MPLToolbarTag tag = [[sCallbackNameToTagMap objectForKey:callbackName] integerValue];
 
     BOOL leftmost = [_buttons count] == 0;
     BOOL selectable = (tag == MPLToolbarTagPan || tag == MPLToolbarTagZoom);
