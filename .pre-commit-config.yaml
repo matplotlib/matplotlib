@@ -34,7 +34,6 @@ repos:
       - id: mypy
         additional_dependencies:
           - pandas-stubs
-          - types-pillow
           - types-python-dateutil
           - types-psutil
           - types-docutils

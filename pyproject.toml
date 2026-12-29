@@ -160,7 +160,6 @@ typing = [
     # Extra stubs distributed separately from the main pypi package
     "pandas-stubs",
     "sphinx",
-    "types-pillow",
     "types-psutil",
     "types-python-dateutil",
     "typing-extensions>=4.6",
