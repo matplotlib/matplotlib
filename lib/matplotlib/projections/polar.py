@@ -123,6 +123,8 @@ class PolarTransform(mtransforms.Transform):
                 xys.extend(self.transform_non_affine(trs))
                 codes.extend([c] * len(trs))
             last_t, last_r = trs[-1]
+        if not xys:  # iter_segments() can drop all vertices when removing NaNs.
+            return Path(np.empty((0, 2)))
         return Path(xys, codes)
 
     def inverted(self):

@@ -359,6 +359,12 @@ def test_get_tightbbox_polar():
 
 
 @check_figures_equal()
+def test_polar_bar_nan_height(fig_test, fig_ref):
+    fig_test.add_subplot(projection="polar").bar([1, 2, 3], [1, np.nan, 2])
+    fig_ref.add_subplot(projection="polar").bar([1, 3], [1, 2])
+
+
+@check_figures_equal()
 def test_polar_interpolation_steps_constant_r(fig_test, fig_ref):
     # Check that an extra half-turn doesn't make any difference -- modulo
     # antialiasing, which we disable here.
