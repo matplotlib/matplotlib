@@ -68,17 +68,18 @@
 
     CGRect contentFrame = [[window contentView] frame];
     MPLSubplotToolContentView *contentView = [[MPLSubplotToolContentView alloc] initWithFrame:contentFrame];
-    [contentView setSubplotTool:self];
     [window setContentView:contentView];
 
     [window setAppearance:[[manager window] appearance]];
     [window makeFirstResponder:contentView];
     [window setTitle:[NSString stringWithFormat:@"%@ Subplots", [manager windowTitle]]];
-    [window setDelegate:self];
     [window setReleasedWhenClosed:NO];
     [window center];
 
     if (self = [super initWithWindow:window]) {
+        [contentView setSubplotTool:self];
+        [window setDelegate:self];
+
         [self _buildUI];
         MPLLog("[Lifecycle] MPLSubplotTool<%p> init", self);
     }

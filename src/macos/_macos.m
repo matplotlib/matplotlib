@@ -949,7 +949,7 @@ SubplotTool_init(SubplotTool *self, PyObject *args, PyObject *kwds)
     BEGIN_OBJC_ENTRY
 
     PyObject *figureManagerPyObject;
-    if (!PyArg_ParseTuple(args, "O", &figureManagerPyObject)) {
+    if (!PyArg_ParseTuple(args, "O!", &FigureManagerType, &figureManagerPyObject)) {
         return -1;
     }
 
@@ -959,7 +959,7 @@ SubplotTool_init(SubplotTool *self, PyObject *args, PyObject *kwds)
     [self->object setPyObject:(PyObject *)self];
 
     END_OBJC_ENTRY
-    return 0;
+    return PyErr_Occurred() ? -1 : 0;
 }
 
 static void
