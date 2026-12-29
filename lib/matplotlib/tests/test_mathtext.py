@@ -726,4 +726,3 @@ def test_newcm_fontset_upright_mu():
         font.postscript_name.startswith("NewCM10")
                for font, *_ in parsed.glyphs
                )
-    

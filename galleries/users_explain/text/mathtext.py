@@ -210,9 +210,9 @@ fig.text(.1, .1, r'even: $ \delta $ = $ \$4 $')
 #     s(t) = \mathcal{A}\,\sin(2 \omega t)
 #
 # Mathtext can use DejaVu Sans (default), DejaVu Serif, Computer Modern fonts
-# from (La)TeX, `STIX <http://www.stixfonts.org/>`_ fonts which are designed
-# to blend well with Times, or a Unicode font that you provide. The Mathtext
-# font can be selected via :rc:`mathtext.fontset`.
+# from (La)TeX, New Computer Modren fonts, `STIX <http://www.stixfonts.org/>`_
+# fonts which are designed to blend well with Times, or a Unicode font that
+# you provide. The Mathtext font can be selected via :rc:`mathtext.fontset`.
 #
 # The choices available with all fonts are:
 #
@@ -243,7 +243,7 @@ fig.text(.1, .1, r'even: $ \delta $ = $ \$4 $')
 # ``\mathbfit{bolditalic}``        :math-stix:`\mathbfit{bolditalic}`
 # ================================ =========================================
 #
-# There are also five global "font sets" to choose from, which are
+# There are also six global "font sets" to choose from, which are
 # selected using the ``mathtext.fontset`` parameter in :ref:`matplotlibrc
 # <matplotlibrc-sample>`.
 #
@@ -274,6 +274,12 @@ fig.text(.1, .1, r'even: $ \delta $ = $ \$4 $')
 # ``stixsans``: STIX sans-serif
 #     .. mathmpl::
 #        :fontset: stixsans
+#
+#        \mathcal{R} \prod_{i=\alpha}^{\infty} a_i \sin\left(2\pi fx_i\right)
+#
+# ``newcm``: New Computer Modern
+#     .. mathmpl::
+#        :fontset: newcm
 #
 #        \mathcal{R} \prod_{i=\alpha}^{\infty} a_i \sin\left(2\pi fx_i\right)
 #
