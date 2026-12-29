@@ -224,7 +224,7 @@ def _serialize_type42(font, subset_index, subset, fontdata):
     str
         The Type-42 formatted font
     """
-    version, breakpoints = _version_and_breakpoints(font.get('loca'), fontdata)
+    version, breakpoints = _version_and_breakpoints(subset.get('loca'), fontdata)
     post = font['post']
     name = font['name']
     chars = _generate_charstrings(subset)
