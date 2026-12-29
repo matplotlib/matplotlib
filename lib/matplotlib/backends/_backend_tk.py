@@ -1083,7 +1083,6 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
                     self._buttons[text].var.set(False)
                     self._buttons[text].state(['!pressed'])
 
-
     def pan(self, *args):
         super().pan(*args)
         self._update_buttons_checked()
