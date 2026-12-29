@@ -1195,8 +1195,8 @@ def test_internal_cpp_api() -> None:
 
     with pytest.raises(
             ValueError, match=r'x and y must be 1D arrays of the same length'):
-        mpl._tri.Triangulation(np.array([]), np.array([1]), np.array([[]]), (), (), (),
-                               False)
+        mpl._tri.Triangulation(np.array([]), np.array([1.0]),
+                               np.array([[]], dtype=np.int_), (), (), (), False)
 
     x = np.array([0, 1, 1], dtype=np.float64)
     y = np.array([0, 0, 1], dtype=np.float64)
@@ -1210,7 +1210,7 @@ def test_internal_cpp_api() -> None:
             ValueError,
             match=r'mask must be a 1D array with the same length as the '
                   r'triangles array'):
-        mpl._tri.Triangulation(x, y, tris, np.array([0, 1]), (), (), False)
+        mpl._tri.Triangulation(x, y, tris, np.array([False, True]), (), (), False)
 
     with pytest.raises(
             ValueError, match=r'edges must be a 2D array with shape \(\?,2\)'):
@@ -1252,9 +1252,9 @@ def test_internal_cpp_api() -> None:
     with pytest.raises(
             ValueError,
             match=r'z must be a 1D array with the same length as the x and y arrays'):
-        mpl._tri.TriContourGenerator(triang, np.array([1]))
+        mpl._tri.TriContourGenerator(triang, np.array([1.0]))
 
-    z = np.array([0, 1, 2])
+    z = np.array([0.0, 1.0, 2.0])
     tcg = mpl._tri.TriContourGenerator(triang, z)
 
     with pytest.raises(
@@ -1271,7 +1271,7 @@ def test_internal_cpp_api() -> None:
 
     with pytest.raises(
             ValueError, match=r'x and y must be array-like with same shape'):
-        trifinder.find_many(np.array([0]), np.array([0, 1]))
+        trifinder.find_many(np.array([0.0]), np.array([0.0, 1.0]))
 
 
 def test_qhull_large_offset():
