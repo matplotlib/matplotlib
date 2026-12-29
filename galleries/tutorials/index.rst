@@ -1,29 +1,70 @@
 .. _tutorials:
+.. _user_guide_tutorials:
 
 Tutorials
 =========
 
-This page contains a few tutorials for using Matplotlib.  For the old tutorials, see :ref:`below <user_guide_tutorials>`.
+The :ref:`User guide <users-guide-index>` is the main way to learn Matplotlib.
+The tutorials on this page are a small set of supplementary walkthroughs. They are
+not a course, and you do not need to read them first, or in order.
 
-For shorter examples, see our :ref:`examples page <examples-index>`.
-You can also find :ref:`external resources <resources-index>` and
-a :ref:`FAQ <howto-faq>` in our :ref:`user guide <users-guide-index>`.
+.. grid:: 1 1 2 2
+    :gutter: 3
+
+    .. grid-item-card:: New to Matplotlib? Start here
+        :link: quick_start
+        :link-type: ref
+
+        .. image:: /users/explain/images/sphx_glr_quick_start_001.png
+            :height: 220px
+            :align: center
+            :alt: A simple line plot.
+
+        **Quick start guide**: make your first plots and learn the basic concepts.
+
+    .. grid-item-card:: Learn Matplotlib in depth
+        :link: users-guide-index
+        :link-type: ref
+
+        .. image:: /_static/anatomy.png
+            :height: 220px
+            :align: center
+            :alt: A figure with its parts labeled, such as title, legend, and axis.
+
+        **User guide**: figures, axes, artists, colors, text, animations, and more.
+
+Looking for something to copy and adapt? Browse the
+:doc:`plot types </plot_types/index>` or the :ref:`examples <examples-index>`.
+
+Tutorials
+---------
+
+Build one plot from raw data to a customized, saved figure, then learn ways to write
+shorter plotting code:
 
 .. minigallery::
-   ../galleries/tutorials/pyplot.py
-   ../galleries/tutorials/coding_shortcuts.py
-   ../galleries/tutorials/images.py
    ../galleries/tutorials/lifecycle.py
+   ../galleries/tutorials/coding_shortcuts.py
+
+These cover narrower topics: how the objects that make up a figure fit together (for
+readers who already know the basics), loading and displaying image data, and plotting
+in a MATLAB-like style with ``plt.plot(...)``. The pyplot tutorial is useful for
+understanding existing code written in that style; if you are starting out, read the
+:ref:`quick_start` instead.
+
+.. minigallery::
    ../galleries/tutorials/artists.py
+   ../galleries/tutorials/images.py
+   ../galleries/tutorials/pyplot.py
 
 .. toctree::
    :hidden:
 
-   /tutorials/pyplot
-   /tutorials/coding_shortcuts
-   /tutorials/images
    /tutorials/lifecycle
+   /tutorials/coding_shortcuts
    /tutorials/artists
+   /tutorials/images
+   /tutorials/pyplot
 
 .. only:: html
 
@@ -36,52 +77,3 @@ a :ref:`FAQ <howto-faq>` in our :ref:`user guide <users-guide-index>`.
     .. container:: sphx-glr-download sphx-glr-download-jupyter
 
       :download:`Download all examples in Jupyter notebooks: tutorials_jupyter.zip </tutorials/tutorials_jupyter.zip>`
-
-
-.. _user_guide_tutorials:
-
-User guide tutorials
---------------------
-
-Many of our tutorials were moved from this section to :ref:`users-guide-index`:
-
-Introductory
-^^^^^^^^^^^^
-
-- :ref:`quick_start`
-- :ref:`customizing`
-- :ref:`animations`
-
-Intermediate
-^^^^^^^^^^^^
-
-- :ref:`legend_guide`
-- :ref:`color_cycle`
-- :ref:`constrainedlayout_guide`
-- :ref:`tight_layout_guide`
-- :ref:`arranging_axes`
-- :ref:`autoscale`
-- :ref:`imshow_extent`
-
-Advanced
-^^^^^^^^
-
-- :ref:`blitting`
-- :ref:`paths`
-- :ref:`patheffects_guide`
-- :ref:`transforms_tutorial`
-
-Colors
-^^^^^^
-
-See :ref:`tutorials-colors`.
-
-Text
-^^^^
-
-See :ref:`tutorials-text`.
-
-Toolkits
-^^^^^^^^
-
-See :ref:`tutorials-toolkits`.
