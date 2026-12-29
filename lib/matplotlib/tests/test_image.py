@@ -758,6 +758,26 @@ def test_get_window_extent_for_AxisImage():
     assert_array_equal(im_bbox.get_points(), [[400, 200], [700, 900]])
 
 
+def test_get_window_extent_nonuniformimage():
+    fig, ax = plt.subplots(figsize=(4, 4), dpi=100)
+    ax.set_position([0, 0, 1, 1])
+    ax.set_xlim(0, 4)
+    ax.set_ylim(0, 4)
+
+    x = np.array([0, 1, 4])
+    y = np.array([0, 1, 4])
+    A = np.arange(9.0).reshape(3, 3)
+    im = NonUniformImage(ax)
+    im.set_data(x, y, A)
+    ax.add_image(im)
+
+    fig.canvas.draw()
+    im_bbox = im.get_window_extent(fig.canvas.get_renderer())
+    assert_allclose(im_bbox.get_points(), [[0, 0], [400, 400]])
+
+    fig.savefig(io.BytesIO(), format='png', bbox_inches='tight')
+
+
 @image_comparison(['zoom_and_clip_upper_origin.png'],
                   remove_text=True, style='mpl20')
 def test_zoom_and_clip_upper_origin():
