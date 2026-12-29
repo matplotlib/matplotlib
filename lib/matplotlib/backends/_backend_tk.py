@@ -995,9 +995,6 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
             If you want to use the toolbar with a different layout manager, use
             ``pack_toolbar=False``.
         """
-        style.configure('nav.TButton')
-        style.configure('nav.TCheckbutton')
-
         if window is None:
             window = canvas.get_tk_widget().master
         ttk.Frame.__init__(self, master=window, borderwidth=2,
@@ -1010,6 +1007,11 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
         # 2. When message_label is refreshed by mouse enter/leave, the canvas
         #    size will also be changed.
         self.pack_propagate(False)
+        
+        style = ttk.Style(window)
+        style.configure('nav.TButton')
+        style.configure('nav.TCheckbutton')
+
 
         self._buttons = {}
         for text, tooltip_text, image_file, callback in self.toolitems:
