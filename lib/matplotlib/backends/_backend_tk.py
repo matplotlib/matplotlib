@@ -13,8 +13,6 @@ import tkinter.messagebox
 from tkinter.simpledialog import SimpleDialog
 from tkinter import ttk
 
-style = ttk.Style()
-
 import numpy as np
 from PIL import Image, ImageTk
 
@@ -1007,11 +1005,10 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
         # 2. When message_label is refreshed by mouse enter/leave, the canvas
         #    size will also be changed.
         self.pack_propagate(False)
-        
-        style = ttk.Style(window)
-        style.configure('nav.TButton')
-        style.configure('nav.TCheckbutton')
 
+        self.style = ttk.Style(window)
+        self.style.configure('nav.TButton')
+        self.style.configure('nav.TCheckbutton')
 
         self._buttons = {}
         for text, tooltip_text, image_file, callback in self.toolitems:
@@ -1075,7 +1072,7 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
                 _log.warning('Unknown child class %s', widget.winfo_class)
         self._label_font.configure(size=10)
 
-    def _update_buttons_checked(self): #TODO
+    def _update_buttons_checked(self):
         # sync button checkstates to match active mode
         for text, mode in [('Zoom', _Mode.ZOOM), ('Pan', _Mode.PAN)]:
             if text in self._buttons:
@@ -1085,7 +1082,7 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
                 else:
                     self._buttons[text].var.set(False)
                     self._buttons[text].state(['!pressed'])
-                    
+
 
     def pan(self, *args):
         super().pan(*args)
@@ -1141,7 +1138,8 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
         # Nested functions because ToolbarTk calls  _Button.
         def _get_color(color_name):
             # `winfo_rgb` returns an (r, g, b) tuple in the range 0-65535
-            return button.winfo_rgb(style.lookup(f"{button.winfo_class()}.label", color_name))
+            return button.winfo_rgb(self.style.lookup(f"{button.winfo_class()}.label",
+                                                      color_name))
 
         def _is_dark(color):
             if isinstance(color, str):
@@ -1164,7 +1162,8 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
 
             # create a version of the icon with the button's text color
             foreground = (255 / 65535) * np.array(
-                button.winfo_rgb(style.lookup(f"{button.winfo_class()}.label", "foreground")))
+                button.winfo_rgb(self.style.lookup(f"{button.winfo_class()}.label",
+                                                   "foreground")))
             im_alt = _recolor_icon(im, foreground)
             image_alt = ImageTk.PhotoImage(
                 im_alt.resize((size, size)), master=self)
@@ -1178,8 +1177,8 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
             image_kwargs = {"image": image_alt}
         else:
             image_kwargs = {"image": image}
-
-        button.configure(**image_kwargs, width='18p') # height='18p' option not in ttk. Not needed?
+        # height='18p' option not available in ttk. Not needed?
+        button.configure(**image_kwargs, width='18p')
 
     def _Button(self, text, image_file, toggle, command):
         im = ImageTk.PhotoImage(master=self, file=image_file)
@@ -1197,7 +1196,7 @@ class NavigationToolbar2Ttk(NavigationToolbar2, ttk.Frame):
             var = tk.IntVar(master=self)
             b = ttk.Checkbutton(
                 master=self, text=text, command=command, image=im, padding=(2, 2),
-                style='nav.TButton' # Styling like a regular button hides the checkbox!
+                style='nav.TButton'  # Styling like a regular button hides the checkbox!
             )
             b.var = var
         b._image_file = image_file
