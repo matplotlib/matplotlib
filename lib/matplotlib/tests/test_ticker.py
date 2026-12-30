@@ -599,6 +599,12 @@ class TestFixedLocator:
         ):
             mticker.FixedLocator([value])
 
+    @pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32, np.int64])
+    def test_signed_int_min_subsampling(self, dtype):
+        locs = np.array([np.iinfo(dtype).min, 0, 1, 2], dtype=dtype)
+        fixed = mticker.FixedLocator(locs, nbins=2)
+        assert_array_equal(fixed(), np.array([0, 2], dtype=dtype))
+
 
 class TestIndexLocator:
     def test_set_params(self):
