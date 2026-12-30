@@ -4587,6 +4587,28 @@ def test_violinplot_pandas_series(fig_test, fig_ref, pd):
     fig_ref.subplots().violinplot([s1.values, s2.values, s3.values])
 
 
+def test_violinplot_pandas_series_positions_and_widths(pd):
+    data = [[1, 2, 3, 4], [2, 3, 5, 6], [1, 4, 4, 8]]
+    positions = [1, 3, 7]
+    widths = [0.3, 0.5, 0.7]
+    index = [9, 8, 7]  # non-default, so that label-based lookup would fail
+
+    fig, ax = plt.subplots()
+    parts = ax.violinplot(data,
+                          positions=pd.Series(positions, index=index),
+                          widths=pd.Series(widths, index=index))
+
+    # Violin bodies are centered at positions and have the given widths.
+    extents = [body.get_paths()[0].get_extents() for body in parts['bodies']]
+    np.testing.assert_allclose([(e.x0 + e.x1) / 2 for e in extents], positions)
+    np.testing.assert_allclose([e.width for e in extents], widths)
+
+    # Extrema lines are centered at positions and have half the violin width.
+    x = np.array(parts['cmaxes'].get_segments())[:, :, 0]
+    np.testing.assert_allclose(x.mean(axis=1), positions)
+    np.testing.assert_allclose(np.ptp(x, axis=1), np.array(widths) / 2)
+
+
 def test_manage_xticks():
     _, ax = plt.subplots()
     ax.set_xlim(0, 4)
