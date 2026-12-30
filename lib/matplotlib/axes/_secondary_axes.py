@@ -203,6 +203,7 @@ class SecondaryAxis(_AxesBase):
                              'must be a two-tuple of callable functions '
                              'with the first function being the transform '
                              'and the second being the inverse')
+        self._parentscale = None
         self._set_scale()
 
     def draw(self, renderer):
@@ -232,7 +233,7 @@ class SecondaryAxis(_AxesBase):
             set_scale = self.set_yscale
         pscale = paxis.get_scale()
         ptrans = paxis.get_transform()
-        state = (pscale, ptrans, self._functions)
+        state = (pscale, ptrans)
         if state == self._parentscale:
             return
 
