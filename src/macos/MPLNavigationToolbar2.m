@@ -517,7 +517,8 @@ static void sGenerateCallbackMaps(void)
 
         compactModeButton = [[MPLToolbarButton alloc] initWithFrame:compactFrame leftmost:YES selectable:NO];
         [compactModeButton setDrawsDots:YES];
-        [compactModeButton setAccessibilityTitle:@"Tools"];
+        [compactModeButton setAccessibilityTitle:nil];
+        [compactModeButton setAccessibilityLabel:@"Tools"];
         [compactModeButton setAccessibilityRole:NSAccessibilityMenuButtonRole];
 
         [compactModeButton setTarget:self];
@@ -634,6 +635,7 @@ static void sGenerateCallbackMaps(void)
 
     [button setImage:image];
     [button setAutoresizingMask:NSViewMaxXMargin | NSViewMinYMargin| NSViewMaxYMargin];
+    [button setAccessibilityTitle:nil];
     [button setAccessibilityLabel:title];
     [button setToolTip:tooltip];
 
