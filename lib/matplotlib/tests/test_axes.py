@@ -5422,6 +5422,51 @@ def test_hist_barstacked_bottom_unchanged():
     assert b.tolist() == [10, 20]
 
 
+@pytest.mark.parametrize('histtype', ['bar', 'barstacked'])
+@pytest.mark.parametrize('bottom', [2.0, [1.0, 2.0, 1.5]])
+def test_hist_stacked_bar_bottom_geometry(histtype, bottom):
+    data = [[1, 2, 2], [1, 2, 3]]
+    bins = [0.5, 1.5, 2.5, 3.5]
+    bottom_arr = np.broadcast_to(bottom, (3,))
+
+    fig, ax = plt.subplots()
+    counts, _, containers = ax.hist(
+        data, bins=bins, stacked=True, bottom=bottom, histtype=histtype
+    )
+
+    assert_array_equal(counts[0], [1.0, 2.0, 0.0])
+    assert_array_equal(counts[1], [2.0, 3.0, 1.0])
+
+    # Layer 0 starts at bottom with heights [1, 2, 0]
+    assert_array_equal([p.get_y() for p in containers[0]], bottom_arr)
+    assert_array_equal([p.get_height() for p in containers[0]], [1.0, 2.0, 0.0])
+
+    # Layer 1 starts at bottom + layer 0 with heights [1, 1, 1]
+    assert_array_equal(
+        [p.get_y() for p in containers[1]], bottom_arr + [1.0, 2.0, 0.0]
+    )
+    assert_array_equal([p.get_height() for p in containers[1]], [1.0, 1.0, 1.0])
+
+
+def test_hist_stacked_bar_bottom_horizontal_and_single_dataset():
+    data = [[1, 2, 2], [1, 2, 3]]
+    bins = [0.5, 1.5, 2.5, 3.5]
+
+    fig, ax = plt.subplots()
+    _, _, containers = ax.hist(
+        data, bins=bins, stacked=True, bottom=2.0, orientation='horizontal'
+    )
+    assert_array_equal([p.get_x() for p in containers[0]], [2.0, 2.0, 2.0])
+    assert_array_equal([p.get_width() for p in containers[0]], [1.0, 2.0, 0.0])
+    assert_array_equal([p.get_x() for p in containers[1]], [3.0, 4.0, 2.0])
+    assert_array_equal([p.get_width() for p in containers[1]], [1.0, 1.0, 1.0])
+
+    fig2, ax2 = plt.subplots()
+    _, _, container = ax2.hist(data[0], bins=bins, stacked=True, bottom=2.0)
+    assert_array_equal([p.get_y() for p in container], [2.0, 2.0, 2.0])
+    assert_array_equal([p.get_height() for p in container], [1.0, 2.0, 0.0])
+
+
 def test_hist_emptydata():
     fig, ax = plt.subplots()
     ax.hist([[], range(10), range(10)], histtype="step")
