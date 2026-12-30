@@ -123,7 +123,7 @@ class PolarTransform(mtransforms.Transform):
                 xys.extend(self.transform_non_affine(trs))
                 codes.extend([c] * len(trs))
             last_t, last_r = trs[-1]
-        return Path(xys, codes)
+        return Path(xys if xys else np.empty((0, 2)), codes)
 
     def inverted(self):
         # docstring inherited
