@@ -6959,6 +6959,23 @@ def test_pie_label_auto_align(distance, rotate):
                 assert text.get_verticalalignment() == 'center'
 
 
+@pytest.mark.parametrize('rotate', [False, True])
+def test_pie_label_nonzero_center(rotate):
+    fig, ax = plt.subplots()
+    pie = ax.pie([1, 1], startangle=45, center=(5, 5))
+
+    texts = ax.pie_label(
+        pie, ['spam', 'eggs'], distance=1.1, rotate=rotate, alignment='outer')
+
+    assert [t.get_horizontalalignment() for t in texts] == ['right', 'left']
+    if rotate:
+        assert [t.get_verticalalignment() for t in texts] == ['bottom', 'top']
+        assert [t.get_rotation() for t in texts] == [315.0, 315.0]
+    else:
+        assert [t.get_verticalalignment() for t in texts] == ['center', 'center']
+        assert [t.get_rotation() for t in texts] == [0.0, 0.0]
+
+
 def test_pie_label_fail():
     sizes = 15, 30, 45, 10
     labels = 'Frogs', 'Hogs'
