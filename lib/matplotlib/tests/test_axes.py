@@ -5394,6 +5394,18 @@ def test_hist_color_semantics(kwargs, patch_face, patch_edge):
                                   [patch_face, patch_edge]) for p in patches)
 
 
+@pytest.mark.parametrize("histtype", ["bar", "barstacked"])
+@pytest.mark.parametrize("bottom", [2., np.array([2., 3., 4.])])
+def test_hist_stacked_bar_bottom(histtype, bottom):
+    _, ax = plt.subplots()
+    counts, _, bars = ax.hist([[1, 2, 2], [1, 2, 3]], bins=[.5, 1.5, 2.5, 3.5],
+                              histtype=histtype, stacked=True, bottom=bottom)
+    np.testing.assert_array_equal(counts, [[1, 2, 0], [2, 3, 1]])
+    np.testing.assert_array_equal([b.get_height() for b in bars[0]], [1, 2, 0])
+    np.testing.assert_array_equal([b.get_height() for b in bars[1]], [1, 1, 1])
+    np.testing.assert_array_equal([b.get_y() for b in bars[1]], bottom + counts[0])
+
+
 def test_hist_barstacked_bottom_unchanged():
     b = np.array([10, 20])
     plt.hist([[0, 1], [0, 1]], 2, histtype="barstacked", bottom=b)

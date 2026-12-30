@@ -7727,19 +7727,18 @@ such objects
                 _barfunc = self.bar
                 bottom_kwarg = 'bottom'
 
-            for top, color in zip(tops, colors):
-                if bottom is None:
-                    bottom = np.zeros(len(top))
-                if stacked:
-                    height = top - bottom
-                else:
-                    height = top
+            if bottom is None:
+                bottom = np.zeros(len(bins) - 1)
+            base = bottom
+            for i, (top, color) in enumerate(zip(tops, colors)):
+                # Stacked counts are cumulative and exclude the baseline.
+                height = top - tops[i - 1] if stacked and i else top
                 bars = _barfunc(bins[:-1]+boffset, height, width,
                                 align='center', log=log,
                                 color=color, **{bottom_kwarg: bottom})
                 patches.append(bars)
                 if stacked:
-                    bottom = top
+                    bottom = base + top
                 boffset += dw
             # Remove stickies from all bars but the lowest ones, as otherwise
             # margin expansion would be unable to cross the stickies in the
