@@ -3922,15 +3922,16 @@ or pandas.DataFrame
             xt = wedge.center[0] + distance * wedge.r * math.cos(thetam)
             yt = wedge.center[1] + distance * wedge.r * math.sin(thetam)
             if alignment == 'outer':
-                label_alignment_h = 'left' if xt > 0 else 'right'
+                label_alignment_h = 'left' if xt > wedge.center[0] else 'right'
             else:
                 label_alignment_h = 'center'
             label_alignment_v = 'center'
             label_rotation = 'horizontal'
             if rotate:
                 if alignment == 'outer':
-                    label_alignment_v = 'bottom' if yt > 0 else 'top'
-                label_rotation = (np.rad2deg(thetam) + (0 if xt > 0 else 180))
+                    label_alignment_v = 'bottom' if yt > wedge.center[1] else 'top'
+                label_rotation = (np.rad2deg(thetam)
+                                  + (0 if xt > wedge.center[0] else 180))
             t = self.text(xt, yt, label, clip_on=False, rotation=label_rotation,
                           horizontalalignment=label_alignment_h,
                           verticalalignment=label_alignment_v)
