@@ -220,6 +220,8 @@ Some examples of acceptable and unacceptable AI uses are:
     - Increasing breadth of contributions, i.e. simultaneously contributing to several
       projects. Instead of spreading your resources, you can provide greater value
       by engaging more deeply with one or two projects.
+    - Scanning the code for theoretical issues and reporting them without evaluating
+      their relevance for practical use cases.
 
 To ensure project health and preserve limited core developer capacity, we will flag
 and reject low-value contributions that we believe are AI generated. We may ban
