@@ -40,7 +40,7 @@ guidelines before submitting a pull request:
 * Update the :ref:`documentation <pr-documentation>` if necessary, including
   :ref:`docstring <writing-docstrings>` for public methods.
 * For high-level plotting functions, consider
-  :ref:`adding a small example <create-examples-and-tutorials>` to the
+  :ref:`adding a small example <writing-examples-and-tutorials>` to the
   :ref:`examples gallery <gallery>`.
 * Document new features and API changes in :ref:`api_changes`.
 * Code should follow our conventions as documented in our

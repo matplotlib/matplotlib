@@ -27,7 +27,7 @@ when the documentation is built.  See :ref:`writing-docstrings`.
 Second, our example pages, tutorials, and some of the user guide are created by
 `Sphinx Gallery`_.  Sphinx Gallery converts Python files in :file:`galleries` to
 ``*.rst`` files that contain the results of Matplotlib plot calls as embedded images.
-See :ref:`create-examples-and-tutorials`.
+See :ref:`writing-examples-and-tutorials`.
 
 Third, Matplotlib has informative documentation written in ReST in subdirectories of
 :file:`doc`. General and historical information about the project is in :file:`doc/project`,
@@ -859,10 +859,10 @@ Example:
 .. inheritance-diagram:: matplotlib.patches matplotlib.lines matplotlib.text
    :parts: 2
 
-.. _create-examples-and-tutorials:
+.. _writing-examples-and-tutorials:
 
-Create examples and tutorials
-=============================
+Examples and tutorials
+======================
 
 Examples and tutorials are Python scripts that are run by `Sphinx Gallery`_.
 Sphinx Gallery finds ``*.py`` files in source directories and runs the files to
@@ -879,19 +879,19 @@ Matplotlib has four galleries as follows:
      - Source location
      - Build location
      - Purpose
-   * - ``users_explain``
+   * - :ref:`User guide <users-guide-index>`
      - :file:`galleries/users_explain`
      - :file:`doc/users/explain`
-     - User guide narrative explanations of how to use Matplotlib.
-   * - ``plot_types``
+     - Narrative explanations of how to use Matplotlib.
+   * - :ref:`Plot types <plot_types>`
      - :file:`galleries/plot_types`
      - :file:`doc/plot_types`
      - A curated overview of the plot types Matplotlib provides out of the box.
-   * - ``examples``
+   * - :ref:`Examples <examples-index>`
      - :file:`galleries/examples`
      - :file:`doc/gallery`
      - Visual examples that demonstrate features and usage patterns.
-   * - ``tutorials``
+   * - :ref:`Tutorials <tutorials>`
      - :file:`galleries/tutorials`
      - :file:`doc/tutorials`
      - Step-by-step guides for learning broader workflows in more depth.
@@ -899,11 +899,9 @@ Matplotlib has four galleries as follows:
 See :ref:`organization-of-examples-and-tutorials` for more guidance about what
 gallery to use for what purpose.
 
-In terms of how they are created, the last three are traditional Sphinx
-galleries. The first, :file:`galleries/users_explain`, is a mixed gallery where
-some of the files are raw ``*.rst`` files and some are ``*.py`` files; Sphinx
-Gallery just copies these ``*.rst`` files from the source location to the build
-location (see :ref:`raw_restructured_gallery`, below).
+The individual examples in the galleries are created from ``*.py`` files or
+from ``*.rst`` files (currently only used in :file:`galleries/users_explain`;
+see :ref:`raw_restructured_gallery`, below).
 
 In the Python files, to exclude an example from having a plot generated, insert
 "sgskip" somewhere in the filename.
@@ -1079,32 +1077,20 @@ should have a solid understanding of how to approach common plotting tasks
 after working through the user's guide, but it is not meant to be a
 comprehensive API reference.
 
-The user's guide should be organized as a coherent narrative so that pages can
-be read linearly and build on previously introduced concepts. It should
-contain more explanation and instruction than the gallery of examples, while
-still being concise and to the point. Cross-link related documentation
-(e.g. tutorials, gallery examples, and API entries) and tag the page with
-related concepts.
+The user's guide is organized by topic, and is meant to work like a textbook:
+sections and pages are ordered so that later material builds on earlier
+material. Pages can assume the reader knows the concepts covered earlier in the
+guide, whether they learned them there or elsewhere, and should link back to
+those concepts rather than repeat them.
 
-The user's guide should be organized into sections that cover related topics.
-For example, a section on "Customizing Plots" might include pages on how to
-change colors, fonts, and line styles. Each page should have a clear title that
-describes the content of the page. The code examples should be minimal and
-focused on the concept being explained. Avoid including extraneous code that
-does not directly contribute to the explanation.
+Within a topic, start with the common cases and move to advanced material.
+In-depth treatment of a single topic belongs here, on a separate page if
+necessary. In contrast to tutorials, pages are structured by the concepts of
+the topic, not by the steps of a particular task.
 
-The material should stay relatively balanced and move between basic and more
-advanced concepts in as natural a manner as possible. The goal is for a user to
-read the material without having to spend too much effort trying to understand
-the examples. Deep dives into one feature set should usually live elsewhere and
-be linked as further reading when appropriate.
-
-.. note::
-
-   The user's guide contains some older material that was ported over from
-   Tutorials, so some of the content may not yet conform to the suggestions
-   above.
-
+Keep code examples minimal and focused on the concept being explained.
+Cross-link related documentation (e.g. tutorials, gallery examples, and API
+entries) and tag the page with related concepts.
 
 Examples gallery guidelines
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1185,9 +1171,8 @@ what each section adds and when to refer to other documentation for deeper
 detail on a specific feature. A table of contents may be helpful for longer
 tutorials.
 
-Formatting guidelines are the same as for Examples above.  Cross-link
-related documentation (e.g. user guides, gallery examples, and API entries) and
-tag the page with related concepts.
+Cross-link related documentation (e.g. user guides, gallery examples, and API
+entries) and tag the page with related concepts.
 
 
 Plot types gallery guidelines
