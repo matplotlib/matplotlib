@@ -3059,11 +3059,16 @@ class LogitLocator(MaxNLocator):
             # Unfortunately, Bbox._minpos is defined very deep in the BBox and
             # updated with data, so for now we use 1 - minpos as a substitute.
             if vmax >= 1:
-                vmax = 1 - minpos
+                vmax = min(1 - minpos, np.nextafter(1.0, 0.0))
             if vmin == vmax:
-                vmin, vmax = 0.1 * vmin, 1 - 0.1 * vmin
+                vmax = min(1 - 0.1 * vmin, np.nextafter(1.0, 0.0))
+                vmin = 0.1 * vmin
 
         return vmin, vmax
+
+    def view_limits(self, dmin, dmax):
+        """Clamp view limits to the open logit interval ``(0, 1)``."""
+        return self.nonsingular(dmin, dmax)
 
 
 class AutoLocator(MaxNLocator):
