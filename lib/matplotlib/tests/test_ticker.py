@@ -591,6 +591,20 @@ class TestFixedLocator:
         fixed.set_params(nbins=7)
         assert fixed.nbins == 7
 
+    @pytest.mark.parametrize("locs, nbins, expected", [
+        (range(11), 5, [0, 2, 4, 6, 8, 10]),
+        (range(6), 5, [0, 1, 2, 3, 4, 5]),
+        (range(7), 5, [0, 2, 4, 6]),
+        (range(21), 10, range(0, 21, 2)),
+        (range(-5, 7), 5, [-3, 0, 3, 6]),  # subsampled to include 0
+        ([3], 2, [3]),
+    ])
+    def test_nbins_subsampling(self, locs, nbins, expected):
+        fixed = mticker.FixedLocator(locs, nbins=nbins)
+        ticks = fixed.tick_values(None, None)
+        assert len(ticks) <= nbins + 1
+        assert_array_equal(ticks, expected)
+
     @pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
     def test_nonfinite_locations(self, value):
         with pytest.raises(
