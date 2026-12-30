@@ -1088,9 +1088,10 @@ In-depth treatment of a single topic belongs here, on a separate page if
 necessary. In contrast to tutorials, pages are structured by the concepts of
 the topic, not by the steps of a particular task.
 
-Keep code examples minimal and focused on the concept being explained.
-Cross-link related documentation (e.g. tutorials, gallery examples, and API
-entries) and tag the page with related concepts.
+Pages should combine explanation with worked examples. Keep code examples
+minimal and focused on the concept being explained. Cross-link related
+documentation (e.g. tutorials, gallery examples, and API entries) and tag the
+page with related concepts.
 
 Examples gallery guidelines
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
