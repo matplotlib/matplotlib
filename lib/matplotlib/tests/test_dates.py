@@ -8,6 +8,7 @@ import pytest
 
 from matplotlib import rc_context, style
 import matplotlib.dates as mdates
+from matplotlib.projections.polar import _AxisWrapper
 import matplotlib.pyplot as plt
 from matplotlib.testing.decorators import image_comparison
 import matplotlib.ticker as mticker
@@ -650,6 +651,42 @@ def test_concise_formatter_show_offset_inverted():
 
     ax.plot([d1, d2], [0, 0])
     fig.canvas.draw()
+    assert formatter.get_offset() == '1997-Jan'
+
+
+@pytest.mark.parametrize("wrap", [False, True])
+@pytest.mark.parametrize("inverted, expected", [
+    (False, "1997-Mar"),
+    (True, "1997-Jan"),
+])
+def test_concise_formatter_show_offset_axis_standins(wrap, inverted, expected):
+    # Locators can be attached to minimal axis-like objects instead of an Axis.
+    d1 = datetime.datetime(1997, 1, 1)
+    d2 = d1 + datetime.timedelta(days=60)
+    locator = mdates.AutoDateLocator()
+    formatter = mdates.ConciseDateFormatter(locator)
+    locator.create_dummy_axis()
+    if wrap:
+        locator.set_axis(_AxisWrapper(locator.axis))
+    vmin, vmax = mdates.date2num([d1, d2])
+    locator.axis.set_view_interval(*((vmax, vmin) if inverted else (vmin, vmax)))
+    formatter.format_ticks(locator.tick_values(d1, d2))
+    assert formatter.get_offset() == expected
+
+
+def test_concise_formatter_show_offset_inverted_radial():
+    d1 = datetime.datetime(1997, 1, 1)
+    d2 = d1 + datetime.timedelta(days=60)
+
+    fig, ax = plt.subplots(subplot_kw={'projection': 'polar'})
+    locator = mdates.AutoDateLocator()
+    formatter = mdates.ConciseDateFormatter(locator)
+    ax.yaxis.set_major_locator(locator)
+    ax.yaxis.set_major_formatter(formatter)
+    ax.set_ylim(d2, d1)
+
+    fig.canvas.draw()
+    assert ax.yaxis.get_inverted()
     assert formatter.get_offset() == '1997-Jan'
 
 
