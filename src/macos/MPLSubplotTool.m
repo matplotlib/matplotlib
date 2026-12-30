@@ -124,13 +124,22 @@
     else if ([inKey isEqualToString:@"bottom"]) { pairedKey = @"top";     checkHigher = YES; }
 
     if (pairedKey) {
-        double myValue = [*ioValue doubleValue];
-        double pairedValue = [[self valueForKey:pairedKey] doubleValue];
+        if (*ioValue) {
+            double myValue = [*ioValue doubleValue];
+            double pairedValue = [[self valueForKey:pairedKey] doubleValue];
 
-        if (checkHigher) {
-            if (myValue >= pairedValue) *ioValue = @( pairedValue - 0.001 );
+            if (checkHigher) {
+                if (myValue >= pairedValue) *ioValue = @( pairedValue - 0.001 );
+            } else {
+                if (myValue <= pairedValue) *ioValue = @( pairedValue + 0.001 );
+            }
+
         } else {
-            if (myValue <= pairedValue) *ioValue = @( pairedValue + 0.001 );
+            // NSNumberFormatter's nilSymbol defaults to a blank string.
+            // This causes *ioValue to be nil when the user submits an
+            // empty text field. Restore the original value in this case.
+
+            *ioValue = [self valueForKey:inKey];
         }
 
         return YES;
