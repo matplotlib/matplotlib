@@ -899,8 +899,8 @@ Matplotlib has four galleries as follows:
 See :ref:`organization-of-examples-and-tutorials` for more guidance about what
 gallery to use for what purpose.
 
-In terms of how they are created, the first three are traditional Sphinx
-galleries. The last, :file:`galleries/users_explain`, is a mixed gallery where
+In terms of how they are created, the last three are traditional Sphinx
+galleries. The first, :file:`galleries/users_explain`, is a mixed gallery where
 some of the files are raw ``*.rst`` files and some are ``*.py`` files; Sphinx
 Gallery just copies these ``*.rst`` files from the source location to the build
 location (see :ref:`raw_restructured_gallery`, below).
@@ -1064,7 +1064,7 @@ Organization of examples and tutorials
 --------------------------------------
 
 Matplotlib's documentation has a summary of :ref:`plot_types`, a
-:ref:`user_guide`, a large gallery of :ref:`examples-index`, and a small set of
+:ref:`users-guide-index`, a large gallery of :ref:`examples-index`, and a small set of
 :ref:`tutorials`.  While this material overlaps in some ways, each section has
 a different overall purpose and audience.  The following guidelines are meant
 to help authors decide where to place new material.
