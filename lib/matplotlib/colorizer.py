@@ -186,6 +186,8 @@ class Colorizer:
         # Account for any masked entries in the original array
         # If any of R, G, B, or A are masked for an entry, we set alpha to 0
         if np.ma.is_masked(x):
+            if xx is x:
+                xx = xx.copy()
             xx[np.any(np.ma.getmaskarray(x), axis=2), 3] = 0
         return xx
 
