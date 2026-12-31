@@ -1552,3 +1552,14 @@ def test_third_party_backend_hatchcolors_arg_fallback(monkeypatch):
     ax.add_collection(coll)
 
     plt.draw()
+
+
+def test_update_from_hatchcolor():
+    c1 = mcollections.PolyCollection(
+        [[(0, 0), (1, 0), (1, 1)]], hatch='///', hatchcolor='red')
+    c2 = mcollections.PolyCollection(
+        [[(0, 0), (1, 0), (1, 1)]], hatch='///', hatchcolor='blue')
+    c2.update_from(c1)
+    assert_array_equal(c2.get_hatchcolor(), c1.get_hatchcolor())
+    c2.set_alpha(0.5)
+    assert_array_equal(c2.get_hatchcolor(), [[1, 0, 0, 0.5]])
