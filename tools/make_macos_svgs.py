@@ -586,7 +586,7 @@ def make_macos_svg_files() -> None:
     parser.add_argument(
         "-d", "--dest-dir",
         type=Path,
-        default=Path(__file__).parent / DEFAULT_DEST_PATH,
+        default=DEFAULT_DEST_PATH,
         help="Directory where to write the PNG files.")
 
     args = parser.parse_args()
