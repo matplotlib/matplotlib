@@ -1110,12 +1110,13 @@ class LogFormatter(Formatter):
         # docstring inherited
         if value is np.ma.masked:
             return ""
-        # Nonpositive values have no screen position on a pure log scale.
+        # Callers can pass nonpositive values directly to format_data_short
+        # (see test_format_data).  They have no pixel position on a log axis.
         if (getattr(self.axis, "__name__", "") not in ("xaxis", "yaxis")
                 or not math.isfinite(value)
                 or (value <= 0 and self.axis.get_scale() == "log")):
             return f"{value:g}"
-        return f"{value:.{self._get_cursor_precision(value)}g}"
+        return f"{value:#.{self._get_cursor_precision(value)}g}"
 
     def _pprint_val(self, x, d):
         # If the number is not too big and it's an int, format it as an int.
