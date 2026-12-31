@@ -2388,9 +2388,16 @@ def _decade_less_equal(x, base):
 
     If *x* is negative, the exponent will be *greater*.
     """
-    return (x if x == 0 else
-            -_decade_greater_equal(-x, base) if x < 0 else
-            base ** np.floor(np.log(x) / np.log(base)))
+    if x == 0:
+        return x
+    if x < 0:
+        return -_decade_greater_equal(-x, base)
+    val = base ** np.floor(np.log(x) / np.log(base))
+    if val * base <= x:
+        val *= base
+    elif val > x:
+        val /= base
+    return val
 
 
 def _decade_greater_equal(x, base):
@@ -2399,9 +2406,16 @@ def _decade_greater_equal(x, base):
 
     If *x* is negative, the exponent will be *smaller*.
     """
-    return (x if x == 0 else
-            -_decade_less_equal(-x, base) if x < 0 else
-            base ** np.ceil(np.log(x) / np.log(base)))
+    if x == 0:
+        return x
+    if x < 0:
+        return -_decade_less_equal(-x, base)
+    val = base ** np.ceil(np.log(x) / np.log(base))
+    if val / base >= x:
+        val /= base
+    elif val < x:
+        val *= base
+    return val
 
 
 def _decade_less(x, base):

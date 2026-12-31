@@ -2085,3 +2085,9 @@ def test_minorticks_on_multi_fig():
 
     assert ax.get_xgridlines()
     assert isinstance(ax.xaxis.get_minor_locator(), mpl.ticker.AutoMinorLocator)
+
+
+@pytest.mark.parametrize('x, base', [(1000.0, 10), (243.0, 3), (-1000.0, 10), (-243.0, 3)])
+def test_decade_exact_powers(x, base):
+    assert mticker._decade_less_equal(x, base) == x
+    assert mticker._decade_greater_equal(x, base) == x
