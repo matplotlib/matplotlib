@@ -48,7 +48,7 @@
                                                                    backing: NSBackingStoreBuffered
                                                                      defer: YES];
 
-    [window setMinSize:CGSizeMake(120.0, 120.0)];
+    [window setMinSize:CGSizeZero];
 
     if ((self = [super initWithWindow:window])) {
         [window setDelegate:self];
