@@ -6,7 +6,6 @@ from pathlib import Path
 import platform
 import re
 import textwrap
-import threading
 from typing import Any
 from xml.etree import ElementTree as ET
 
@@ -686,26 +685,15 @@ def test_box_repr():
         ]""")
 
 
-def test_parser_is_not_entered_concurrently(monkeypatch):
-    # The parser is shared and stateful (see gh-26289).
-    barrier = threading.Barrier(2)
-    overlapped = []
+def test_parser_is_locked_while_parsing(monkeypatch):
+    # The parser is shared and stateful (see gh-32877).
+    locked = []
     parse = _mathtext.Parser.parse
 
-    def slow_parse(*args):
-        try:
-            barrier.wait(timeout=0.5)  # Only passes if both threads are here.
-            overlapped.append(True)
-        except threading.BrokenBarrierError:
-            pass
+    def checked_parse(*args):
+        locked.append(mathtext.MathTextParser._parser_lock.locked())
         return parse(*args)
 
-    monkeypatch.setattr(_mathtext.Parser, "parse", slow_parse)
-    parser = mathtext.MathTextParser("path")
-    threads = [threading.Thread(target=parser.parse, args=(f"$x_{i}$",))
-               for i in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert not overlapped
+    monkeypatch.setattr(_mathtext.Parser, "parse", checked_parse)
+    mathtext.MathTextParser("path").parse("$x$")
+    assert locked == [True]
