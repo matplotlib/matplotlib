@@ -17,6 +17,7 @@ from numbers import Real
 
 from matplotlib import _api
 from matplotlib.axes import Axes
+from matplotlib.projections.polar import PolarAxes
 
 
 class _Base:
@@ -109,6 +110,14 @@ def _get_axes_aspect(ax):
     return aspect
 
 
+def _get_axes_data_size(ax):
+    if isinstance(ax, PolarAxes):
+        # The limits are an angle and a radius, not a width and a height.
+        return 1., ax.get_data_ratio()
+    (x0, x1), (y0, y1) = ax.get_xlim(), ax.get_ylim()
+    return abs(x1 - x0), abs(y1 - y0)
+
+
 class AxesX(_Base):
     """
     Scaled size whose relative part corresponds to the data width
@@ -123,14 +132,14 @@ class AxesX(_Base):
         self._ref_ax = ref_ax
 
     def get_size(self, renderer):
-        l1, l2 = self._axes.get_xlim()
+        width, _ = _get_axes_data_size(self._axes)
         if self._aspect == "axes":
             ref_aspect = _get_axes_aspect(self._ref_ax)
             aspect = ref_aspect / _get_axes_aspect(self._axes)
         else:
             aspect = self._aspect
 
-        rel_size = abs(l2-l1)*aspect
+        rel_size = width*aspect
         abs_size = 0.
         return rel_size, abs_size
 
@@ -149,7 +158,7 @@ class AxesY(_Base):
         self._ref_ax = ref_ax
 
     def get_size(self, renderer):
-        l1, l2 = self._axes.get_ylim()
+        _, height = _get_axes_data_size(self._axes)
 
         if self._aspect == "axes":
             ref_aspect = _get_axes_aspect(self._ref_ax)
@@ -157,7 +166,7 @@ class AxesY(_Base):
         else:
             aspect = self._aspect
 
-        rel_size = abs(l2-l1)*aspect
+        rel_size = height*aspect
         abs_size = 0.
         return rel_size, abs_size
 

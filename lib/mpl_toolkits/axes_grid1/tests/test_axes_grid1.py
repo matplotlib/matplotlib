@@ -407,6 +407,23 @@ def test_axes_locatable_position():
                       0.03621495327102808)
 
 
+@pytest.mark.parametrize("rmax", [1, 100])
+def test_axes_locatable_polar(rmax):
+    fig, ax = plt.subplots(figsize=(6, 4), subplot_kw={"projection": "polar"})
+    ax.set_ylim(0, rmax)
+    fig.canvas.draw()
+    size = ax.get_window_extent().size
+    divider = make_axes_locatable(ax)
+    fig.canvas.draw()
+    # The divider alone doesn't change the size of the axes.
+    assert_array_almost_equal(ax.get_window_extent().size, size)
+    cax = divider.append_axes("right", size="5%", pad=0, axes_class=mpl.axes.Axes)
+    fig.canvas.draw()
+    width, height = ax.get_window_extent().size
+    assert_array_almost_equal([width, height], size)
+    assert_array_almost_equal(cax.get_window_extent().size, [0.05 * width, height])
+
+
 @image_comparison(['image_grid_each_left_label_mode_all.png'], style='mpl20',
                   savefig_kwarg={'bbox_inches': 'tight'})
 def test_image_grid_each_left_label_mode_all():
