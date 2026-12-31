@@ -1181,6 +1181,7 @@ def test_unpack_to_numpy_from_torch():
     assert_array_equal(result, data)
 
 
+
 def test_unpack_to_numpy_from_jax():
     """
     Test that jax arrays are converted to NumPy arrays.
@@ -1208,6 +1209,7 @@ def test_unpack_to_numpy_from_jax():
     # if not mocked, and the implementation does not guarantee it
     # is the same Python object, just the same values.
     assert_array_equal(result, data)
+
 
 
 def test_unpack_to_numpy_from_tensorflow():
@@ -1240,6 +1242,7 @@ def test_unpack_to_numpy_from_tensorflow():
     assert_array_equal(result, data)
 
 
+
 def test_unpack_to_numpy_from_mlx():
     """
     Test that mlx arrays are converted to NumPy arrays.
@@ -1269,3 +1272,19 @@ def test_unpack_to_numpy_from_mlx():
     # if not mocked, and the implementation does not guarantee it
     # is the same Python object, just the same values.
     assert_array_equal(result, data)
+
+
+def test_violin_stats_masked_array():
+    x1d = np.ma.masked_equal([1, 2, 3, 4, 5, -999], -999)
+    stats = cbook.violin_stats(x1d)[0]
+    assert stats['min'] == 1.0
+    assert stats['max'] == 5.0
+    assert stats['mean'] == 3.0
+    assert stats['median'] == 3.0
+
+    x2d = np.ma.masked_equal([[1, 10], [2, 20], [-999, -999]], -999)
+    stats_2d = cbook.violin_stats(x2d)
+    assert [s['mean'] for s in stats_2d] == [1.5, 15.0]
+
+    stats_list = cbook.violin_stats([x1d, np.ma.masked_equal([10, 20, -999], -999)])
+    assert [s['mean'] for s in stats_list] == [3.0, 15.0]
