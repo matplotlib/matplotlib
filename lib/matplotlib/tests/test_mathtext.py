@@ -683,3 +683,17 @@ def test_box_repr():
           ],
           Hlist<w=0.00 h=0.00 d=0.00 s=0.00>[],
         ]""")
+
+
+def test_parser_is_locked_while_parsing(monkeypatch):
+    # The parser is shared and stateful (see gh-32877).
+    locked = []
+    parse = _mathtext.Parser.parse
+
+    def checked_parse(*args):
+        locked.append(mathtext.MathTextParser._parser_lock.locked())
+        return parse(*args)
+
+    monkeypatch.setattr(_mathtext.Parser, "parse", checked_parse)
+    mathtext.MathTextParser("path").parse("$x$")
+    assert locked == [True]
