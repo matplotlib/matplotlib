@@ -683,3 +683,46 @@ def test_box_repr():
           ],
           Hlist<w=0.00 h=0.00 d=0.00 s=0.00>[],
         ]""")
+
+
+def test_newcm_fontset_registered():
+    with mpl.rc_context({'mathtext.fontset': 'newcm'}):
+        assert mpl.rcParams['mathtext.fontset'] == 'newcm'
+    assert (mathtext.MathTextParser._font_type_mapping['newcm']
+            is _mathtext.NewCMFonts)
+
+
+def test_newcm_fontset_uses_newcm_font_map(monkeypatch):
+    findfont = _mathtext.findfont
+    requested_fonts = []
+
+    def find_newcm_font(prop, *args, **kwargs):
+        if str(prop).startswith("NewComputerModern"):
+            requested_fonts.append(str(prop))
+            return findfont("DejaVu Sans")
+        return findfont(prop, *args, **kwargs)
+
+    monkeypatch.setattr(_mathtext, "findfont", find_newcm_font)
+    with mpl.rc_context({'mathtext.fontset': 'newcm'}):
+        parsed = mathtext.MathTextParser('path').parse(r'$\mathrm{\mu}$')
+
+    assert any("NewComputerModern" in font for font in requested_fonts)
+    assert any("NewComputerModern Math" in font for font in requested_fonts)
+    assert parsed.glyphs
+
+
+def test_newcm_fontset_upright_mu():
+    try:
+        for family in ['NewComputerModern', 'NewComputerModern Sans',
+                       'NewComputerModern Mono', 'NewComputerModern Math']:
+            fm.findfont(family, fallback_to_default=False)
+    except ValueError as exc:
+        pytest.skip(f'New Computer Modern fonts are not installed: {exc}')
+
+    with mpl.rc_context({'mathtext.fontset': 'newcm'}):
+        parsed = mathtext.MathTextParser('path').parse(r'$\mathrm{\mu}$')
+
+    assert any(
+        font.postscript_name.startswith("NewCM10")
+               for font, *_ in parsed.glyphs
+               )

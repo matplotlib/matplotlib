@@ -788,6 +788,39 @@ class DejaVuSansFonts(DejaVuFonts):
         return DejaVuSansFontConstants
 
 
+class NewCMFonts(UnicodeFonts):
+    """
+    A font handling class for New Computer Modern fonts.
+
+    These fonts are a comprehensive Unicode extension to Computer Modern
+    fonts and cover a wide range of mathematical symbols, so no fallback
+    font is required.
+    """
+
+    _fontmap = {
+    'rm':   'NewComputerModern',
+    'it':   'NewComputerModern:style=italic',
+    'bf':   'NewComputerModern:weight=bold',
+    'bfit': 'NewComputerModern:style=italic:weight=bold',
+    'sf':   'NewComputerModern Sans',
+    'tt':   'NewComputerModern Mono',
+    'cal':  'NewComputerModern Math',
+    'ex':   'NewComputerModern Math',
+    }
+    _fallback_font = None
+    _sans = False
+
+    def __init__(self, default_font_prop: FontProperties, load_glyph_flags: LoadFlags):
+        TruetypeFonts.__init__(self, default_font_prop, load_glyph_flags)
+        for key, name in self._fontmap.items():
+            fullpath = findfont(self._normalize_font_pattern(name))
+            self.fontmap[key] = fullpath
+            self.fontmap[name] = fullpath
+
+    def get_font_constants(self) -> type[FontConstantsBase]:
+        return ComputerModernFontConstants
+
+
 class StixFonts(UnicodeFonts):
     """
     A font handling class for the STIX fonts.
