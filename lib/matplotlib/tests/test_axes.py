@@ -10899,7 +10899,8 @@ def test_bivariate_cmap_shapes():
 
 
 @pytest.mark.parametrize("scale, lims", [
-    ("symlog", (-100, 100)), ("asinh", (-100, 100)), ("logit", (0.01, 0.99)), ("log", (0.01, 100))])
+    ("symlog", (-100, 100)), ("asinh", (-100, 100)), ("logit", (0.01, 0.99)),
+    ("log", (0.01, 100))])
 def test_secondary_nonlinear_parent_alignment(scale, lims):
     fig, ax = plt.subplots()
     ax.set_xscale(scale)
