@@ -82,7 +82,11 @@ def stackplot(axes, x, *args,
         stacked area plot.
     """
 
-    y = np.vstack(args)
+    y = np.ma.vstack(args)
+    if np.ma.is_masked(y):
+        y = y.astype(np.result_type(y.dtype, np.float32)).filled(np.nan)
+    else:
+        y = np.asarray(y)
 
     labels = iter(labels)
     if colors is None:

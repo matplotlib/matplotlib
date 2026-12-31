@@ -3604,6 +3604,43 @@ def test_stackplot_baseline():
     axs[1, 1].stackplot(range(100), d.T, baseline='weighted_wiggle')
 
 
+@pytest.mark.parametrize(
+    "baseline", ["zero", "sym", "wiggle", "weighted_wiggle"]
+)
+@pytest.mark.parametrize("stacked", [False, True])
+def test_stackplot_masked_values(baseline, stacked):
+    x = np.arange(5, dtype=float)
+    y1 = np.ma.array(
+        [1., 2., 99., 4., 5.],
+        mask=[False, False, True, False, False],
+    )
+    y1_nan = np.array([1., 2., np.nan, 4., 5.])
+    y2 = np.array([1., 1.5, 1., 1.5, 1.])
+
+    if stacked:
+        masked_data = np.ma.vstack([y1, y2])
+        nan_data = np.vstack([y1_nan, y2])
+    else:
+        masked_data = (y1, y2)
+        nan_data = (y1_nan, y2)
+
+    fig, (ax_masked, ax_nan) = plt.subplots(1, 2)
+
+    try:
+        if stacked:
+            ax_masked.stackplot(x, masked_data, baseline=baseline)
+            ax_nan.stackplot(x, nan_data, baseline=baseline)
+        else:
+            ax_masked.stackplot(x, *masked_data, baseline=baseline)
+            ax_nan.stackplot(x, *nan_data, baseline=baseline)
+
+        np.testing.assert_allclose(
+            ax_masked.get_ylim(), ax_nan.get_ylim()
+        )
+    finally:
+        plt.close(fig)
+
+
 @check_figures_equal()
 def test_stackplot_hatching(fig_ref, fig_test):
     x = np.linspace(0, 10, 10)
