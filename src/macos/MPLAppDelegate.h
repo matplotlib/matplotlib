@@ -3,11 +3,18 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+typedef NS_ENUM(NSInteger, MPLAppIconAppearance) {
+    MPLAppIconAppearanceSystem,
+    MPLAppIconAppearanceLight,
+    MPLAppIconAppearanceDark
+};
+
 @interface MPLAppDelegate : NSObject <NSApplicationDelegate>
 
 - (instancetype) initWithImageDictionary:(MPLStringDictionary *)imageDictionary;
 
 @property (nonatomic, readonly) MPLStringDictionary *imageDictionary;
+@property (nonatomic) MPLAppIconAppearance appIconAppearance;
 
 @end
 
