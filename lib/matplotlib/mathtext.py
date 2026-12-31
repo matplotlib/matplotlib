@@ -17,6 +17,7 @@ metrics for those fonts.
 
 import functools
 import logging
+import threading
 
 import matplotlib as mpl
 from matplotlib import _api, _mathtext
@@ -36,6 +37,7 @@ get_unicode_index.__module__ = __name__
 
 class MathTextParser:
     _parser = None
+    _parser_lock = threading.Lock()  # The parser is stateful and shared.
     _font_type_mapping = {
         'cm':          _mathtext.BakomaFonts,
         'dejavuserif': _mathtext.DejaVuSerifFonts,
@@ -95,10 +97,10 @@ class MathTextParser:
         fontset = fontset_class(prop, load_glyph_flags)
         fontsize = prop.get_size_in_points()
 
-        if self._parser is None:  # Cache the parser globally.
-            self.__class__._parser = _mathtext.Parser()
-
-        box = self._parser.parse(s, fontset, fontsize, dpi)
+        with self._parser_lock:
+            if self._parser is None:  # Cache the parser globally.
+                self.__class__._parser = _mathtext.Parser()
+            box = self._parser.parse(s, fontset, fontsize, dpi)
         output = _mathtext.ship(box)
         if self._output_type == "vector":
             return output.to_vector()
