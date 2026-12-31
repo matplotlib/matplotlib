@@ -1074,6 +1074,7 @@ class Collection(mcolorizer.ColorizingArtist):
         self._us_linestyles = other._us_linestyles
         self._pickradius = other._pickradius
         self._hatch = other._hatch
+        self._original_hatchcolor = other._original_hatchcolor
         self._hatchcolors = other._hatchcolors
 
         # update_from for scalarmappable
