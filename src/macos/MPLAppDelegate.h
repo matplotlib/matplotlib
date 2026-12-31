@@ -11,11 +11,10 @@ typedef NS_ENUM(NSInteger, MPLAppIconAppearance) {
 
 @interface MPLAppDelegate : NSObject <NSApplicationDelegate>
 
-- (instancetype) initWithImageDictionary: (MPLStringDictionary *) imageDictionary
-                       appIconAppearance: (MPLAppIconAppearance) appIconAppearance;
+- (instancetype) initWithImageDictionary:(MPLStringDictionary *)imageDictionary;
 
 @property (nonatomic, readonly) MPLStringDictionary *imageDictionary;
-@property (nonatomic, readonly) MPLAppIconAppearance appIconAppearance;
+@property (nonatomic) MPLAppIconAppearance appIconAppearance;
 
 @end
 

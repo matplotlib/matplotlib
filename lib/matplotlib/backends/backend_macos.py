@@ -27,7 +27,7 @@ def _allow_interrupt_macos():
 def _init_macos():
     data_path = cbook._get_data_path("images")
     images = {path.stem: str(path) for path in data_path.glob("macos_*.png")}
-    _macos._init(images, mpl.rcParams["macos.app_icon"])
+    _macos._init(images)
 
 
 class FigureCanvasMac(_macos.FigureCanvas, FigureCanvasBase):
@@ -205,6 +205,7 @@ class FigureManagerMac(_macos.FigureManager, FigureManagerBase):
         self._shown = False
         _macos.FigureManager.__init__(self, canvas)
         FigureManagerBase.__init__(self, canvas, num)
+        _macos._set_app_icon(mpl.rcParams["macos.app_icon"])
         self._set_window_appearance(mpl.rcParams["macos.appearance"])
         self._set_window_mode(mpl.rcParams["macos.window_mode"])
         if self.toolbar is not None:

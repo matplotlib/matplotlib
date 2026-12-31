@@ -44,7 +44,7 @@
 
 
 /* Variable for our delegate since it needs a +1 reference count. */
-static id<NSApplicationDelegate> sAppDelegate = nil;
+static MPLAppDelegate *sAppDelegate = nil;
 
 /* Variables to keep track of state and window count for show() */
 static BOOL sIsRunningFromShow = NO;
@@ -937,31 +937,13 @@ _macos__init(PyObject *unused, PyObject *args)
     BEGIN_OBJC_ENTRY
 
     PyObject *imagesPyDict;
-    PyObject *appIconPyString;
 
-    if (!PyArg_ParseTuple(
-        args, "O!O!",
-        &PyDict_Type, &imagesPyDict,
-        &PyUnicode_Type, &appIconPyString
-    )) {
+    if (!PyArg_ParseTuple(args, "O!", &PyDict_Type, &imagesPyDict)) {
         return NULL;
     }
 
     NSDictionary *imagesDictionary = MPLGetStringDictionaryWithPyDict(imagesPyDict);
     if (!imagesDictionary) { return NULL; }
-
-    NSString *appIconString = MPLGetStringWithPyString(appIconPyString);
-    if (!appIconString) { return NULL; }
-
-    MPLAppIconAppearance appIconAppearance = MPLAppIconAppearanceSystem;
-
-    if (appIconString) {
-        appIconAppearance = [[@{
-            @"system": @( MPLAppIconAppearanceSystem ),
-            @"light":  @( MPLAppIconAppearanceLight  ),
-            @"dark":   @( MPLAppIconAppearanceDark   )
-        } objectForKey:appIconString] integerValue];
-    }
 
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -970,9 +952,7 @@ _macos__init(PyObject *unused, PyObject *args)
         }
 
         if (![NSApp delegate]) {
-            sAppDelegate = [[MPLAppDelegate alloc] initWithImageDictionary: imagesDictionary
-                                                         appIconAppearance: appIconAppearance];
-
+            sAppDelegate = [[MPLAppDelegate alloc] initWithImageDictionary:imagesDictionary];
             [NSApp setDelegate:sAppDelegate];
         }
 
@@ -997,6 +977,35 @@ _macos_is_initialized(PyObject *self)
     }
 }
 
+static PyObject *
+_macos__set_app_icon(PyObject *unused, PyObject *args)
+{
+    BEGIN_OBJC_ENTRY
+
+    PyObject *appIconPyString;
+
+    if (!PyArg_ParseTuple(args, "O!", &PyUnicode_Type, &appIconPyString)) {
+        return NULL;
+    }
+
+    NSString *appIconString = MPLGetStringWithPyString(appIconPyString);
+    if (!appIconString) { return NULL; }
+
+    MPLAppIconAppearance appIconAppearance = MPLAppIconAppearanceSystem;
+
+    if (appIconString) {
+        appIconAppearance = [[@{
+            @"system": @( MPLAppIconAppearanceSystem ),
+            @"light":  @( MPLAppIconAppearanceLight  ),
+            @"dark":   @( MPLAppIconAppearanceDark   )
+        } objectForKey:appIconString] integerValue];
+    }
+
+    [sAppDelegate setAppIconAppearance:appIconAppearance];
+
+    END_OBJC_ENTRY
+    RETURN_NULL_OR_NONE
+}
 
 static PyObject*
 _macos_wake_on_fd_write(PyObject* unused, PyObject* args)
@@ -1151,6 +1160,10 @@ static struct PyModuleDef _macos_moduledef = {
          METH_NOARGS,
          PyDoc_STR(
             "Return whether _init() has been called .")},
+        {"_set_app_icon",
+         (PyCFunction)_macos__set_app_icon,
+         METH_VARARGS,
+         PyDoc_STR("Sets the application icon to 'system', 'light', or 'dark'.")},
         {"wake_on_fd_write",
          (PyCFunction)_macos_wake_on_fd_write,
          METH_VARARGS,

@@ -17,12 +17,10 @@
 
 #pragma mark - Lifecycle
 
-- (instancetype) initWithImageDictionary: (MPLStringDictionary *) imageDictionary
-                       appIconAppearance: (MPLAppIconAppearance) appIconAppearance
+- (instancetype) initWithImageDictionary:(MPLStringDictionary *)imageDictionary
 {
     if ((self = [super init])) {
         _imageDictionary = imageDictionary;
-        _appIconAppearance = appIconAppearance;
         _appIconAppearanceToImageMap = [NSMutableDictionary dictionary];
 
         MPLLog("[Lifecycle] MPLAppDelegate<%p> init", self);
@@ -263,6 +261,17 @@
     }
 
     [NSApp setApplicationIconImage:[self _appIconImageWithAppearance:appIconAppearance]];
+}
+
+
+#pragma mark - Accessors
+
+- (void) setAppIconAppearance:(MPLAppIconAppearance)appIconAppearance
+{
+    if (_appIconAppearance != appIconAppearance) {
+        _appIconAppearance = appIconAppearance;
+        [self _updateAppIcon];
+    }
 }
 
 @end
