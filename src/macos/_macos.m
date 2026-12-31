@@ -827,7 +827,7 @@ Timer_init(Timer *self, PyObject *args, PyObject *kwds)
     self->object = [[MPLTimer alloc] init];
     [self->object setPyObject:(PyObject *)self];
     END_OBJC_ENTRY
-    return 0;
+    return PyErr_Occurred() ? -1 : 0;
 }
 
 static void
