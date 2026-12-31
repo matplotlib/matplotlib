@@ -34,7 +34,7 @@ Generates layered SVG files used for the macOS backend app icons.
 # have the 'macos_appicon_light' and 'macos_appicon_dark' content files.
 #
 # In an ideal future, there would be a SVG renderer that supports modern
-# CSS features like color-mask() and CSS Variables. We could then generate these
+# CSS features like color-mix() and CSS Variables. We could then generate these
 # two files from a shared 'macos_appicon_template.svg'. This would be similar to
 # the approach used for other files in `mpl-data/images'.
 #
