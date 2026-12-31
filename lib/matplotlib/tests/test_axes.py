@@ -3659,6 +3659,34 @@ def test_stackplot_subfig_legend():
     fig.draw_without_rendering()
 
 
+@pytest.mark.parametrize(
+    'baseline', ['zero', 'sym', 'wiggle', 'weighted_wiggle'])
+@pytest.mark.parametrize(
+    'dtype', [int, np.int8, np.int32, np.int64, np.uint8, bool])
+def test_stackplot_baseline_int_dtype(baseline, dtype):
+    # Integer, unsigned, and boolean inputs should match float64 baselines,
+    # including decreasing steps and zero-sum columns.
+    x = np.arange(5)
+    y = np.array([
+        [3, 0, 0, 2, 1],
+        [2, 5, 0, 0, 4],
+        [1, 2, 0, 4, 0],
+    ], dtype=dtype)
+
+    fig, (ax_int, ax_float) = plt.subplots(2)
+    colls_int = ax_int.stackplot(x, y, baseline=baseline)
+    colls_float = ax_float.stackplot(x, y.astype(float), baseline=baseline)
+
+    promoted = np.promote_types(y.dtype, np.float32)
+    tol = 1e-6 if promoted == np.float32 else 1e-14
+    for c_int, c_float in zip(colls_int, colls_float, strict=True):
+        assert_allclose(
+            c_int.get_paths()[0].vertices,
+            c_float.get_paths()[0].vertices,
+            rtol=tol, atol=tol,
+        )
+
+
 def _bxp_test_helper(
         stats_kwargs={}, transform_stats=lambda s: s, bxp_kwargs={}):
     np.random.seed(937)
