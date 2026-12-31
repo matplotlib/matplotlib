@@ -224,6 +224,17 @@ def test_step_markers(fig_test, fig_ref):
     fig_ref.subplots().plot([0, 0, 1], [0, 1, 1], "-o", markevery=[0, 2])
 
 
+def test_marker_only_step_keeps_stroke_path():
+    fig, ax = plt.subplots()
+    line, = ax.step([0, 1, 2], [0, 1, 0], where="post", marker="o", linestyle="None")
+    expected = line.get_path().vertices.copy()
+    assert len(expected) == 5
+    fig.canvas.draw()
+    line.set_linestyle("-")
+    fig.canvas.draw()
+    assert_array_equal(line.get_path().vertices, expected)
+
+
 @pytest.mark.parametrize("parent", ["figure", "axes"])
 @check_figures_equal()
 def test_markevery(fig_test, fig_ref, parent):
