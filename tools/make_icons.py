@@ -268,7 +268,10 @@ def make_icons() -> None:
     converter = ImageConverter()
 
     if args.macos:
-        for icon in source_dir.glob("macos_*.svg"):
+        icons = list(source_dir.glob("macos_*.svg"))
+        if not icons:
+            raise FileNotFoundError(f"No macOS SVG files found in: {source_dir}")
+        for icon in icons:
             process_macos_icon(icon, dest_dir, converter)
     else:
         for name in TOOLBAR_ICON_NAMES:
