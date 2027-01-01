@@ -45,6 +45,8 @@ class TestMaxNLocator:
         ({'steps': [2, 1]}, ValueError, "steps argument must be an increasing"),
         ({'steps': 2}, ValueError, "steps argument must be an increasing"),
         ({'steps': [2, 11]}, ValueError, "steps argument must be an increasing"),
+        ({'steps': []}, ValueError, "steps argument must be a non-empty"),
+        ({'steps': np.array([])}, ValueError, "steps argument must be a non-empty"),
     ])
     def test_errors(self, kwargs, errortype, match):
         with pytest.raises(errortype, match=match):

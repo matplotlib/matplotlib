@@ -2207,6 +2207,9 @@ class MaxNLocator(Locator):
             raise ValueError('steps argument must be an increasing sequence '
                              'of numbers between 1 and 10 inclusive')
         steps = np.asarray(steps)
+        if steps.size == 0:
+            raise ValueError('steps argument must be a non-empty increasing sequence '
+                             'of numbers between 1 and 10 inclusive')
         if np.any(np.diff(steps) <= 0) or steps[-1] > 10 or steps[0] < 1:
             raise ValueError('steps argument must be an increasing sequence '
                              'of numbers between 1 and 10 inclusive')
