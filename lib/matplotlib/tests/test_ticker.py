@@ -1240,15 +1240,51 @@ class TestLogFormatter:
         (0.0, "0", "0"),
         (0, "0", "0"),
         (-1.0, "-10^0", "-1"),
-        (2e-10, "2x10^-10", "2e-10"),
-        (1e10, "10^10", "1e+10"),
+        (2e-10, "2x10^-10", "2.000e-10"),
+        (1e10, "10^10", "1.000e+10"),
     ])
     def test_format_data(self, value, long, short):
-        fig, ax = plt.subplots()
+        fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
         ax.set_xscale('log')
         fmt = ax.xaxis.get_major_formatter()
         assert fmt.format_data(value) == long
         assert fmt.format_data_short(value) == short
+
+    @pytest.mark.parametrize('limits', [(1, 10), (1.23454, 1.23456)])
+    def test_format_data_short_neighbouring_pixels(self, limits):
+        fig, ax = plt.subplots()
+        ax.set_xscale('log')
+        ax.set_xlim(*limits)
+        x = round(ax.bbox.x0 + ax.bbox.width / 2)
+        pixels = [(x, 0), (x + 1, 0)]
+        left, right = ax.transData.inverted().transform(pixels)[:, 0]
+        fmt = ax.xaxis.get_major_formatter().format_data_short
+        assert fmt(left) != fmt(right)
+
+    def test_format_data_short_zoom_out(self):
+        fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
+        ax.set_xscale('log')
+        fmt = ax.xaxis.get_major_formatter().format_data_short
+        ax.set_xlim(1.23454, 1.23456)
+        assert fmt(1.23455123) == '1.23455123'
+        ax.set_xlim(1, 10)
+        assert fmt(1.23455123) == '1.235'
+        assert fmt(1.2) == '1.200'
+
+    def test_format_data_short_neighbour_overflow(self):
+        fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
+        ax.set_xscale('log')
+        ax.set_xlim(1e300, 1.79e308)
+        # The pixel to the right is beyond the largest finite float.
+        fmt = ax.xaxis.get_major_formatter().format_data_short
+        assert fmt(1.789123e308) == '1.79e+308'
+
+    def test_format_data_short_masked_nonpositive(self):
+        fig, ax = plt.subplots()
+        ax.set_xscale('log', nonpositive='mask')
+        fmt = ax.xaxis.get_major_formatter().format_data_short
+        assert fmt(0) == '0'
+        assert fmt(-1) == '-1'
 
     def _sub_labels(self, axis, subs=()):
         """Test whether locator marks subs to be labeled."""
