@@ -1004,7 +1004,15 @@ class FontProperties:
         Set the filename of the fontfile to use.  In this case, all
         other properties will be ignored.
         """
-        self._file = os.fspath(file) if file is not None else None
+        match file:
+            case None:
+                self._file = None
+            case FontPath():
+                self._file = file
+            case str() | bytes() | os.PathLike():
+                self._file = os.fspath(file)
+            case _:
+                raise ValueError(f"Expected None, path-like or FontPath, got {file!r}")
 
     def set_fontconfig_pattern(self, pattern):
         """
@@ -1532,18 +1540,20 @@ class FontManager:
         prop = FontProperties._from_any(prop)
 
         fpaths = []
+        seen = set()
         for family in prop.get_family():
             cprop = prop.copy()
             cprop.set_family(family)  # set current prop's family
 
             try:
-                fpaths.append(
-                    self.findfont(
+                new_font = self.findfont(
                         cprop, fontext, directory,
                         fallback_to_default=False,  # don't fallback to default
                         rebuild_if_missing=rebuild_if_missing,
                     )
-                )
+                if new_font not in seen:
+                    seen.add(new_font)
+                    fpaths.append(new_font)
             except ValueError:
                 if family in font_family_aliases:
                     _log.warning(
@@ -1582,7 +1592,13 @@ class FontManager:
 
         fname = prop.get_file()
         if fname is not None:
-            return fname
+            match fname:
+                case FontPath(path, index):
+                    return FontPath(_cached_realpath(path), index)
+                case str() | bytes() | os.PathLike() as path:
+                    return FontPath(_cached_realpath(path), 0)
+                case _:
+                    raise ValueError(r"Expected path-like or FontPath, got {fname!r}.")
 
         if fontext == 'afm':
             fontlist = self.afmlist
@@ -1689,6 +1705,9 @@ def _get_font(font_filepaths, *, _kerning_factor, thread_id,
                         _kerning_factor=_kerning_factor)
         for fpath, index in rest
     ]
+    # We do not need to check that these fonts are scalable as there is
+    # currently no way to get fallback fonts by explicit path and the
+    # FontManager rejects any none-scalable fonts.
     last_resort_path = _cached_realpath(
         cbook._get_data_path('fonts', 'ttf', 'LastResortHE-Regular.ttf'))
     try:
@@ -1708,6 +1727,10 @@ def _get_font(font_filepaths, *, _kerning_factor, thread_id,
         _fallback_list=fallback_list,
         _kerning_factor=_kerning_factor
     )
+    if not font.scalable:
+        raise ValueError(
+            f"The font {font.family_name!r} ({font.fname}) is bitmap "
+            "only and unsupported.  Please select a different font.")
     # Ensure we are using the right charmap for the Last Resort font; FreeType picks the
     # Unicode one by default, but this exists only for Windows, and is empty.
     if last_resort_index == 0:
