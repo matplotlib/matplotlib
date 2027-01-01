@@ -67,7 +67,19 @@ _log = logging.getLogger(__name__)
 # --------------------------------------------------------------------
 
 
+# XML 1.0 forbids C0 control characters other than tab, LF and CR, as well
+# as lone surrogates and U+FFFE/U+FFFF.  Replace them with U+FFFD so the
+# SVG output stays well-formed XML.
+_forbidden_xml_chars = re.compile(
+    "[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def _replace_forbidden_xml_chars(s):
+    return _forbidden_xml_chars.sub("\ufffd", s)
+
+
 def _escape_cdata(s):
+    s = _replace_forbidden_xml_chars(s)
     s = s.replace("&", "&amp;")
     s = s.replace("<", "&lt;")
     s = s.replace(">", "&gt;")
@@ -83,6 +95,7 @@ def _escape_comment(s):
 
 
 def _escape_attrib(s):
+    s = _replace_forbidden_xml_chars(s)
     s = s.replace("&", "&amp;")
     s = s.replace("'", "&apos;")
     s = s.replace('"', "&quot;")
