@@ -387,3 +387,111 @@ def draw_quiverkey_setzorder(fig, zorder=None):
 def test_quiverkey_zorder(fig_test, fig_ref, zorder):
     draw_quiverkey_zorder_argument(fig_test, zorder=zorder)
     draw_quiverkey_setzorder(fig_ref, zorder=zorder)
+
+
+@pytest.mark.parametrize(
+    'angles',
+    ['uv', 'xy', 30, np.array([[0, 30, 60], [90, 135, -45]])],
+    ids=['uv', 'xy', 'scalar', 'array'],
+)
+@pytest.mark.parametrize('pivot', ['tail', 'middle', 'tip'])
+def test_quiver_get_lengths_and_angles_matches_paths(angles, pivot):
+    fig, ax = plt.subplots()
+    X, Y = np.meshgrid([0.0, 1.0, 2.0], [0.0, 1.0])
+    U = np.array([[1.0, 2.0, -1.5], [0.5, -2.0, 1.0]])
+    V = np.array([[0.5, -1.0, 1.5], [2.0, 0.5, -1.0]])
+    q = ax.quiver(X, Y, U, V, angles=angles, pivot=pivot)
+    fig.canvas.draw()
+
+    lengths, resolved_angles = q.get_lengths_and_angles()
+    path_trans = q.get_transform()
+    for i, path in enumerate(q.get_paths()):
+        verts = path_trans.transform(path.vertices)
+        vec = verts[3] - (verts[0] + verts[6]) / 2
+        np.testing.assert_allclose(lengths[i], np.hypot(*vec), atol=1e-9)
+        np.testing.assert_allclose(
+            resolved_angles[i], np.arctan2(vec[1], vec[0]), atol=1e-9
+        )
+
+
+def test_quiver_get_lengths_and_angles_edge_cases():
+    # Masked, NaN, and zero vectors (works before draw())
+    fig, ax = plt.subplots()
+    U = np.ma.array([10.0, 0.0, 1.0, np.nan], mask=[False, False, True, False])
+    V = np.array([0.0, 0.0, 0.0, 0.0])
+    q = ax.quiver([0, 1, 2, 3], [0, 0, 0, 0], U, V)
+    lengths, angles = q.get_lengths_and_angles()
+    assert lengths.shape == (4,)
+    assert angles.shape == (4,)
+    assert lengths[0] > 0
+    assert lengths[1] == 0.0
+    assert np.isnan(lengths[2]) and np.isnan(angles[2])
+    assert np.isnan(lengths[3]) and np.isnan(angles[3])
+
+    # Scalar set_UVC broadcast across N=4
+    q.set_UVC(0, 1)
+    lengths, angles = q.get_lengths_and_angles()
+    assert lengths.shape == (4,)
+    assert angles.shape == (4,)
+    np.testing.assert_allclose(angles, np.full(4, np.pi / 2), atol=1e-9)
+
+    # Empty quiver
+    fig_empty, ax_empty = plt.subplots()
+    q_empty = ax_empty.quiver([], [], [], [])
+    lengths, angles = q_empty.get_lengths_and_angles()
+    assert lengths.shape == (0,)
+    assert angles.shape == (0,)
+
+    # Detached quiver raises RuntimeError
+    q.remove()
+    with pytest.raises(RuntimeError, match='added to an Axes'):
+        q.get_lengths_and_angles()
+
+
+def test_quiver_get_lengths_and_angles_log_xy():
+    fig, ax = plt.subplots()
+    q = ax.quiver([1, 10], [1, 2], [9, 90], [0, 0],
+                  angles='xy', scale_units='xy', scale=1)
+    ax.set_xscale('log')
+    ax.set_xlim(0.5, 200)
+    lengths, angles = q.get_lengths_and_angles()
+    # Both arrows span 1 decade along +x in display coordinates.
+    np.testing.assert_allclose(lengths[0], lengths[1], rtol=1e-6)
+    np.testing.assert_allclose(angles, [0.0, 0.0], atol=1e-9)
+
+
+@pytest.mark.parametrize('kwargs', [
+    {},
+    {'units': 'x'},
+    {'angles': 'xy', 'scale_units': 'xy'},
+    {'angles': 'xy', 'scale_units': 'xy', 'scale': 1},
+], ids=['default', 'units_x', 'xy_autoscale', 'xy_scale1'])
+def test_quiver_get_lengths_and_angles_no_side_effects_before_draw(kwargs):
+    """Calling get_lengths_and_angles() before draw must not freeze scale/width."""
+    fig_ref, ax_ref = plt.subplots()
+    q_ref = ax_ref.quiver([0, 1, 2], [0, 1, 2], [1, 2, 3], [1, 0, -1], **kwargs)
+    ax_ref.set_xlim(-10, 30)
+    ax_ref.set_ylim(-10, 30)
+    fig_ref.canvas.draw()
+
+    fig, ax = plt.subplots()
+    q = ax.quiver([0, 1, 2], [0, 1, 2], [1, 2, 3], [1, 0, -1], **kwargs)
+    orig_scale = q.scale
+    orig_width = q.width
+    q.get_lengths_and_angles()
+    assert q.scale == orig_scale
+    assert q.width == orig_width
+    assert q._dpi_at_last_init is None
+
+    ax.set_xlim(-10, 30)
+    ax.set_ylim(-10, 30)
+    fig.canvas.draw()
+
+    assert q.scale == pytest.approx(q_ref.scale)
+    assert q.width == pytest.approx(q_ref.width)
+    for p, p_ref in zip(q.get_paths(), q_ref.get_paths()):
+        np.testing.assert_allclose(
+            q.get_transform().transform(p.vertices),
+            q_ref.get_transform().transform(p_ref.vertices),
+            atol=1e-9,
+        )
