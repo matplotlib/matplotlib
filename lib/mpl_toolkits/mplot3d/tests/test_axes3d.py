@@ -1700,6 +1700,54 @@ def test_ax3d_tickcolour():
         assert tick.tick1line._color == 'red'
 
 
+@pytest.mark.parametrize("axis", ["x", "y", "z"])
+@pytest.mark.parametrize("position", ["default", "lower", "upper"])
+@pytest.mark.parametrize("inverted", ["", "x", "y", "z", "xyz"])
+def test_tick_direction(axis, position, inverted):
+    # GH#21729: 'in' ticks point into the box, away from the tick labels.
+    def tick_ends(direction=None):
+        fig = plt.figure()
+        ax = fig.add_subplot(projection='3d')
+        for name in inverted:
+            getattr(ax, f"invert_{name}axis")()
+        ax_axis = getattr(ax, f"{axis}axis")
+        if position != 'default':
+            ax_axis.set_ticks_position(position)
+        if direction is not None:
+            ax.tick_params(axis=axis, direction=direction)
+        fig.canvas.draw()
+        tick = ax_axis.get_major_ticks()[1]
+        # signed distance of each tick end from the axis line, > 0 on the
+        # side of the tick label
+        p0, p1 = np.column_stack(ax_axis.line.get_data())
+        normal = np.array([p0[1] - p1[1], p1[0] - p0[0]])
+        side = np.sign(normal @ (np.array(tick.label1.get_position()) - p0))
+        return side * (np.column_stack(tick.tick1line.get_data()) - p0) @ normal
+
+    inout = tick_ends()
+    assert inout.min() < 0 < inout.max()
+    # the part outside the box is always the longer one
+    assert inout.max() > -inout.min()
+    with mpl.rc_context({'xtick.direction': 'in', 'ytick.direction': 'in'}):
+        np.testing.assert_allclose(tick_ends(), inout)
+    np.testing.assert_allclose(tick_ends('inout'), inout)
+    np.testing.assert_allclose(np.sort(tick_ends('in')), [inout.min(), 0],
+                               atol=1e-12)
+    np.testing.assert_allclose(np.sort(tick_ends('out')), [0, inout.max()],
+                               atol=1e-12)
+
+
+@mpl3d_image_comparison(['tick_direction_inverted.png'], style='mpl20')
+def test_tick_direction_inverted():
+    fig, axs = plt.subplots(1, 3, figsize=(9, 3),
+                            subplot_kw={'projection': '3d'})
+    for ax, direction in zip(axs, ['in', 'out', 'inout']):
+        for axis in ax.xaxis, ax.yaxis, ax.zaxis:
+            axis.set_inverted(True)
+            axis.set_ticks_position('both')
+            axis.set_tick_params(direction=direction, color='red', width=2)
+
+
 @check_figures_equal()
 def test_ticklabel_format(fig_test, fig_ref):
     axs = fig_test.subplots(4, 5, subplot_kw={"projection": "3d"})
