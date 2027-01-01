@@ -8,6 +8,7 @@ from matplotlib.backend_bases import DrawEvent, KeyEvent, MouseEvent, ResizeEven
 import matplotlib.colors as mcolors
 import matplotlib.widgets as widgets
 import matplotlib.pyplot as plt
+from matplotlib.testing import subprocess_run_helper
 from matplotlib.testing.decorators import check_figures_equal, image_comparison
 from matplotlib.testing.widgets import click_and_drag, get_ax, noop
 
@@ -995,9 +996,9 @@ def test_span_selector_bound(direction):
     assert tool._edge_handles.positions == handle_positions
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_span_selector_animated_artists_callback():
+def _test_span_selector_animated_artists_callback():
     """Check that the animated artists changed in callbacks are updated."""
+    mpl.style.use(["classic", "_classic_test_patch"])
     x = np.linspace(0, 2 * np.pi, 100)
     values = np.sin(x)
 
@@ -1044,6 +1045,18 @@ def test_span_selector_animated_artists_callback():
     assert_allclose(ln2.get_ydata(), -0.9424150707548072)
     MouseEvent._from_ax_coords("button_release_event", ax, (5, 2), 1)._process()
     assert ln2.stale is False
+
+
+def test_span_selector_animated_artists_callback():
+    try:
+        import matplotlib.backends.qt_compat  # noqa: F401
+    except ImportError:
+        pytest.skip("No usable Qt bindings")
+    subprocess_run_helper(
+        _test_span_selector_animated_artists_callback,
+        timeout=60,
+        extra_env={"MPLBACKEND": "QtAgg"},
+    )
 
 
 def test_snapping_values_span_selector(ax):

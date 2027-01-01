@@ -1,5 +1,7 @@
 import copy
 import importlib
+import os
+from pathlib import Path
 import signal
 import sys
 
@@ -9,14 +11,15 @@ from unittest import mock
 import pytest
 
 import matplotlib
+from matplotlib import cbook
 from matplotlib import pyplot as plt
 from matplotlib._pylab_helpers import Gcf
 from matplotlib import _c_internal_utils
+from matplotlib.testing import subprocess_run_helper
 
 try:
     from matplotlib.backends.qt_compat import QtCore  # type: ignore[attr-defined]
     from matplotlib.backends.qt_compat import QtGui  # type: ignore[attr-defined]  # noqa: E501, F401
-    from matplotlib.backends.qt_compat import QtWidgets  # type: ignore[attr-defined]
     from matplotlib.backends.qt_editor import _formlayout
 except ImportError:
     pytestmark = pytest.mark.skip('No usable Qt bindings')
@@ -25,9 +28,7 @@ except ImportError:
 _test_timeout = 60  # A reasonably safe value for slower architectures.
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_fig_close():
-
+def _test_fig_close():
     # save the state of Gcf.figs
     init_figs = copy.copy(Gcf.figs)
 
@@ -43,99 +44,102 @@ def test_fig_close():
     assert init_figs == Gcf.figs
 
 
-@pytest.mark.parametrize(
-    "qt_key, qt_mods, answer",
-    [
-        ("Key_A", ["ShiftModifier"], "A"),
-        ("Key_A", [], "a"),
-        ("Key_A", ["ControlModifier"], ("ctrl+a")),
-        (
-            "Key_Aacute",
-            ["ShiftModifier"],
-            "\N{LATIN CAPITAL LETTER A WITH ACUTE}",
-        ),
-        ("Key_Aacute", [], "\N{LATIN SMALL LETTER A WITH ACUTE}"),
-        ("Key_Control", ["AltModifier"], ("alt+control")),
-        ("Key_Alt", ["ControlModifier"], "ctrl+alt"),
-        (
-            "Key_Aacute",
-            ["ControlModifier", "AltModifier", "MetaModifier"],
-            ("ctrl+alt+meta+\N{LATIN SMALL LETTER A WITH ACUTE}"),
-        ),
-        # We do not currently map the media keys, this may change in the
-        # future.  This means the callback will never fire
-        ("Key_Play", [], None),
-        ("Key_Backspace", [], "backspace"),
-        (
-            "Key_Backspace",
-            ["ControlModifier"],
-            "ctrl+backspace",
-        ),
-    ],
-    ids=[
-        'shift',
-        'lower',
-        'control',
-        'unicode_upper',
-        'unicode_lower',
-        'alt_control',
-        'control_alt',
-        'modifier_order',
-        'non_unicode_key',
-        'backspace',
-        'backspace_mod',
-    ]
-)
-@pytest.mark.parametrize('backend', [
-    # Note: the value is irrelevant; the important part is the marker.
-    pytest.param(
-        'Qt5Agg',
-        marks=pytest.mark.backend('Qt5Agg', skip_on_importerror=True)),
-    pytest.param(
-        'QtAgg',
-        marks=pytest.mark.backend('QtAgg', skip_on_importerror=True)),
-])
-def test_correct_key(backend, qt_key, qt_mods, answer, monkeypatch):
+def test_fig_close():
+    subprocess_run_helper(
+        _test_fig_close, timeout=_test_timeout, extra_env={"MPLBACKEND": "QtAgg"}
+    )
+
+
+_CORRECT_KEY_CASES = [
+    ("shift", "Key_A", ["ShiftModifier"], "A"),
+    ("lower", "Key_A", [], "a"),
+    ("control", "Key_A", ["ControlModifier"], "ctrl+a"),
+    (
+        "unicode_upper",
+        "Key_Aacute",
+        ["ShiftModifier"],
+        "\N{LATIN CAPITAL LETTER A WITH ACUTE}",
+    ),
+    (
+        "unicode_lower",
+        "Key_Aacute",
+        [],
+        "\N{LATIN SMALL LETTER A WITH ACUTE}",
+    ),
+    ("alt_control", "Key_Control", ["AltModifier"], "alt+control"),
+    ("control_alt", "Key_Alt", ["ControlModifier"], "ctrl+alt"),
+    (
+        "modifier_order",
+        "Key_Aacute",
+        ["ControlModifier", "AltModifier", "MetaModifier"],
+        "ctrl+alt+meta+\N{LATIN SMALL LETTER A WITH ACUTE}",
+    ),
+    # We do not currently map the media keys, this may change in the
+    # future.  This means the callback will never fire
+    ("non_unicode_key", "Key_Play", [], None),
+    ("backspace", "Key_Backspace", [], "backspace"),
+    ("backspace_mod", "Key_Backspace", ["ControlModifier"], "ctrl+backspace"),
+]
+
+
+def _test_correct_key():
     """
     Make a figure.
     Send a key_press_event event (using non-public, qtX backend specific api).
     Catch the event.
     Assert sent and caught keys are the same.
     """
-    from matplotlib.backends.qt_compat import _to_int, QtCore
+    from matplotlib.backends.qt_compat import _to_int, QtCore, QtWidgets
 
-    if sys.platform == "darwin" and answer is not None:
-        answer = answer.replace("ctrl", "cmd")
-        answer = answer.replace("control", "cmd")
-        answer = answer.replace("meta", "ctrl")
-    result = None
-    qt_mod = QtCore.Qt.KeyboardModifier.NoModifier
-    for mod in qt_mods:
-        qt_mod |= getattr(QtCore.Qt.KeyboardModifier, mod)
+    failures = []
+    for case_id, qt_key, qt_mods, answer in _CORRECT_KEY_CASES:
+        if sys.platform == "darwin" and answer is not None:
+            answer = answer.replace("ctrl", "cmd")
+            answer = answer.replace("control", "cmd")
+            answer = answer.replace("meta", "ctrl")
+        result = None
+        qt_mod = QtCore.Qt.KeyboardModifier.NoModifier
+        for mod in qt_mods:
+            qt_mod |= getattr(QtCore.Qt.KeyboardModifier, mod)
 
-    class _Event:
-        def isAutoRepeat(self): return False
-        def key(self): return _to_int(getattr(QtCore.Qt.Key, qt_key))
+        class _Event:
+            def isAutoRepeat(self): return False
+            def key(self): return _to_int(getattr(QtCore.Qt.Key, qt_key))
 
-    monkeypatch.setattr(QtWidgets.QApplication, "keyboardModifiers",
-                        lambda self: qt_mod)
+        with mock.patch.object(
+            QtWidgets.QApplication, "keyboardModifiers", lambda self: qt_mod
+        ):
+            def on_key_press(event):
+                nonlocal result
+                result = event.key
 
-    def on_key_press(event):
-        nonlocal result
-        result = event.key
+            fig = plt.figure()
+            qt_canvas = fig.canvas
+            qt_canvas.mpl_connect('key_press_event', on_key_press)
+            qt_canvas.keyPressEvent(_Event())
+            plt.close(fig)
 
-    qt_canvas = plt.figure().canvas
-    qt_canvas.mpl_connect('key_press_event', on_key_press)
-    qt_canvas.keyPressEvent(_Event())
-    assert result == answer
+        if result != answer:
+            failures.append(f"{case_id}: expected {answer!r}, got {result!r}")
+
+    assert not failures, "\n".join(failures)
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_device_pixel_ratio_change():
+@pytest.mark.parametrize("backend", ["Qt5Agg", "QtAgg"])
+def test_correct_key(backend):
+    if backend == "Qt5Agg" and importlib.util.find_spec("PyQt5") is None:
+        pytest.skip("PyQt5 is not available")
+    subprocess_run_helper(
+        _test_correct_key, timeout=_test_timeout, extra_env={"MPLBACKEND": backend}
+    )
+
+
+def _test_device_pixel_ratio_change():
     """
     Make sure that if the pixel ratio changes, the figure dpi changes but the
     widget remains the same logical size.
     """
+    matplotlib.style.use(["classic", "_classic_test_patch"])
 
     prop = 'matplotlib.backends.backend_qt.FigureCanvasQT.devicePixelRatioF'
     with mock.patch(prop) as p:
@@ -198,8 +202,15 @@ def test_device_pixel_ratio_change():
         assert fig.dpi == 120
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_subplottool():
+def test_device_pixel_ratio_change():
+    subprocess_run_helper(
+        _test_device_pixel_ratio_change,
+        timeout=_test_timeout,
+        extra_env={"MPLBACKEND": "QtAgg"},
+    )
+
+
+def _test_subplottool():
     fig, ax = plt.subplots()
     with mock.patch("matplotlib.backends.qt_compat._exec", lambda obj: None):
         tool = fig.canvas.manager.toolbar.configure_subplots()
@@ -207,8 +218,13 @@ def test_subplottool():
         assert tool == fig.canvas.manager.toolbar.configure_subplots()
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_figureoptions():
+def test_subplottool():
+    subprocess_run_helper(
+        _test_subplottool, timeout=_test_timeout, extra_env={"MPLBACKEND": "QtAgg"}
+    )
+
+
+def _test_figureoptions():
     fig, ax = plt.subplots()
     ax.plot([1, 2])
     ax.imshow([[1]])
@@ -217,8 +233,14 @@ def test_figureoptions():
         fig.canvas.manager.toolbar.edit_parameters()
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_save_figure_return(tmp_path):
+def test_figureoptions():
+    subprocess_run_helper(
+        _test_figureoptions, timeout=_test_timeout, extra_env={"MPLBACKEND": "QtAgg"}
+    )
+
+
+def _test_save_figure_return():
+    tmp_path = Path(os.environ["TEST_SAVEFIG_PATH"])
     fig, ax = plt.subplots()
     ax.imshow([[1]])
     expected = tmp_path / "foobar.png"
@@ -232,8 +254,15 @@ def test_save_figure_return(tmp_path):
         assert fname is None
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_figureoptions_with_datetime_axes():
+def test_save_figure_return(tmp_path):
+    subprocess_run_helper(
+        _test_save_figure_return,
+        timeout=_test_timeout,
+        extra_env={"MPLBACKEND": "QtAgg", "TEST_SAVEFIG_PATH": str(tmp_path)},
+    )
+
+
+def _test_figureoptions_with_datetime_axes():
     fig, ax = plt.subplots()
     xydata = [
         datetime(year=2021, month=1, day=1),
@@ -244,9 +273,17 @@ def test_figureoptions_with_datetime_axes():
         fig.canvas.manager.toolbar.edit_parameters()
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_double_resize():
+def test_figureoptions_with_datetime_axes():
+    subprocess_run_helper(
+        _test_figureoptions_with_datetime_axes,
+        timeout=_test_timeout,
+        extra_env={"MPLBACKEND": "QtAgg"},
+    )
+
+
+def _test_double_resize():
     # Check that resizing a figure twice keeps the same window size
+    matplotlib.style.use(["classic", "_classic_test_patch"])
     fig, ax = plt.subplots()
     fig.canvas.draw()
     window = fig.canvas.manager.window
@@ -264,8 +301,13 @@ def test_double_resize():
     assert window.height() == old_height
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_canvas_reinit():
+def test_double_resize():
+    subprocess_run_helper(
+        _test_double_resize, timeout=_test_timeout, extra_env={"MPLBACKEND": "QtAgg"}
+    )
+
+
+def _test_canvas_reinit():
     from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
     called = False
@@ -283,8 +325,13 @@ def test_canvas_reinit():
     assert called
 
 
-@pytest.mark.backend('Qt5Agg', skip_on_importerror=True)
-def test_form_widget_get_with_datetime_and_date_fields():
+def test_canvas_reinit():
+    subprocess_run_helper(
+        _test_canvas_reinit, timeout=_test_timeout, extra_env={"MPLBACKEND": "QtAgg"}
+    )
+
+
+def _test_form_widget_get_with_datetime_and_date_fields():
     from matplotlib.backends.backend_qt import _create_qApp
     _create_qApp()
 
@@ -299,6 +346,16 @@ def test_form_widget_get_with_datetime_and_date_fields():
         datetime(year=2021, month=3, day=11),
         date(year=2021, month=3, day=11)
     ]
+
+
+def test_form_widget_get_with_datetime_and_date_fields():
+    if importlib.util.find_spec("PyQt5") is None:
+        pytest.skip("PyQt5 is not available")
+    subprocess_run_helper(
+        _test_form_widget_get_with_datetime_and_date_fields,
+        timeout=_test_timeout,
+        extra_env={"MPLBACKEND": "Qt5Agg"},
+    )
 
 
 def _get_testable_qt_backends():
@@ -321,8 +378,7 @@ def _get_testable_qt_backends():
     return envs
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
-def test_fig_sigint_override():
+def _test_fig_sigint_override():
     from matplotlib.backends.backend_qt5 import _BackendQT5
     # Create a figure
     plt.figure()
@@ -378,7 +434,36 @@ def test_fig_sigint_override():
         signal.signal(signal.SIGINT, original_handler)
 
 
-@pytest.mark.backend('QtAgg', skip_on_importerror=True)
+def test_fig_sigint_override():
+    subprocess_run_helper(
+        _test_fig_sigint_override,
+        timeout=_test_timeout,
+        extra_env={"MPLBACKEND": "QtAgg"},
+    )
+
+
+def _test_qapplication_isolated():
+    from matplotlib.backends.backend_qt import _create_qApp
+
+    _create_qApp()
+    assert cbook._get_running_interactive_framework() == "qt"
+
+
+def test_qapplication_does_not_leak_framework():
+    # Regression test for issue #31049: creating QApplication in an isolated
+    # subprocess must not change the interactive framework detected in the
+    # parent pytest process.
+    before = cbook._get_running_interactive_framework()
+    if before == "qt":
+        pytest.skip("QApplication already active in parent process")
+    subprocess_run_helper(
+        _test_qapplication_isolated,
+        timeout=_test_timeout,
+        extra_env={"MPLBACKEND": "QtAgg"},
+    )
+    assert cbook._get_running_interactive_framework() == before
+
+
 def test_ipython():
     from matplotlib.testing import ipython_in_subprocess
     ipython_in_subprocess("qt", {(8, 24): "qtagg", (8, 15): "QtAgg", (7, 0): "Qt5Agg"})
