@@ -228,6 +228,8 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
     if use_multicolor_lines:
         if norm is None:
             norm = mcolors.Normalize(color.min(), color.max())
+        else:
+            norm.autoscale_None(color)
         cmap = colorizer._ensure_cmap(cmap)
 
     streamlines = []

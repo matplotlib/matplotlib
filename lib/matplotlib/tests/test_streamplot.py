@@ -1,6 +1,7 @@
 import numpy as np
 from numpy.testing import assert_array_almost_equal
 import pytest
+import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 from matplotlib.testing.decorators import image_comparison
 import matplotlib.transforms as mtransforms
@@ -42,6 +43,19 @@ def test_colormap():
     plt.streamplot(X, Y, U, V, color=U, density=0.6, linewidth=2,
                    cmap="autumn")
     plt.colorbar()
+
+
+@pytest.mark.parametrize("norm_cls", [mcolors.Normalize, mcolors.LogNorm])
+@pytest.mark.parametrize("vmin, vmax", [(None, None), (0.5, None), (None, 10), (2, 8)])
+def test_streamplot_norm(norm_cls, vmin, vmax):
+    x = np.linspace(0, 4, 10)
+    X, Y = np.meshgrid(x, x)
+    color = X + Y + 1
+    norm = norm_cls(vmin=vmin, vmax=vmax)
+    stream = plt.streamplot(x, x, np.ones_like(X), np.full_like(Y, 0.4),
+                            color=color, norm=norm, start_points=[[0, 1]])
+    assert stream.lines.get_clim() == (color.min() if vmin is None else vmin,
+                                       color.max() if vmax is None else vmax)
 
 
 @image_comparison(['streamplot_linewidth.png'], remove_text=True, style='mpl20',
