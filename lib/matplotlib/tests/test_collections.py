@@ -455,6 +455,20 @@ def test_EllipseCollection_setter_getter():
     assert_array_almost_equal(ec.get_angles(), new_angles.ravel())
 
 
+@check_figures_equal(extensions=['png', 'svg'])
+def test_polycollection_logit_nonfinite_vertices(fig_test, fig_ref):
+    vertices = np.array([
+        [0.2, 0], [0.2, 0.2], [0.3, 0.8], [0.3, 1],
+        [0.8, 1], [0.8, 0.8], [0.7, 0.2], [0.7, 0],
+    ])
+    valid = (0 < vertices[:, 1]) & (vertices[:, 1] < 1)
+
+    for fig, polygon in [(fig_test, vertices), (fig_ref, vertices[valid])]:
+        ax = fig.subplots()
+        ax.set(yscale='logit', xlim=(0, 1), ylim=(0.1, 0.9))
+        ax.add_collection(PolyCollection([polygon], facecolors=['tab:blue']))
+
+
 @image_comparison(['polycollection_close.png'], remove_text=True, style='mpl20')
 def test_polycollection_close():
     from mpl_toolkits.mplot3d import Axes3D

@@ -1313,6 +1313,20 @@ def test_fill_betweenx_input(y, x1, x2):
         ax.fill_betweenx(y, x1, x2)
 
 
+@check_figures_equal(extensions=['png', 'svg'])
+def test_fill_betweenx_logit_endpoints(fig_test, fig_ref):
+    x = np.linspace(0, 1, 100)
+    y = 1 - (2 / (1 + x) - 1) ** 10
+    x1, x2 = x + x * (1 - x), x - x * (1 - x)
+    valid = (0 < x1) & (x1 < 1) & (0 < x2) & (x2 < 1) & (0 < y) & (y < 1)
+
+    for fig, mask in [(fig_test, slice(None)), (fig_ref, valid)]:
+        ax = fig.subplots()
+        ax.set(xscale='logit', yscale='logit', xlim=(1e-4, 1 - 1e-4),
+               ylim=(0.1, 0.9))
+        ax.fill_betweenx(y[mask], x1[mask], x2[mask])
+
+
 @image_comparison(['fill_between_interpolate.png'], remove_text=True,
                   style='_classic_test',
                   tol=0 if platform.machine() == 'x86_64' else 0.012)
