@@ -1,7 +1,9 @@
 import numpy as np
+import pytest
 
+import matplotlib as mpl
 import matplotlib.pyplot as plt
-from matplotlib.axis import XTick
+from matplotlib.axis import Axis, XTick
 from matplotlib.testing.decorators import check_figures_equal
 
 
@@ -128,3 +130,30 @@ def test_set_ticks_emits_lim_changed():
     ax2.callbacks.connect("ylim_changed", called_polar.append)
     ax2.set_rticks([1, 2, 3])
     assert called_polar
+
+
+@pytest.mark.parametrize("projection, expected", [
+    ("rectilinear", {"x": "x", "y": "y"}),
+    ("polar", {"x": "theta", "y": "radius"}),
+    ("3d", {"x": "x", "y": "y", "z": "z"}),
+])
+def test_axis_name(projection, expected):
+    ax = plt.figure().add_subplot(projection=projection)
+    assert {k: axis.axis_name for k, axis in ax._axis_map.items()} == expected
+
+
+def test_axis_name_base_class():
+    assert Axis.axis_name is None
+
+
+@pytest.mark.parametrize("projection, expected", [
+    ("rectilinear", ["xaxis", "yaxis"]),
+    ("polar", ["thetaaxis", "radialaxis"]),
+])
+def test_dunder_name_deprecated(projection, expected):
+    ax = plt.figure().add_subplot(projection=projection)
+    for axis, name in zip([ax.xaxis, ax.yaxis], expected):
+        with pytest.warns(mpl.MatplotlibDeprecationWarning, match="__name__"):
+            assert axis.__name__ == name
+        # The name of the class itself is unaffected.
+        assert type(axis).__name__ == type(axis).__qualname__

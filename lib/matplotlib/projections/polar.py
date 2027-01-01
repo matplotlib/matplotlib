@@ -236,6 +236,8 @@ class ThetaFormatter(mticker.Formatter):
 
 
 class _AxisWrapper:
+    axis_name = None
+
     def __init__(self, axis):
         self._axis = axis
 
@@ -244,6 +246,9 @@ class _AxisWrapper:
 
     def set_view_interval(self, vmin, vmax):
         self._axis.set_view_interval(*np.deg2rad((vmin, vmax)))
+
+    def get_inverted(self):
+        return self._axis.get_inverted()
 
     def get_minpos(self):
         return np.rad2deg(self._axis.get_minpos())
@@ -386,7 +391,8 @@ class ThetaAxis(maxis.XAxis):
     This overrides certain properties of an `.XAxis` to provide special-casing
     for an angular axis.
     """
-    __name__ = 'thetaaxis'
+    __name__ = _api.deprecated("3.12", alternative="axis_name")(
+        property(lambda self: 'thetaaxis'))
     axis_name = 'theta'  #: Read-only name identifying the axis.
     _tick_class = ThetaTick
 
@@ -676,7 +682,8 @@ class RadialAxis(maxis.YAxis):
     This overrides certain properties of a `.YAxis` to provide special-casing
     for a radial axis.
     """
-    __name__ = 'radialaxis'
+    __name__ = _api.deprecated("3.12", alternative="axis_name")(
+        property(lambda self: 'radialaxis'))
     axis_name = 'radius'  #: Read-only name identifying the axis.
     _tick_class = RadialTick
 

@@ -99,6 +99,7 @@ class _LazyTickList:
 
 class Axis(martist.Artist):
     OFFSETTEXTPAD: int
+    axis_name: str | None
     isDefault_label: bool
     axes: Axes
     major: Ticker
@@ -249,7 +250,8 @@ class Axis(martist.Artist):
     def get_minpos(self) -> float: ...
 
 class XAxis(Axis):
-    __name__: str
+    @property
+    def __name__(self) -> str: ...
     axis_name: str
     def __init__(self, *args, **kwargs) -> None: ...
     label_position: Literal["bottom", "top"]
@@ -264,7 +266,8 @@ class XAxis(Axis):
     def get_tick_space(self) -> int: ...
 
 class YAxis(Axis):
-    __name__: str
+    @property
+    def __name__(self) -> str: ...
     axis_name: str
     def __init__(self, *args, **kwargs) -> None: ...
     label_position: Literal["left", "right"]

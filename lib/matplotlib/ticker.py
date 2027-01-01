@@ -158,7 +158,7 @@ __all__ = ('TickHelper', 'Formatter', 'FixedFormatter',
 
 
 class _DummyAxis:
-    __name__ = "dummy"
+    axis_name = None
 
     def __init__(self, minpos=0):
         self._data_interval = (0, 1)
@@ -170,6 +170,10 @@ class _DummyAxis:
 
     def set_view_interval(self, vmin, vmax):
         self._view_interval = (vmin, vmax)
+
+    def get_inverted(self):
+        vmin, vmax = self._view_interval
+        return vmin > vmax
 
     def get_minpos(self):
         return self._minpos
@@ -728,14 +732,17 @@ class ScalarFormatter(Formatter):
         if isinstance(value, Integral):
             fmt = "%d"
         else:
-            if getattr(self.axis, "__name__", "") in ["xaxis", "yaxis"]:
-                if self.axis.__name__ == "xaxis":
+            if self.axis.axis_name in ["x", "y", "z"]:
+                if self.axis.axis_name in ["x", "z"]:
+                    # TODO: z is only included for backward compatibility. For 3D axes,
+                    # this transform describes the 2D projection plane, so the
+                    # resulting precision is not meaningful.
                     axis_trf = self.axis.axes.get_xaxis_transform()
                     axis_inv_trf = axis_trf.inverted()
                     screen_xy = axis_trf.transform((value, 0))
                     neighbor_values = axis_inv_trf.transform(
                         screen_xy + [[-1, 0], [+1, 0]])[:, 0]
-                else:  # yaxis:
+                else:  # y
                     axis_trf = self.axis.axes.get_yaxis_transform()
                     axis_inv_trf = axis_trf.inverted()
                     screen_xy = axis_trf.transform((0, value))

@@ -665,6 +665,7 @@ class Axis(martist.Artist):
         The minor ticks.
     """
     OFFSETTEXTPAD = 3
+    axis_name = None  #: Read-only name identifying the axis; set by subclasses.
     # The class used in _get_tick() to create tick instances. Must either be
     # overwritten in subclasses, or subclasses must reimplement _get_tick().
     _tick_class = None
@@ -2615,7 +2616,8 @@ def _make_getset_interval(method_name, lim_name, attr_name):
 
 
 class XAxis(Axis):
-    __name__ = 'xaxis'
+    __name__ = _api.deprecated("3.12", alternative="axis_name")(
+        property(lambda self: 'xaxis'))
     axis_name = 'x'  #: Read-only name identifying the axis.
     _tick_class = XTick
 
@@ -2839,7 +2841,8 @@ class XAxis(Axis):
 
 
 class YAxis(Axis):
-    __name__ = 'yaxis'
+    __name__ = _api.deprecated("3.12", alternative="axis_name")(
+        property(lambda self: 'yaxis'))
     axis_name = 'y'  #: Read-only name identifying the axis.
     _tick_class = YTick
 

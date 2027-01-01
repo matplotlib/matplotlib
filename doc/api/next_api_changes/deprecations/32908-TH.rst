@@ -1,0 +1,12 @@
+``Axis.__name__``
+~~~~~~~~~~~~~~~~~
+
+The ``__name__`` attribute on `~.axis.Axis` subclass instances is deprecated. Use
+``axis_name`` instead. While ``__name__`` held values like "xaxis", "yaxis",
+``axis_name`` only holds the coordinate name, e.g. "x", "y".
+
+Note also that ``__name__`` was not overridden on 3d axes, so that it was always
+'xaxis'.
+
+``axis_name`` is now also defined on the base class `~matplotlib.axis.Axis`,
+where it is ``None``.
