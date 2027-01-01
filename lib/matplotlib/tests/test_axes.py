@@ -669,6 +669,22 @@ def test_autoscale_tight():
     assert ax.get_autoscale_on()
 
 
+def test_autoscale_false_applies_pending_autoscale():
+    # GitHub issue #29440: autoscale(False) should apply pending autoscaling.
+    fig, (ax, ax_ref) = plt.subplots(2, 1)
+    x = [0.5, 2, 3, 4, 5]
+    y1 = [0.8, 3, 4, 5, 6]
+    y2 = [0.5, 4, 9, 16, 25]
+    ax.plot(x, y1)
+    ax.autoscale(False)
+    ax_ref.plot(x, y1)
+    assert_allclose(ax.get_xlim(), ax_ref.get_xlim())
+    assert_allclose(ax.get_ylim(), ax_ref.get_ylim())
+    ax.plot(x, y2)
+    assert_allclose(ax.get_xlim(), ax_ref.get_xlim())
+    assert_allclose(ax.get_ylim(), ax_ref.get_ylim())
+
+
 @mpl.style.context('default')
 def test_autoscale_log_shared():
     # related to github #7587
