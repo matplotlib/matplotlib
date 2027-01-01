@@ -62,14 +62,11 @@ Generates PDF and PNG variants of the Matplotlib app icon and toolbar icons.
 import argparse
 import subprocess
 import shutil
+import warnings
 from fnmatch import fnmatch
 from pathlib import Path
 import xml.etree.ElementTree as ElementTree
 from xml.etree.ElementTree import Element
-
-from lxml import etree
-import pikepdf
-
 
 INKSCAPE_BIN = "inkscape"
 OXIPNG_BIN = "oxipng"
@@ -121,6 +118,12 @@ class ImageConverter:
 
     def _optimize_pdf(self, pdf_path: Path) -> None:
         """Removes all metadata from a PDF file."""
+        try:
+            import pikepdf
+        except ImportError:
+            warnings.warn("pikepdf is not installed. PDF files are not optimized.")
+            return
+
         with pikepdf.Pdf.open(pdf_path, allow_overwriting_input=True) as pdf:
             # Each PDF gets a fresh CreationDate when we run make_icons.py
             # This dirties the git working tree directory, so strip all metadata
@@ -184,10 +187,11 @@ class ImageConverter:
 
 def has_black_fill_group(svg_path: Path) -> bool:
     """Checks that the SVG file has a root-level group with 'fill:black;'"""
-    tree = etree.parse(svg_path)
+    tree = ElementTree.parse(svg_path)
     root = tree.getroot()
     for child in root:
-        if etree.QName(child).localname != "g":
+        # Handles both "g" and "{http://www.w3.org/2000/svg}g"
+        if child.tag.rsplit("}", 1)[-1] != "g":
             continue
         style = child.get("style", "")
         declarations = [d.strip() for d in style.split(";") if d.strip()]
@@ -206,6 +210,9 @@ def process_toolbar_icon(
     pdf_path = dest_dir / f"{name}.pdf"
     png_large_path = dest_dir / f"{name}_large.png"
     png_small_path = dest_dir / f"{name}.png"
+
+    if not svg_path.is_file():
+        raise FileNotFoundError(f"Toolbar icon SVG file not found: {svg_path}")
 
     if not has_black_fill_group(svg_path):
         raise ValueError(
