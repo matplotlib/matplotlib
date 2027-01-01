@@ -1705,6 +1705,9 @@ def _get_font(font_filepaths, *, _kerning_factor, thread_id,
                         _kerning_factor=_kerning_factor)
         for fpath, index in rest
     ]
+    # We do not need to check that these fonts are scalable as there is
+    # currently no way to get fallback fonts by explicit path and the
+    # FontManager rejects any none-scalable fonts.
     last_resort_path = _cached_realpath(
         cbook._get_data_path('fonts', 'ttf', 'LastResortHE-Regular.ttf'))
     try:
@@ -1724,6 +1727,10 @@ def _get_font(font_filepaths, *, _kerning_factor, thread_id,
         _fallback_list=fallback_list,
         _kerning_factor=_kerning_factor
     )
+    if not font.scalable:
+        raise ValueError(
+            f"The font {font.family_name!r} ({font.fname}) is bitmap "
+            "only and unsupported.  Please select a different font.")
     # Ensure we are using the right charmap for the Last Resort font; FreeType picks the
     # Unicode one by default, but this exists only for Windows, and is empty.
     if last_resort_index == 0:
