@@ -1518,6 +1518,29 @@ def test_pcolormesh_rgba(fig_test, fig_ref, dims, alpha):
     ax.pcolormesh(c[..., 0], cmap="gray", vmin=0, vmax=1, alpha=alpha)
 
 
+@pytest.mark.parametrize("plotter", ["pcolormesh", "pcolor"])
+@check_figures_equal()
+def test_pcolormesh_rgb_alpha_array(fig_test, fig_ref, plotter):
+    # An (M, N) alpha array against (M, N, 3) RGB data is one alpha per
+    # quadrilateral, so it must match moving those values into a fourth
+    # channel. This used to raise ValueError from update_scalarmappable.
+    rgb = np.linspace(0, 1, 5 * 6 * 3).reshape(5, 6, 3)
+    alpha = np.linspace(0.2, 0.9, 5 * 6).reshape(5, 6)
+
+    getattr(fig_test.subplots(), plotter)(rgb, alpha=alpha)
+    getattr(fig_ref.subplots(), plotter)(np.dstack([rgb, alpha]))
+
+
+def test_pcolormesh_rgb_alpha_array_mismatch():
+    # An alpha array that does not have one value per quadrilateral is still
+    # an error, and the (M, N, 3) data is reported as it was given.
+    _, ax = plt.subplots()
+    rgb = np.ones((5, 6, 3)) / 2
+    ax.pcolormesh(rgb, alpha=np.full((4, 6), 0.5))
+    with pytest.raises(ValueError, match=r"\(5, 6, 3\).*\(4, 6\)"):
+        ax.figure.canvas.draw()
+
+
 @check_figures_equal()
 def test_pcolormesh_nearest_noargs(fig_test, fig_ref):
     x = np.arange(4)
