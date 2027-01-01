@@ -7,6 +7,7 @@ import pytest
 from matplotlib import pyplot as plt
 from matplotlib.testing.decorators import image_comparison
 from matplotlib.testing.decorators import check_figures_equal
+from matplotlib.transforms import Affine2D, Bbox
 
 
 def draw_quiver(ax, **kwargs):
@@ -121,6 +122,51 @@ def test_quiver_with_key():
                  coordinates='figure',
                  labelpos='W',
                  fontproperties={'weight': 'bold', 'size': 'large'})
+
+
+@pytest.mark.parametrize('labelpos', ['N', 'S', 'E', 'W'])
+@pytest.mark.parametrize('sizes, zorder', [(None, None), ([4], 0)])
+def test_quiverkey_window_extent(labelpos, sizes, zorder):
+    fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
+    q = draw_quiver(ax)
+    qk = ax.quiverkey(q, 0.9, 0.6, 2, '2 m/s', angle=30,
+                      coordinates='figure', labelpos=labelpos, sizes=sizes,
+                      zorder=zorder)
+    undrawn_bbox = qk.get_window_extent()
+
+    for dpi, width in [(100, 6), (150, 6), (150, 7)]:
+        fig.set_dpi(dpi)
+        fig.set_figwidth(width)
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+
+        vector = qk.vector
+        offset, = vector.get_offset_transform().transform(vector.get_offsets())
+        vertices = vector.get_paths()[0].vertices
+        if sizes is not None:
+            vertices = Affine2D(vector.get_transforms()[0]).transform(vertices)
+        arrow = Bbox.null()
+        arrow.update_from_data_xy(vector.get_transform().transform(vertices) + offset)
+        expected = Bbox.union([arrow, qk.text.get_window_extent(renderer)])
+        if dpi == 100:
+            np.testing.assert_allclose(undrawn_bbox.extents, expected.extents)
+        np.testing.assert_allclose(qk.get_window_extent(renderer).extents,
+                                   expected.extents)
+
+
+@pytest.mark.parametrize('label, visible', [('', True), ('2 m/s', False)])
+def test_quiverkey_window_extent_without_label(label, visible):
+    fig, ax = plt.subplots()
+    q = draw_quiver(ax)
+    qk = ax.quiverkey(q, 0.5, 0.6, 2, label)
+    qk.text.set_visible(visible)
+    fig.canvas.draw()
+
+    vector = qk.vector
+    offset, = vector.get_offset_transform().transform(vector.get_offsets())
+    arrow = vector.get_paths()[0].get_extents(vector.get_transform())
+    np.testing.assert_allclose(qk.get_window_extent().extents,
+                               arrow.translated(*offset).extents)
 
 
 @image_comparison(['quiver_single_test_image.png'], remove_text=True,
