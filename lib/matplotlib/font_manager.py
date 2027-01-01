@@ -345,9 +345,10 @@ class FontPath(str):
 
     __match_args__ = ('path', 'face_index')
 
-    def __new__(cls, path, face_index):
+    def __new__(cls, path, face_index, *, weight=None):
         ret = super().__new__(cls, path)
         ret._face_index = face_index
+        ret._weight = weight
         return ret
 
     @property
@@ -360,7 +361,14 @@ class FontPath(str):
         """The face index in a font."""
         return self._face_index
 
+    @property
+    def weight(self):
+        """The weight variation coordinate, or ``None`` if not specified."""
+        return self._weight
+
     def _as_tuple(self):
+        if self._weight is not None:
+            return (self.path, self.face_index, self._weight)
         return (self.path, self.face_index)
 
     def __eq__(self, other):
@@ -402,6 +410,7 @@ class FontEntry:
     weight: str | int = 'normal'
     stretch: str = 'normal'
     size: str = 'medium'
+    weight_range: tuple[float, float] | None = None
 
     def _repr_html_(self) -> str:
         png_stream = self._repr_png_()
@@ -542,8 +551,16 @@ def ttfFontProperty(font):
         raise NotImplementedError("Non-scalable fonts are not supported")
     size = 'scalable'
 
+    axes = font.get_variation_axes()
+    wght_axis = axes.get('wght')
+    if wght_axis is not None and wght_axis[2] >= 100:
+        weight_range = (wght_axis[0], wght_axis[2])
+    else:
+        weight_range = None
+
     return FontEntry(font.fname, font.face_index, name,
-                     style, variant, weight, stretch, size)
+                     style, variant, weight, stretch, size,
+                     weight_range=weight_range)
 
 
 def _get_font_alt_names(font, primary_name):
@@ -1593,15 +1610,26 @@ class FontManager:
         best_font = None
 
         _log.debug('findfont: Matching %s.', prop)
+        req_weight = _normalize_weight(prop.get_weight())
         for font in fontlist:
             if (directory is not None and
                     Path(directory) not in Path(font.fname).parents):
                 continue
+            if font.weight_range is not None:
+                w_min, w_max = font.weight_range
+                if w_min <= req_weight <= w_max:
+                    weight_score = 0.0
+                else:
+                    nearest_weight = w_min if req_weight < w_min else w_max
+                    weight_score = (
+                        0.95 * (abs(req_weight - nearest_weight) / 1000) + 0.05)
+            else:
+                weight_score = self.score_weight(prop.get_weight(), font.weight)
             # Matching family should have top priority, so multiply it by 10.
             score = (self.score_family(prop.get_family(), font.name) * 10
                      + self.score_style(prop.get_style(), font.style)
                      + self.score_variant(prop.get_variant(), font.variant)
-                     + self.score_weight(prop.get_weight(), font.weight)
+                     + weight_score
                      + self.score_stretch(prop.get_stretch(), font.stretch)
                      + self.score_size(prop.get_size(), font.size))
             _log.debug('findfont: score(%s) = %s', font, score)
@@ -1610,11 +1638,16 @@ class FontManager:
                 best_font = font
             if score == 0:
                 break
-        if best_font is not None and (_normalize_weight(prop.get_weight()) !=
-                                      _normalize_weight(best_font.weight)):
-            _log.warning(
-                'findfont: Failed to find font weight %s for %s, now using %s.',
-                prop.get_weight(), best_font.name, best_font.weight)
+        if best_font is not None:
+            if best_font.weight_range is not None:
+                w_min, w_max = best_font.weight_range
+                weight_matched = (w_min <= req_weight <= w_max)
+            else:
+                weight_matched = (req_weight == _normalize_weight(best_font.weight))
+            if not weight_matched:
+                _log.warning(
+                    'findfont: Failed to find font weight %s for %s, now using %s.',
+                    prop.get_weight(), best_font.name, best_font.weight)
 
         if best_font is None or best_score >= 10.0:
             if fallback_to_default:
@@ -1663,6 +1696,11 @@ class FontManager:
                 # actually raised.
                 return cbook._ExceptionInfo(ValueError, "No valid font could be found")
 
+        if best_font.weight_range is not None:
+            w_min, w_max = best_font.weight_range
+            clamped_weight = max(w_min, min(w_max, req_weight))
+            return FontPath(_cached_realpath(result), best_font.index,
+                            weight=clamped_weight)
         return FontPath(_cached_realpath(result), best_font.index)
 
 
@@ -1683,16 +1721,20 @@ def is_opentype_cff_font(filename):
 @lru_cache(64)
 def _get_font(font_filepaths, *, _kerning_factor, thread_id,
               enable_last_resort):
-    (first_fontpath, first_fontindex), *rest = font_filepaths
-    fallback_list = [
-        ft2font.FT2Font(fpath, face_index=index,
-                        _kerning_factor=_kerning_factor)
-        for fpath, index in rest
-    ]
+    (first_fontpath, first_fontindex, *first_var), *rest = font_filepaths
+    fallback_list = []
+    for fpath, index, *var in rest:
+        fb = ft2font.FT2Font(fpath, face_index=index,
+                             _kerning_factor=_kerning_factor)
+        if var:
+            fb.set_variation_axes({'wght': var[0]})
+        fallback_list.append(fb)
     last_resort_path = _cached_realpath(
         cbook._get_data_path('fonts', 'ttf', 'LastResortHE-Regular.ttf'))
     try:
-        last_resort_index = font_filepaths.index((last_resort_path, 0))
+        last_resort_index = [
+            (entry[0], entry[1]) for entry in font_filepaths
+        ].index((last_resort_path, 0))
     except ValueError:
         last_resort_index = -1
         # Add Last Resort font so we always have glyphs regardless of font, unless we're
@@ -1708,6 +1750,8 @@ def _get_font(font_filepaths, *, _kerning_factor, thread_id,
         _fallback_list=fallback_list,
         _kerning_factor=_kerning_factor
     )
+    if first_var:
+        font.set_variation_axes({'wght': first_var[0]})
     # Ensure we are using the right charmap for the Last Resort font; FreeType picks the
     # Unicode one by default, but this exists only for Windows, and is empty.
     if last_resort_index == 0:
@@ -1757,13 +1801,17 @@ str, bytes, os.PathLike, FontPath
 
     """
     match font_filepaths:
-        case FontPath(path, index):
-            paths = ((_cached_realpath(path), index), )
+        case FontPath(path, index) as fp:
+            paths = (((_cached_realpath(path), index, fp.weight)
+                      if fp.weight is not None
+                      else (_cached_realpath(path), index)), )
         case str() | bytes() | os.PathLike() as path:
             paths = ((_cached_realpath(path), 0), )
         case _:
             paths = tuple(
-                (_cached_realpath(fname.path), fname.face_index)
+                ((_cached_realpath(fname.path), fname.face_index, fname.weight)
+                 if fname.weight is not None
+                 else (_cached_realpath(fname.path), fname.face_index))
                 if isinstance(fname, FontPath) else (_cached_realpath(fname), 0)
                 for fname in font_filepaths)
 

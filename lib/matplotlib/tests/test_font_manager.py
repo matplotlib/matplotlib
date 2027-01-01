@@ -653,3 +653,43 @@ def test_fontproperty_default_cache_invalidation():
     assert findfont("DejaVu Sans").endswith("DejaVuSans.ttf")
     mpl.rcParams["font.weight"] = "bold"
     assert findfont("DejaVu Sans").endswith("DejaVuSans-Bold.ttf")
+
+
+def test_variable_font_weight(tmp_path, caplog):
+    from fontTools.ttLib import TTFont
+    from fontTools.ttLib.tables._f_v_a_r import table__f_v_a_r, Axis
+
+    tt = TTFont(Path(mpl.get_data_path(), 'fonts/ttf/DejaVuSans.ttf'))
+    fvar = table__f_v_a_r()
+    axis = Axis()
+    axis.axisTag = 'wght'
+    axis.minValue = 100.0
+    axis.defaultValue = 400.0
+    axis.maxValue = 900.0
+    axis.axisNameID = 256
+    fvar.axes = [axis]
+    fvar.instances = []
+    tt['fvar'] = fvar
+    tt['name'].setName('Weight', 256, 3, 1, 0x409)
+    for rec in tt['name'].names:
+        if rec.nameID in (1, 4, 6, 16):
+            tt['name'].setName('VarTestSans', rec.nameID,
+                              rec.platformID, rec.platEncID, rec.langID)
+
+    var_path = tmp_path / 'VarTestSans.ttf'
+    tt.save(var_path)
+
+    fm = fontManager.__class__()
+    fm.addfont(var_path)
+
+    fp_bold = fm.findfont(FontProperties(family=['VarTestSans'], weight=700))
+    fp_light = fm.findfont(FontProperties(family=['VarTestSans'], weight=200))
+    assert fp_bold.weight == 700
+    assert fp_light.weight == 200
+    assert fp_bold != fp_light
+    assert get_font(fp_bold) is not get_font(fp_light)
+    assert not any('Failed to find font weight' in r.message for r in caplog.records)
+
+    # Out-of-range weight clamps to axis maximum (900.0)
+    fp_clamped = fm.findfont(FontProperties(family=['VarTestSans'], weight=950))
+    assert fp_clamped.weight == 900.0
