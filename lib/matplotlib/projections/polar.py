@@ -1281,6 +1281,9 @@ class PolarAxes(Axes):
     def set_rscale(self, *args, **kwargs):
         return Axes.set_yscale(self, *args, **kwargs)
 
+    def set_thetaticks(self, *args, **kwargs):
+        return Axes.set_xticks(self, *args, **kwargs)
+
     def set_rticks(self, *args, **kwargs):
         return Axes.set_yticks(self, *args, **kwargs)
 
