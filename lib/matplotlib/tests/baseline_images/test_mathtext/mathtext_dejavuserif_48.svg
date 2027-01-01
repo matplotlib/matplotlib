@@ -6,11 +6,11 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-03-12T18:23:44.594908</dc:date>
+    <dc:date>2026-12-16T13:37:41.504068</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
-      <dc:title>Matplotlib v3.11.0.dev2071+g094de868c8, https://matplotlib.org/</dc:title>
+      <dc:title>Matplotlib v3.12.0.dev1029+gc9be5e627.d20261216, https://matplotlib.org/</dc:title>
      </cc:Agent>
     </dc:creator>
    </cc:Work>
@@ -30,7 +30,7 @@ z
   </g>
   <g id="text_1">
    <!-- ${a}_{0}+\dfrac{1}{{a}_{1}+\dfrac{1}{{a}_{2}+\dfrac{1}{{a}_{3}+\dfrac{1}{{a}_{4}}}}}$ -->
-   <g transform="translate(124.74 4.26) scale(0.12 -0.12)">
+   <g transform="translate(124.74 5.4) scale(0.12 -0.12)">
     <defs>
      <path id="DejaVuSerif-Italic-44" d="M 2325 519 
 Q 1909 -91 1238 -91 
@@ -195,46 +195,46 @@ z
     <use xlink:href="#DejaVuSerif-13" transform="translate(59.619141 -14.918896) scale(0.7)"/>
     <use xlink:href="#DejaVuSerif-e" transform="translate(125.715332 0.081055)"/>
     <use xlink:href="#DejaVuSerif-14" transform="translate(617.719238 74.78125)"/>
-    <use xlink:href="#DejaVuSerif-Italic-44" transform="translate(234.719238 -145.712891)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(294.338379 -160.712842) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-e" transform="translate(360.43457 -145.712891)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(732.438477 -71.012695)"/>
-    <use xlink:href="#DejaVuSerif-Italic-44" transform="translate(469.438477 -291.506836)"/>
-    <use xlink:href="#DejaVuSerif-15" transform="translate(529.057617 -306.506787) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-e" transform="translate(595.153809 -291.506836)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(846.157715 -216.806641)"/>
-    <use xlink:href="#DejaVuSerif-Italic-44" transform="translate(704.157715 -437.300781)"/>
-    <use xlink:href="#DejaVuSerif-16" transform="translate(763.776855 -452.300732) scale(0.7)"/>
-    <use xlink:href="#DejaVuSerif-e" transform="translate(829.873047 -437.300781)"/>
-    <use xlink:href="#DejaVuSerif-14" transform="translate(960.876953 -362.600586)"/>
-    <use xlink:href="#DejaVuSerif-Italic-44" transform="translate(938.876953 -512.900879)"/>
-    <use xlink:href="#DejaVuSerif-17" transform="translate(998.496094 -527.90083) scale(0.7)"/>
-    <path d="M 234.719238 21.956055 
-L 234.719238 28.206055 
-L 1064.377441 28.206055 
-L 1064.377441 21.956055 
-L 234.719238 21.956055 
+    <use xlink:href="#DejaVuSerif-Italic-44" transform="translate(234.719238 -139.369141)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(294.338379 -154.369092) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-e" transform="translate(360.43457 -139.369141)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(732.438477 -64.668945)"/>
+    <use xlink:href="#DejaVuSerif-Italic-44" transform="translate(469.438477 -278.819336)"/>
+    <use xlink:href="#DejaVuSerif-15" transform="translate(529.057617 -293.819287) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-e" transform="translate(595.153809 -278.819336)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(846.157715 -204.119141)"/>
+    <use xlink:href="#DejaVuSerif-Italic-44" transform="translate(704.157715 -418.269531)"/>
+    <use xlink:href="#DejaVuSerif-16" transform="translate(763.776855 -433.269482) scale(0.7)"/>
+    <use xlink:href="#DejaVuSerif-e" transform="translate(829.873047 -418.269531)"/>
+    <use xlink:href="#DejaVuSerif-14" transform="translate(960.876953 -343.569336)"/>
+    <use xlink:href="#DejaVuSerif-Italic-44" transform="translate(938.876953 -493.869629)"/>
+    <use xlink:href="#DejaVuSerif-17" transform="translate(998.496094 -508.86958) scale(0.7)"/>
+    <path d="M 234.719238 28.299805 
+L 234.719238 34.549805 
+L 1064.377441 34.549805 
+L 1064.377441 28.299805 
+L 234.719238 28.299805 
 z
 "/>
-    <path d="M 469.438477 -123.837891 
-L 469.438477 -117.587891 
-L 1058.127441 -117.587891 
-L 1058.127441 -123.837891 
-L 469.438477 -123.837891 
+    <path d="M 469.438477 -111.150391 
+L 469.438477 -104.900391 
+L 1058.127441 -104.900391 
+L 1058.127441 -111.150391 
+L 469.438477 -111.150391 
 z
 "/>
-    <path d="M 704.157715 -269.631836 
-L 704.157715 -263.381836 
-L 1051.877441 -263.381836 
-L 1051.877441 -269.631836 
-L 704.157715 -269.631836 
+    <path d="M 704.157715 -250.600586 
+L 704.157715 -244.350586 
+L 1051.877441 -244.350586 
+L 1051.877441 -250.600586 
+L 704.157715 -250.600586 
 z
 "/>
-    <path d="M 938.876953 -415.425781 
-L 938.876953 -409.175781 
-L 1045.627441 -409.175781 
-L 1045.627441 -415.425781 
-L 938.876953 -415.425781 
+    <path d="M 938.876953 -390.050781 
+L 938.876953 -383.800781 
+L 1045.627441 -383.800781 
+L 1045.627441 -390.050781 
+L 938.876953 -390.050781 
 z
 "/>
    </g>
