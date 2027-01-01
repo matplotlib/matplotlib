@@ -407,3 +407,51 @@ def test_auto_papersize_removal():
 
     with pytest.raises(ValueError, match="'auto' is not a valid value"):
         mpl.rcParams['ps.papersize'] = 'auto'
+
+
+def test_type42_sfnts_breakpoints_use_subset_loca():
+    """
+    Ensure Type 42 sfnts splitting uses glyph boundaries from the subsetted
+    font's loca table rather than the unsubsetted original font.
+    """
+    fontTools = pytest.importorskip('fontTools')
+    from fontTools import subset as ft_subset
+    from matplotlib.backends import _backend_pdf_ps, backend_ps
+
+    font_path = font_manager.findfont('DejaVu Sans')
+    # Use enough glyphs so the subsetted TTF exceeds the 65534-byte sfnts
+    # chunk limit and exercises breakpoint splitting.
+    glyph_indices = set(range(1, 1200))
+    options = ft_subset.Options(glyph_names=True, recommended_glyphs=True)
+    options.drop_tables += ['FFTM', 'PfEd', 'BDF', 'meta']
+
+    with (fontTools.ttLib.TTFont(font_path) as font,
+          ft_subset.load_font(font_path, options) as subset_font):
+        subsetter = ft_subset.Subsetter(options=options)
+        subsetter.populate(gids=glyph_indices)
+        subsetter.subset(subset_font)
+        fontdata = _backend_pdf_ps.font_as_file(subset_font).getvalue()
+        ps_text = backend_ps._serialize_type42(font, 0, subset_font, fontdata)
+        _, valid_breakpoints = backend_ps._version_and_breakpoints(
+            subset_font.get('loca'), fontdata
+        )
+
+    assert len(fontdata) > 65534
+    match = re.search(r'/sfnts\[(.*?)\]def', re.sub(r'\s+', '', ps_text))
+    assert match is not None
+    chunks = [
+        bytes.fromhex(h) for h in re.findall(r'<([0-9a-fA-F]+)>', match.group(1))
+    ]
+    assert len(chunks) > 1
+
+    valid_set = set(valid_breakpoints)
+    offset = 0
+    reassembled = bytearray()
+    for chunk in chunks:
+        assert chunk.endswith(b'\x00')
+        assert len(chunk) <= 65535
+        payload = chunk[:-1]
+        reassembled.extend(payload)
+        offset += len(payload)
+        assert offset in valid_set
+    assert bytes(reassembled) == fontdata
