@@ -1269,3 +1269,27 @@ def test_unpack_to_numpy_from_mlx():
     # if not mocked, and the implementation does not guarantee it
     # is the same Python object, just the same values.
     assert_array_equal(result, data)
+
+
+@pytest.mark.parametrize('data', [
+    np.ma.masked_equal([-999, 1, 2, 3, np.nan], -999),
+    np.ma.masked_equal([[-999, 1], [1, 2], [2, 3], [3, -999]], -999),
+    [np.ma.masked_equal([-999, 1, 2, 3], -999),
+     np.ma.masked_equal([1, 2, 3, -999], -999)],
+], ids=['1d', '2d', 'list'])
+def test_violin_stats_masked(data):
+    expected = cbook.violin_stats([1, 2, 3], quantiles=[0.25, 0.75])[0]
+    results = cbook.violin_stats(data, quantiles=(
+        [0.25, 0.75] if not isinstance(data, list) and data.ndim == 1
+        else [[0.25, 0.75], [0.25, 0.75]]))
+    assert len(results) == (1 if not isinstance(data, list) and data.ndim == 1 else 2)
+    for stats in results:
+        for key in ('min', 'max', 'mean', 'median', 'coords', 'vals', 'quantiles'):
+            np.testing.assert_allclose(stats[key], expected[key])
+
+
+def test_violin_stats_all_masked():
+    stats = cbook.violin_stats(np.ma.masked_all(3))[0]
+    assert np.isnan(stats['mean'])
+    assert np.isnan(stats['min'])
+    assert stats['coords'].size == stats['vals'].size == 0
