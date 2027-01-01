@@ -128,6 +128,7 @@ Examples showing the use of markers:
 .. |m37| image:: /_static/markers/m37.png
 """
 import copy
+import types
 
 from collections.abc import Hashable, Sized
 
@@ -261,7 +262,12 @@ class MarkerStyle:
         # set to 'none'. The marker function will override this for unfilled
         # markers.
         self._filled = self._fillstyle != 'none'
-        self._marker_function()
+        if (isinstance(self._marker_function, types.FunctionType)
+                and self._marker_function.__qualname__.startswith("MarkerStyle._set_")):
+            self._marker_function(self)
+        else:
+            # Preserve bound methods in old pickles and custom marker classes.
+            self._marker_function()
 
     def __bool__(self):
         return bool(len(self._path.vertices))
@@ -319,7 +325,44 @@ class MarkerStyle:
                 marker[1] in (0, 1, 2)):
             self._marker_function = self._set_tuple_marker
         elif isinstance(marker, MarkerStyle):
-            self.__dict__ = copy.deepcopy(marker.__dict__)
+            # The ordinary tick markers have a leaf affine transform:
+            # no parent weakrefs, inverted transform or user transform.
+            # Copy that validated state directly and seed deepcopy's memo,
+            # so the rest of the marker (including its path, bound method
+            # and any shared references) still uses normal deepcopy.
+            memo = {}
+            if (type(marker) is MarkerStyle
+                    and tuple(marker.__dict__) == (
+                        '_marker_function', '_user_transform', '_user_capstyle',
+                        '_user_joinstyle', '_fillstyle', '_marker', '_path',
+                        '_transform', '_alt_path', '_alt_transform', '_snap_threshold',
+                        '_joinstyle', '_capstyle', '_filled')
+                    and type(marker._path) is Path
+                    and type(marker._marker) in (int, str)
+                    and marker._marker in (TICKLEFT, TICKRIGHT, TICKUP, TICKDOWN,
+                                           '|', '_', 'None', 'none', '', ' ')
+                    and marker._user_transform is None
+                    and marker._alt_transform is None
+                    and marker._alt_path is None
+                    and type(marker._transform) in (Affine2D, IdentityTransform)):
+                t = marker._transform
+                state = vars(t)
+                has_matrix = type(t) is Affine2D
+                fields = ('_parents', '_invalid', '_shorthand_name', '_inverted')
+                if (tuple(state) == fields + (('_mtx',) if has_matrix else ())
+                        and type(t._parents) is dict and not t._parents
+                        and t._inverted is None
+                        and type(t._invalid) is int
+                        and type(t._shorthand_name) is str
+                        and (not has_matrix or
+                             (type(t._mtx) is np.ndarray and t._mtx.dtype.kind == 'f'))):
+                    other = type(t).__new__(type(t))
+                    other.__dict__ = state.copy()
+                    other._parents = {}
+                    if has_matrix:
+                        other._mtx = copy.deepcopy(t._mtx, memo)
+                    memo[id(t)] = other
+            self.__dict__ = copy.deepcopy(marker.__dict__, memo)
         else:
             try:
                 Path(marker)
@@ -329,6 +372,15 @@ class MarkerStyle:
                     f'Unrecognized marker style {marker!r}') from err
 
         if not isinstance(marker, MarkerStyle):
+            # The factory is a private implementation detail. An unbound
+            # function avoids a self -> bound method -> self reference cycle.
+            # Keep the existing callable for subclass-specific factories.
+            if (type(self) is MarkerStyle
+                    and isinstance(self._marker_function, types.MethodType)
+                    and self._marker_function.__self__ is self
+                    and self._marker_function.__func__.__qualname__.startswith(
+                        "MarkerStyle._set_")):
+                self._marker_function = self._marker_function.__func__
             self._marker = marker
             self._recache()
 

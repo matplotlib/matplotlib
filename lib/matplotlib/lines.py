@@ -707,7 +707,20 @@ class Line2D(Artist):
         else:
             y = self._y
 
-        self._xy = np.column_stack(np.broadcast_arrays(x, y)).astype(float)
+        # Unit conversion is already complete. For the ordinary 1D float64
+        # case, allocate the final Nx2 array once; the assignments implement
+        # length-one broadcasting, including an empty destination. Preserve
+        # the original conversion/broadcast path for all other inputs.
+        if (type(x) is np.ndarray and type(y) is np.ndarray
+                and x.ndim == y.ndim == 1
+                and x.dtype == y.dtype == np.float64
+                and (len(x) == len(y) or len(x) == 1 or len(y) == 1)):
+            n = len(y) if len(x) == 1 else len(x)
+            self._xy = np.empty((n, 2), dtype=float)
+            self._xy[:, 0] = x
+            self._xy[:, 1] = y
+        else:
+            self._xy = np.column_stack(np.broadcast_arrays(x, y)).astype(float)
         self._x = self._xy[:, 0]  # views of the x and y data
         self._y = self._xy[:, 1]
 
@@ -1338,9 +1351,14 @@ class Line2D(Artist):
         set_data
         set_ydata
         """
-        if not np.iterable(x):
-            raise RuntimeError('x must be a sequence')
-        self._xorig = copy.copy(x)
+        # A built-in tuple is iterable and shallow copying it returns itself.
+        # Do not apply this shortcut to tuple subclasses or mutable inputs.
+        if type(x) is tuple:
+            self._xorig = x
+        else:
+            if not np.iterable(x):
+                raise RuntimeError('x must be a sequence')
+            self._xorig = copy.copy(x)
         self._invalidx = True
         self.stale = True
 
@@ -1357,9 +1375,13 @@ class Line2D(Artist):
         set_data
         set_xdata
         """
-        if not np.iterable(y):
-            raise RuntimeError('y must be a sequence')
-        self._yorig = copy.copy(y)
+        # As for xdata, keep validation and shallow copying for other types.
+        if type(y) is tuple:
+            self._yorig = y
+        else:
+            if not np.iterable(y):
+                raise RuntimeError('y must be a sequence')
+            self._yorig = copy.copy(y)
         self._invalidy = True
         self.stale = True
 

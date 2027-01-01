@@ -125,6 +125,10 @@ class TransformNode:
 
     def __getstate__(self):
         # turn the dictionary with weak values into a normal dictionary
+        if type(self._parents) is dict and not self._parents:
+            state = self.__dict__.copy()
+            state['_parents'] = {}
+            return state
         return {**self.__dict__,
                 '_parents': {k: v() for k, v in self._parents.items()}}
 
@@ -297,22 +301,46 @@ class BboxBase(TransformNode):
     @property
     def xmin(self):
         """The left edge of the bounding box."""
-        return np.min(self.get_points()[:, 0])
+        # Two ordinary float64 points need only a scalar NumPy comparison.
+        # Use the ufunc, not Python min/max, for NaN and signed-zero behavior.
+        points = self.get_points()
+        if (type(points) is np.ndarray and points.shape == (2, 2)
+                and points.dtype == np.float64):
+            return np.minimum(points[0, 0], points[1, 0])
+        return np.min(points[:, 0])
 
     @property
     def ymin(self):
         """The bottom edge of the bounding box."""
-        return np.min(self.get_points()[:, 1])
+        # Two ordinary float64 points need only a scalar NumPy comparison.
+        # Use the ufunc, not Python min/max, for NaN and signed-zero behavior.
+        points = self.get_points()
+        if (type(points) is np.ndarray and points.shape == (2, 2)
+                and points.dtype == np.float64):
+            return np.minimum(points[0, 1], points[1, 1])
+        return np.min(points[:, 1])
 
     @property
     def xmax(self):
         """The right edge of the bounding box."""
-        return np.max(self.get_points()[:, 0])
+        # Two ordinary float64 points need only a scalar NumPy comparison.
+        # Use the ufunc, not Python min/max, for NaN and signed-zero behavior.
+        points = self.get_points()
+        if (type(points) is np.ndarray and points.shape == (2, 2)
+                and points.dtype == np.float64):
+            return np.maximum(points[0, 0], points[1, 0])
+        return np.max(points[:, 0])
 
     @property
     def ymax(self):
         """The top edge of the bounding box."""
-        return np.max(self.get_points()[:, 1])
+        # Two ordinary float64 points need only a scalar NumPy comparison.
+        # Use the ufunc, not Python min/max, for NaN and signed-zero behavior.
+        points = self.get_points()
+        if (type(points) is np.ndarray and points.shape == (2, 2)
+                and points.dtype == np.float64):
+            return np.maximum(points[0, 1], points[1, 1])
+        return np.max(points[:, 1])
 
     @property
     def min(self):
@@ -667,10 +695,24 @@ class BboxBase(TransformNode):
         """Return a `Bbox` that contains all of the given *bboxes*."""
         if not len(bboxes):
             raise ValueError("'bboxes' cannot be empty")
-        x0 = np.min([bbox.xmin for bbox in bboxes])
-        x1 = np.max([bbox.xmax for bbox in bboxes])
-        y0 = np.min([bbox.ymin for bbox in bboxes])
-        y1 = np.max([bbox.ymax for bbox in bboxes])
+        # Batch only small collections of plain Bbox instances so the
+        # temporary stack is bounded. Subclasses and overridden accessors
+        # retain the public extrema-based reduction below.
+        if (type(bboxes) in (list, tuple) and 2 <= len(bboxes) <= 64
+                and all(type(b) is Bbox and "get_points" not in b.__dict__
+                        and type(b._points) is np.ndarray
+                        and b._points.shape == (2, 2)
+                        and b._points.dtype == np.float64 for b in bboxes)):
+            points = np.asarray([b.get_points() for b in bboxes])
+            x0 = np.min(np.minimum(points[:, 0, 0], points[:, 1, 0]))
+            x1 = np.max(np.maximum(points[:, 0, 0], points[:, 1, 0]))
+            y0 = np.min(np.minimum(points[:, 0, 1], points[:, 1, 1]))
+            y1 = np.max(np.maximum(points[:, 0, 1], points[:, 1, 1]))
+        else:
+            x0 = np.min([bbox.xmin for bbox in bboxes])
+            x1 = np.max([bbox.xmax for bbox in bboxes])
+            y0 = np.min([bbox.ymin for bbox in bboxes])
+            y1 = np.max([bbox.ymax for bbox in bboxes])
         return Bbox([[x0, y0], [x1, y1]])
 
     @staticmethod

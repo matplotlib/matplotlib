@@ -1463,7 +1463,40 @@ class Axis(martist.Artist):
             view_high = view_high - delta * margin
             view_low = view_low + delta * margin
 
-        interval_t = self.get_transform().transform([view_low, view_high])
+        transform = self.get_transform()
+        interval_t = transform.transform([view_low, view_high])
+        # Ordinary finite linear axes use an identity transform. Hoist the
+        # interval tolerance calculation, without skipping locator or
+        # formatter work. Keep custom/nonlinear transforms on the old path.
+        if (type(self) in (XAxis, YAxis)
+                and type(self._scale) is mscale.LinearScale
+                and type(transform) is mtransforms.IdentityTransform
+                and "get_transform" not in self.__dict__
+                and np.isfinite(float(interval_t[1]) - float(interval_t[0]))):
+            a, b = interval_t
+            if a > b:
+                a, b = b, a
+            # Match _interval_contains_close: sort endpoints first and use
+            # an inclusive interval expanded by its relative tolerance.
+            tol = (b - a) * 1e-10
+            lo, hi = a - tol, b + tol
+            # Ordinary scalar tick locations need no zero-dimensional array.
+            # Keep the exact original path for every other type.
+            ticks_to_draw = []
+            for tick in ticks:
+                loc = tick.get_loc()
+                if type(loc) in (float, np.float64):
+                    if lo <= loc <= hi:
+                        ticks_to_draw.append(tick)
+                else:
+                    try:
+                        loc_t = self.get_transform().transform(loc)
+                    except AssertionError:
+                        pass
+                    else:
+                        if mtransforms._interval_contains_close(interval_t, loc_t):
+                            ticks_to_draw.append(tick)
+            return ticks_to_draw
 
         ticks_to_draw = []
         for tick in ticks:

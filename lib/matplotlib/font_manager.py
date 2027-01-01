@@ -1466,13 +1466,26 @@ class FontManager:
         # Pass the relevant rcParams (and the font manager, as `self`) to
         # _findfont_cached so to prevent using a stale cache entry after an
         # rcParam was changed.
-        rc_params = [mpl.rcParams[f"font.{key}"] for key in [
-            "family", "style", "variant", "weight", "stretch", "size",
-            "serif", "sans-serif", "cursive", "fantasy", "monospace"]]
-        rc_params = tuple(tuple(e) if isinstance(e, list) else e
-                          for e in rc_params)  # Make this hashable.
+        # Keep the same rcParam order and cache invalidation inputs. The
+        # list-valued font settings become tuples directly.
+        rc = mpl.rcParams
+        rc_params = (
+            tuple(rc["font.family"]), rc["font.style"], rc["font.variant"],
+            rc["font.weight"], rc["font.stretch"], rc["font.size"],
+            tuple(rc["font.serif"]), tuple(rc["font.sans-serif"]),
+            tuple(rc["font.cursive"]), tuple(rc["font.fantasy"]),
+            tuple(rc["font.monospace"]),
+        )
         if directory is None and os.getenv('MPL_IGNORE_SYSTEM_FONTS'):
             directory = cbook._get_data_path('fonts')
+        # Use the validated immutable fields as the cache key instead of
+        # retaining a mutable FontProperties object. Recreate it only on a
+        # miss. Subclasses and custom instance state keep the original route.
+        if (type(self) is FontManager and type(prop) is FontProperties
+                and FontManager._findfont_cached is _FONT_LOOKUP_CACHE
+                and "_findfont_cached" not in self.__dict__
+                and tuple(prop.__dict__) == _FONT_LOOKUP_FIELDS):
+            prop = tuple(prop.__dict__.values())
         ret = self._findfont_cached(
             prop, fontext, directory, fallback_to_default, rebuild_if_missing,
             rc_params)
@@ -1532,9 +1545,23 @@ class FontManager:
         prop = FontProperties._from_any(prop)
 
         fpaths = []
-        for family in prop.get_family():
-            cprop = prop.copy()
-            cprop.set_family(family)  # set current prop's family
+        families = (prop._family if type(prop) is FontProperties
+                    and "get_family" not in prop.__dict__
+                    and type(prop._family) is tuple else prop.get_family())
+        for family in families:
+            if (type(self) is FontManager and type(prop) is FontProperties
+                    and len(families) == 1 and type(family) is str
+                    and tuple(prop.__dict__) == _FONT_LOOKUP_FIELDS
+                    and FontProperties.copy is _FONT_LOOKUP_COPY
+                    and FontProperties.__copy__ is _FONT_LOOKUP_COPY_IMPL
+                    and FontManager.findfont is _FONT_LOOKUP_FIND
+                    and "findfont" not in self.__dict__
+                    and "_findfont_cached" not in self.__dict__):
+                # findfont snapshots the immutable fields before caching.
+                cprop = prop
+            else:
+                cprop = prop.copy()
+                cprop.set_family(family)  # set current prop's family
 
             try:
                 fpaths.append(
@@ -1578,7 +1605,12 @@ class FontManager:
     def _findfont_cached(self, prop, fontext, directory, fallback_to_default,
                          rebuild_if_missing, rc_params):
 
-        prop = FontProperties._from_any(prop)
+        if type(prop) is tuple and len(prop) == len(_FONT_LOOKUP_FIELDS):
+            snapshot = prop
+            prop = FontProperties.__new__(FontProperties)
+            prop.__dict__.update(zip(_FONT_LOOKUP_FIELDS, snapshot))
+        else:
+            prop = FontProperties._from_any(prop)
 
         fname = prop.get_file()
         if fname is not None:
@@ -1724,6 +1756,14 @@ def _get_font(font_filepaths, *, _kerning_factor, thread_id,
 # which has no fork() or register_at_fork()).
 if hasattr(os, "register_at_fork"):
     os.register_at_fork(after_in_child=_get_font.cache_clear)
+
+
+_FONT_LOOKUP_FIELDS = ('_family', '_slant', '_variant', '_weight', '_stretch',
+                       '_file', '_size', '_math_fontfamily')
+_FONT_LOOKUP_COPY = FontProperties.copy
+_FONT_LOOKUP_COPY_IMPL = FontProperties.__copy__
+_FONT_LOOKUP_FIND = FontManager.findfont
+_FONT_LOOKUP_CACHE = FontManager._findfont_cached
 
 
 @lru_cache(64)

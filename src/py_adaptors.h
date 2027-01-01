@@ -10,6 +10,7 @@
 
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
+#include <optional>
 
 #include "agg_basics.h"
 
@@ -116,11 +117,12 @@ class PathIterator
 
         const size_t idx = m_iterator++;
 
-        *x = *m_vertices.data(idx, 0);
-        *y = *m_vertices.data(idx, 1);
+        auto vertices = m_vertices.unchecked<2>();
+        *x = vertices(idx, 0);
+        *y = vertices(idx, 1);
 
         if (m_codes) {
-            return *m_codes.data(idx);
+            return m_codes.unchecked<1>()(idx);
         } else {
             return idx == 0 ? agg::path_cmd_move_to : agg::path_cmd_line_to;
         }
@@ -161,6 +163,7 @@ class PathGenerator
 {
     py::sequence m_paths;
     Py_ssize_t m_npaths;
+    std::optional<PathIterator> m_single_path;
 
   public:
     typedef PathIterator path_iterator;
@@ -171,6 +174,25 @@ class PathGenerator
     {
         m_paths = obj.cast<py::sequence>();
         m_npaths = m_paths.size();
+        m_single_path.reset();
+    }
+
+    // Agg consumes the entire collection while holding the GIL. For a
+    // single, ordinary Path in a built-in sequence, no Python path access
+    // is needed between offsets: retain the array owners for this call only.
+    // Do not reuse adapters for arbitrary sequences or Path subclasses.
+    void reuse_single_path()
+    {
+        if (m_npaths != 1 || !(PyList_CheckExact(m_paths.ptr()) ||
+                               PyTuple_CheckExact(m_paths.ptr()))) {
+            return;
+        }
+        auto item = m_paths[0];
+        py::object path = item;
+        if (!py::type::of(path).is(py::module_::import("matplotlib.path").attr("Path"))) {
+            return;
+        }
+        m_single_path.emplace(path.cast<path_iterator>());
     }
 
     Py_ssize_t num_paths() const
@@ -185,6 +207,10 @@ class PathGenerator
 
     path_iterator operator()(size_t i)
     {
+        if (m_single_path) {
+            // PathIterator's copy constructor resets its cursor.
+            return *m_single_path;
+        }
         path_iterator path;
 
         auto item = m_paths[i % m_npaths];

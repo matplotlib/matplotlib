@@ -800,6 +800,9 @@ class RcParams(MutableMapping, dict):
                 from matplotlib import pyplot as plt
                 plt.switch_backend(rcsetup._auto_backend_sentinel)
             return RcParams._backend
+        if (type(self) is RcParams and "_get" not in self.__dict__
+                and RcParams._get is _RC_PARAMS_GET):
+            return dict.__getitem__(self, key)
         return self._get(key)
 
     def _get_backend_or_none(self):
@@ -851,6 +854,9 @@ class RcParams(MutableMapping, dict):
         for k in self:  # Skip deprecations and revalidation.
             rccopy._set(k, self._get(k))
         return rccopy
+
+
+_RC_PARAMS_GET = RcParams._get
 
 
 def rc_params(fail_on_error=False):

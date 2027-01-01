@@ -16,6 +16,7 @@ import matplotlib as mpl
 from . import _api, artist, cbook, _docstring, colors as mcolors
 from .artist import Artist
 from .font_manager import FontProperties, fontManager, get_font
+from .ft2font import FT2Font
 from .patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 from .textpath import TextPath, TextToPath  # noqa # Logically located here
 from .transforms import (
@@ -44,8 +45,34 @@ def _rotate_point(angle, x, y):
     return (cos * x - sin * y, sin * x + cos * y)
 
 
-def _get_font_height_metrics(font, fontsize, dpi,
-                             _cache=weakref.WeakKeyDictionary()):
+# Only native SFNT data are immutable. In particular, custom font readers
+# and overridden get_sfnt_table methods must be called on every lookup.
+_native_get_sfnt_table = FT2Font.get_sfnt_table
+if type(_native_get_sfnt_table) is not type(FT2Font.get_width_height):
+    _native_get_sfnt_table = None
+
+
+def _get_font_height_table(font):
+    """Fetch native immutable SFNT metrics, without retaining the font."""
+    data = None
+    for table_name, gap_key, asc_key, desc_key in (
+            ('OS/2', 'sTypoLineGap', 'sTypoAscender', 'sTypoDescender'),
+            ('hhea', 'lineGap', 'ascent', 'descent')):
+        table = font.get_sfnt_table(table_name)
+        if table is not None:
+            data = (font.get_sfnt_table('head')['unitsPerEm'],
+                    table[gap_key], table[asc_key], table[desc_key])
+            break
+    return data
+
+
+_FONT_FIELDS = ('_family', '_slant', '_variant', '_weight', '_stretch',
+                '_file', '_size', '_math_fontfamily')
+_FONT_COPY = FontProperties.copy
+_FONT_COPY_IMPL = FontProperties.__copy__
+
+
+def _get_font_height_metrics_with_cache(font, fontsize, dpi, _cache):
     """
     Return the ascent, descent and line gap of *font*, in pixels, or
     ``(None, None, None)`` if it carries neither metrics table.
@@ -74,6 +101,21 @@ def _get_font_height_metrics(font, fontsize, dpi,
     return metrics[key]
 
 
+def _get_font_height_metrics(font, fontsize, dpi, _cache=weakref.WeakKeyDictionary()):
+    """Return ascent, descent and line gap in pixels (or three Nones)."""
+    if (type(font) is FT2Font and _native_get_sfnt_table is not None
+            and FT2Font.get_sfnt_table is _native_get_sfnt_table):
+        return _get_font_height_metrics_with_cache(font, fontsize, dpi, _cache)
+    # Custom readers must be consulted for every lookup, and must not
+    # populate or invalidate the ordinary native font cache.
+    data = _get_font_height_table(font)
+    if data is None:
+        return None, None, None
+    units_per_em, gap, ascent, descent = data
+    scale = 1 / units_per_em * fontsize * dpi / 72
+    return ascent * scale, -descent * scale, gap * scale
+
+
 def _get_text_metrics_with_cache(renderer, text, fontprop, ismath, dpi):
     """Call ``renderer.get_text_width_height_descent``, caching the results."""
 
@@ -89,7 +131,17 @@ def _get_text_metrics_with_cache(renderer, text, fontprop, ismath, dpi):
     # In usetex mode the metrics also depend on the LaTeX preamble, which must
     # therefore participate in the cache key.
     tex_preamble = mpl.rcParams['text.latex.preamble'] if ismath == 'TeX' else None
-    return get_text_metrics(text, fontprop.copy(), ismath, dpi, tex_preamble)
+    # The plain FontProperties state is immutable once snapshotted; avoid
+    # creating a mutable copy on each cache hit. Retain the original copy
+    # path for subclasses and custom field layouts.
+    if (type(fontprop) is FontProperties
+            and FontProperties.copy is _FONT_COPY
+            and FontProperties.__copy__ is _FONT_COPY_IMPL
+            and tuple(fontprop.__dict__) == _FONT_FIELDS):
+        key = tuple(fontprop.__dict__.values())
+    else:
+        key = fontprop.copy()
+    return get_text_metrics(text, key, ismath, dpi, tex_preamble)
 
 
 def _get_text_metrics_function(input_renderer, _cache=weakref.WeakKeyDictionary()):
@@ -154,7 +206,12 @@ def _get_text_metrics_function(input_renderer, _cache=weakref.WeakKeyDictionary(
                     "Trying to get text metrics for a renderer that no longer exists.  "
                     "This should never happen and is evidence of a bug elsewhere."
                     )
-            # do the actual method call we need and return the result
+            # On a miss reconstruct the same FontProperties argument as the
+            # normal copying path. The renderer never sees the tuple key.
+            if type(fontprop) is tuple:
+                key = fontprop
+                fontprop = FontProperties.__new__(FontProperties)
+                fontprop.__dict__.update(zip(_FONT_FIELDS, key))
             return local_renderer.get_text_width_height_descent(text, fontprop, ismath)
 
         # stash the function for later use.
@@ -520,6 +577,31 @@ class Text(Artist):
             baseline = a - thisy
 
             thisy -= a
+
+            # With one unrotated line, all line-alignment offsets are zero and
+            # all corners are already axis-aligned. Keep the standard
+            # calculations for rotations, wrapping, subclasses and unusual
+            # metrics.
+            if (type(self) is Text and len(lines) == 1
+                    and not self._transform_rotates_text
+                    and self._rotation == 0 and self._rotation_mode == "default"
+                    and w >= 0 and thisy - d <= 0
+                    and math.isfinite(w) and math.isfinite(thisy - d)):
+                ymin = thisy - d
+                height = 0 - ymin
+                halign = self._horizontalalignment
+                valign = self._verticalalignment
+                offsetx = (0 if halign == "left" else w if halign == "right"
+                           else (0 + w) / 2)
+                offsety = (ymin if valign == "bottom" else 0 if valign == "top"
+                           else (ymin + 0) / 2 if valign == "center"
+                           else ymin + d if valign == "baseline"
+                           else ymin + height - baseline / 2)
+                x = 0 - offsetx
+                y = ymin - offsety
+                return (Bbox.from_bounds(x, y, w - 0, height),
+                        [(line, (w, a, d), (thisx - offsetx, thisy - offsety))],
+                        ((x, y), (w - 0, height)))
 
             wads.append((w, a, d))
             xs.append(thisx)  # == 0.

@@ -126,7 +126,9 @@ class Path:
             and codes as read-only arrays.
         """
         vertices = _to_unmasked_float_array(vertices)
-        _api.check_shape((None, 2), vertices=vertices)
+        if not (type(vertices) is np.ndarray and vertices.ndim == 2
+                and vertices.shape[1] == 2):
+            _api.check_shape((None, 2), vertices=vertices)
 
         if codes is not None and len(vertices):
             codes = np.asarray(codes, self.code_type)
@@ -202,8 +204,8 @@ class Path:
         self._simplify_threshold = mpl.rcParams['path.simplify_threshold']
         self._should_simplify = (
             self._simplify_threshold > 0 and
-            mpl.rcParams['path.simplify'] and
             len(self._vertices) >= 128 and
+            mpl.rcParams['path.simplify'] and
             (self._codes is None or np.all(self._codes <= Path.LINETO))
         )
 
@@ -284,8 +286,26 @@ class Path:
         cls = type(self)
         memo[id(self)] = p = cls.__new__(cls)
 
-        for k, v in self.__dict__.items():
-            setattr(p, k, copy.deepcopy(v, memo))
+        if (cls is Path and tuple(self.__dict__) == (
+                '_vertices', '_codes', '_interpolation_steps',
+                '_simplify_threshold', '_should_simplify', '_readonly')
+                and type(self._vertices) is np.ndarray
+                and (self._codes is None or type(self._codes) is np.ndarray)
+                and type(self._interpolation_steps) is int
+                and type(self._simplify_threshold) is float
+                and type(self._should_simplify) is bool
+                and type(self._readonly) is bool
+                and not any(id(v) in memo for v in (
+                    self._interpolation_steps, self._simplify_threshold,
+                    self._should_simplify, self._readonly))):
+            # These four metadata values are immutable. Deepcopy the arrays
+            # with the original memo, including aliasing between them.
+            p.__dict__ = self.__dict__.copy()
+            p._vertices = copy.deepcopy(self._vertices, memo)
+            p._codes = copy.deepcopy(self._codes, memo)
+        else:
+            for k, v in self.__dict__.items():
+                setattr(p, k, copy.deepcopy(v, memo))
 
         p._readonly = False
         return p

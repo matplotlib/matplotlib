@@ -1499,18 +1499,35 @@ PyFT2Font_render_glyph_run(
         FT_Bitmap bitmap;
         FT_Bitmap_Init(&bitmap);
         std::unique_ptr<FT_Bitmap, decltype(done_bitmap)> converted{&bitmap, done_bitmap};
-        FT_CHECK(FT_Bitmap_Convert, ft2Library, &bitmap_glyph->bitmap, &bitmap, 1);
-        auto rows = static_cast<py::ssize_t>(bitmap.rows);
-        auto cols = static_cast<py::ssize_t>(bitmap.width);
+        const FT_Bitmap* pixels = &bitmap_glyph->bitmap;
+        // FT_Bitmap_Convert copies gray coverage bytes unchanged. An
+        // already unpacked, positively strided grayscale image can be
+        // appended directly while the glyph owns its buffer. Retain the
+        // conversion for monochrome, color, negative pitch and other modes.
+        if (!(pixels->pixel_mode == FT_PIXEL_MODE_GRAY &&
+              pixels->num_grays == 256 && pixels->pitch >= 0 &&
+              static_cast<unsigned int>(pixels->pitch) >= pixels->width)) {
+            FT_CHECK(FT_Bitmap_Convert, ft2Library, pixels, &bitmap, 1);
+            pixels = &bitmap;
+        }
+        auto rows = static_cast<py::ssize_t>(pixels->rows);
+        auto cols = static_cast<py::ssize_t>(pixels->width);
 
         positions.push_back(static_cast<py::ssize_t>(buffer.size()));
         positions.push_back(rows);
         positions.push_back(cols);
         positions.push_back(bitmap_glyph->left);
         positions.push_back(static_cast<py::ssize_t>(height) - bitmap_glyph->top + rows);
-        for (auto row = 0; row < rows; row++) {
-            auto start = bitmap.buffer + row * bitmap.pitch;
-            buffer.insert(buffer.end(), start, start + cols);
+        if (rows && cols) {
+            if (pixels->pitch == cols) {
+                buffer.insert(buffer.end(), pixels->buffer,
+                              pixels->buffer + rows * cols);
+            } else {
+                for (auto row = 0; row < rows; row++) {
+                    auto start = pixels->buffer + row * pixels->pitch;
+                    buffer.insert(buffer.end(), start, start + cols);
+                }
+            }
         }
         if (render_mode == FT_RENDER_MODE_MONO) {
             // Monochrome bitmaps convert to 0 and 1, but are blitted as coverage.

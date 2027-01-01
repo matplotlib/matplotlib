@@ -1405,6 +1405,10 @@ def _to_unmasked_float_array(x):
     Convert a sequence to a float array; if input was a masked array, masked
     values are converted to nans.
     """
+    # Exact native float arrays are already the result of asanyarray.
+    # Preserve the masked-array and array subclass conversion paths.
+    if type(x) is np.ndarray and x.dtype == np.dtype(float):
+        return x
     if hasattr(x, 'mask'):
         return np.ma.asanyarray(x, float).filled(np.nan)
     else:

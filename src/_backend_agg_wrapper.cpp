@@ -161,6 +161,12 @@ PyRendererAgg_draw_path_collection(RendererAgg *self,
     auto linewidths = linewidths_obj.unchecked<1>();
     auto antialiaseds = antialiaseds_obj.unchecked<1>();
 
+    // Only worthwhile for a repeated marker, not a small collection.
+#ifndef Py_GIL_DISABLED
+    if (safe_first_shape(offsets) >= 32) {
+        paths.reuse_single_path();
+    }
+#endif
     self->draw_path_collection(gc,
             master_transform,
             paths,

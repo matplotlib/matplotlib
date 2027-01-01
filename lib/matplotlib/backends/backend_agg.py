@@ -46,20 +46,22 @@ from matplotlib.backends._backend_agg import RendererAgg as _RendererAgg
 _log = logging.getLogger(__name__)
 
 
+_HINTING_FLAGS = {
+    'default': LoadFlags.DEFAULT,
+    'no_autohint': LoadFlags.NO_AUTOHINT,
+    'force_autohint': LoadFlags.FORCE_AUTOHINT,
+    'no_hinting': LoadFlags.NO_HINTING,
+    True: LoadFlags.FORCE_AUTOHINT,
+    False: LoadFlags.NO_HINTING,
+    'either': LoadFlags.DEFAULT,
+    'native': LoadFlags.NO_AUTOHINT,
+    'auto': LoadFlags.FORCE_AUTOHINT,
+    'none': LoadFlags.NO_HINTING,
+}
+
+
 def get_hinting_flag():
-    mapping = {
-        'default': LoadFlags.DEFAULT,
-        'no_autohint': LoadFlags.NO_AUTOHINT,
-        'force_autohint': LoadFlags.FORCE_AUTOHINT,
-        'no_hinting': LoadFlags.NO_HINTING,
-        True: LoadFlags.FORCE_AUTOHINT,
-        False: LoadFlags.NO_HINTING,
-        'either': LoadFlags.DEFAULT,
-        'native': LoadFlags.NO_AUTOHINT,
-        'auto': LoadFlags.FORCE_AUTOHINT,
-        'none': LoadFlags.NO_HINTING,
-    }
-    return mapping[mpl.rcParams['text.hinting']]
+    return _HINTING_FLAGS[mpl.rcParams['text.hinting']]
 
 
 # Store group parameters as well as variables to restore after closing the group
@@ -196,6 +198,11 @@ class RendererAgg(RendererBase):
             get_hinting_flag() | LoadFlags.NO_BITMAP,  # Bitmap strikes not supported.
             RenderMode.NORMAL if antialiased else RenderMode.MONO)
         self._renderer.draw_text_images(buffer, positions, gc)
+
+        if (type(self) is RendererAgg and type(gc) is GraphicsContextBase
+                and type(boxes) in (tuple, list) and not boxes
+                and "new_gc" not in self.__dict__):
+            return
 
         rgba = gc.get_rgb()
         if len(rgba) == 3 or gc.get_forced_alpha():
