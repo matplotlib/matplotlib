@@ -6,6 +6,8 @@ Embed in GTK3 with a navigation toolbar
 Demonstrate NavigationToolbar with GTK3 accessed via pygobject.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/gtk3_panzoom_3.24.49.png'
+
 import gi
 
 gi.require_version('Gtk', '3.0')

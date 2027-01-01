@@ -7,6 +7,8 @@ Demonstrates how to convert (math)text to a wx.Bitmap for display in various
 controls on wxPython.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/mathtext_wx_4.2.3.png'
+
 from io import BytesIO
 
 import wx

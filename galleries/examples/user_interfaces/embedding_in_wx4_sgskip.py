@@ -6,6 +6,8 @@ Embed in wx #4
 An example of how to use wxagg in a wx application with a custom toolbar.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/embedding_wx4_4.2.3.png'
+
 import wx
 
 import numpy as np

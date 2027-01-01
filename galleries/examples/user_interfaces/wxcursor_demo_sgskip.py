@@ -6,6 +6,8 @@ Add a cursor in WX
 Example to draw a cursor and report the data coords in wx.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/cursor_wx_4.2.3.png'
+
 import wx
 
 import numpy as np

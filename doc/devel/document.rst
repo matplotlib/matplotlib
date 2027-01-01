@@ -889,6 +889,21 @@ these ``*.rst`` files from the source location to the build location (see
 In the Python files, to exclude an example from having a plot generated, insert
 "sgskip" somewhere in the filename.
 
+Skipped examples do not generate a gallery thumbnail automatically. To provide
+one, capture the example's output and add a comment immediately after its opening
+docstring, for example::
+
+    # sphinx_gallery_thumbnail_path = '_static/ui_screenshots/example_gtk4_4.18.6.png'
+
+The path is relative to :file:`doc/`. For user-interface examples, store
+screenshots in :file:`doc/_static/ui_screenshots/` and include the GUI toolkit
+version in the filename. Capture the whole application window so that controls
+and toolbars remain visible. Preserve its aspect ratio when resizing to the
+gallery's 320 by 224 pixel thumbnail size, using transparent padding as needed.
+Record the environment and capture steps alongside the images so that future
+contributors can update them. The screenshot is used only for the thumbnail;
+the example remains skipped during documentation builds.
+
 The format of these files is relatively straightforward.  Properly
 formatted comment blocks are treated as ReST_ text, the code is
 displayed, and figures are put into the built page.  Matplotlib uses the

@@ -12,6 +12,8 @@ Embed in wx #5
     via :kbd:`Ctrl-Alt-I`.
 """
 
+# sphinx_gallery_thumbnail_path = '_static/ui_screenshots/embedding_wx5_4.2.3.png'
+
 import wx
 import wx.lib.agw.aui as aui
 
