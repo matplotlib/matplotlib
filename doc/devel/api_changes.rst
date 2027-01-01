@@ -147,7 +147,7 @@ they are also listed in the notice and decorators.
    - Use ``_api.warn_deprecated()`` for general deprecation warnings
    - Use the decorator ``@_api.deprecated`` to deprecate classes, functions,
      methods, or properties
-   - Use ``@_api.deprecate_privatize_attribute`` to annotate deprecation of
+   - Use ``_api.deprecate_privatize_attribute`` to annotate deprecation of
      attributes while keeping the internal private version.
    - To warn on changes of the function signature, use the decorators
      ``@_api.delete_parameter``, ``@_api.rename_parameter``, and
@@ -158,10 +158,52 @@ they are also listed in the notice and decorators.
 
    You can use standard rst cross references in *alternative*.
 
+   The following examples show how to apply these helpers. See the docstrings in
+   :file:`lib/matplotlib/_api/deprecation.py` for details.
+
+   .. code-block:: python
+
+      # set_scale(None) warns.
+      def set_scale(scale):
+          if scale is None:
+              _api.warn_deprecated(
+                  "3.12", message="scale=None is deprecated since "
+                  "%(since)s and will be an error in %(removal)s.")
+              scale = 1
+          ...
+
+      # Calling old_function() warns and recommends new_function.
+      @_api.deprecated("3.12", alternative="new_function")
+      def old_function():
+          ...
+
+      # Container().items warns and forwards to the renamed _items.
+      class Container:
+          items = _api.deprecate_privatize_attribute("3.12")
+
+          def __init__(self):
+              self._items = []
+
+      # draw("a", 1) and draw("a", unused=1) warn. The deleted
+      # parameter needs a default so that callers can omit it.
+      @_api.delete_parameter("3.12", "unused")
+      def draw(text, unused=None, size=None):
+          ...
+
+      # move(dist=1) warns. The function already uses the new name.
+      @_api.rename_parameter("3.12", "dist", "distance")
+      def move(distance):
+          ...
+
+      # save("a.png", 100) warns; save("a.png", dpi=100) does not.
+      @_api.make_keyword_only("3.12", "dpi")
+      def save(filename, dpi=None, format=None):
+          ...
+
 #. Make appropriate changes to the type hints in the associated ``.pyi`` file.
    The general guideline is to match runtime reported behavior.
 
-   - Items marked with ``@_api.deprecated`` or ``@_api.deprecate_privatize_attribute``
+   - Items marked with ``@_api.deprecated`` or ``_api.deprecate_privatize_attribute``
      are generally kept during the expiry period, and thus no changes are needed on
      introduction.
    - Items decorated with ``@_api.rename_parameter`` or ``@_api.make_keyword_only``
@@ -182,10 +224,69 @@ introduction period has expired.
    you can usually copy the deprecation notice and adapt it slightly.
 
 #. Change the code functionality and remove any related deprecation warnings.
+   For the examples in :ref:`intro-deprecation`, this means:
+
+   - ``_api.warn_deprecated()``: Replace the warning with the announced behavior.
+
+     .. code-block:: diff
+
+         def set_scale(scale):
+             if scale is None:
+        -        _api.warn_deprecated(
+        -            "3.12", message="scale=None is deprecated since "
+        -            "%(since)s and will be an error in %(removal)s.")
+        -        scale = 1
+        +        raise ValueError("scale must not be None")
+             ...
+
+   - ``@_api.deprecated`` and ``_api.deprecate_privatize_attribute``: Remove the
+     deprecated object. A privatized attribute stays available under its private name.
+
+     .. code-block:: diff
+
+        -@_api.deprecated("3.12", alternative="new_function")
+        -def old_function():
+        -    ...
+        -
+         class Container:
+        -    items = _api.deprecate_privatize_attribute("3.12")
+        -
+             def __init__(self):
+                 self._items = []
+
+   - ``@_api.delete_parameter``: Remove the decorator and the parameter, and make all
+     following parameters keyword-only. Passing them positionally already triggered
+     the warning.
+
+     .. code-block:: diff
+
+        -@_api.delete_parameter("3.12", "unused")
+        -def draw(text, unused=None, size=None):
+        +def draw(text, *, size=None):
+             ...
+
+   - ``@_api.rename_parameter``: Remove only the decorator. The parameter was already
+     renamed on introduction.
+
+     .. code-block:: diff
+
+        -@_api.rename_parameter("3.12", "dist", "distance")
+         def move(distance):
+             ...
+
+   - ``@_api.make_keyword_only``: Remove the decorator and add a ``*`` before the
+     parameter, or move an existing ``*`` there.
+
+     .. code-block:: diff
+
+        -@_api.make_keyword_only("3.12", "dpi")
+        -def save(filename, dpi=None, format=None):
+        +def save(filename, *, dpi=None, format=None):
+             ...
 
 #. Make appropriate changes to the type hints in the associated ``.pyi`` file.
 
-   - Items marked with ``@_api.deprecated`` or ``@_api.deprecate_privatize_attribute``
+   - Items marked with ``@_api.deprecated`` or ``_api.deprecate_privatize_attribute``
      are to be removed on expiry.
    - Items decorated with ``@_api.rename_parameter`` or ``@_api.make_keyword_only``
      will have been updated at introduction, and require no change now.
@@ -196,6 +297,11 @@ introduction period has expired.
      items were never type hinted in the first place and were added to this file
      instead. For removed items that were not in the stub file, only deleting from the
      allowlist is required.
+
+#. Remove tests that only cover the deprecated behavior, and leftover imports of removed
+   API. Also remove it from the listings in :file:`doc/api`, and point other
+   documentation to the replacement. In old release notes, replace links to removed API
+   with the full name as an inline literal, e.g. ``matplotlib.submodule.RemovedClass``.
 
 .. _pending-deprecation:
 
