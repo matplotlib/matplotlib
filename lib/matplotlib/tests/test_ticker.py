@@ -579,6 +579,41 @@ class TestLogitLocator:
         assert vmin2 == vmin
         assert vmin2 < vmax2 < 1
 
+    @pytest.mark.parametrize("values", [
+        [1e-20, 0.5, 1.0],
+        [1e-20, 0.5, 1.0 - 1e-15],
+        [1e-20, 1e-20],
+    ])
+    def test_autoscale_tiny_values(self, values):
+        fig, ax = plt.subplots()
+        try:
+            ax.set_yscale("logit")
+            ax.plot(range(len(values)), values)
+            fig.canvas.draw()
+
+            ymin, ymax = ax.get_ylim()
+            assert 0 < ymin < ymax < 1
+        finally:
+            plt.close(fig)
+
+    def test_nonsingular_tiny_minpos(self):
+        loc = mticker.LogitLocator()
+        loc.axis = type(
+            "Axis", (), {"get_minpos": lambda self: 1e-20}
+        )()
+
+        vmin, vmax = loc.nonsingular(1e-20, 1.0)
+
+        assert 0 < vmin < vmax < 1
+        assert vmax == np.nextafter(1.0, 0.0)
+
+    def test_view_limits_tiny_values(self):
+        loc = mticker.LogitLocator()
+
+        vmin, vmax = loc.view_limits(1e-20, 1.0)
+
+        assert 0 < vmin < vmax < 1
+
 
 class TestFixedLocator:
     def test_set_params(self):

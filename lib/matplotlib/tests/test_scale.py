@@ -63,6 +63,21 @@ def test_optional_axis_signature():
     AsinhScale(subs=[2, 6])
 
 
+@pytest.mark.parametrize("minpos", [1e-20, 1e-7, 1e-3])
+def test_logit_limit_range_tiny_minpos(minpos):
+    scale = LogitScale()
+
+    vmin, vmax = scale.limit_range_for_scale(0, 1, minpos)
+
+    assert vmin == minpos
+    assert 0 < vmax < 1
+
+    if minpos <= 2**-54:
+        assert vmax == np.nextafter(1.0, 0.0)
+    else:
+        assert vmax == 1 - minpos
+
+
 @check_figures_equal()
 def test_log_scales(fig_test, fig_ref):
     ax_test = fig_test.add_subplot(122, yscale='log', xscale='symlog')
