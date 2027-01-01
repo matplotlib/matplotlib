@@ -3512,16 +3512,18 @@ or pandas.DataFrame
             locs, bottom, heads,
             colors=linecolor, linestyles=linestyle, label="_nolegend_")
 
+        baseline_locs = [np.min(locs), np.max(locs)] if len(locs) else []
+        baseline_bottom = [bottom, bottom] if len(locs) else []
         if orientation == 'horizontal':
             marker_x = heads
             marker_y = locs
-            baseline_x = [bottom, bottom]
-            baseline_y = [np.min(locs), np.max(locs)]
+            baseline_x = baseline_bottom
+            baseline_y = baseline_locs
         else:
             marker_x = locs
             marker_y = heads
-            baseline_x = [np.min(locs), np.max(locs)]
-            baseline_y = [bottom, bottom]
+            baseline_x = baseline_locs
+            baseline_y = baseline_bottom
 
         markerline, = self.plot(marker_x, marker_y,
                                 color=markercolor, linestyle=markerstyle,

@@ -5212,6 +5212,15 @@ def test_stem_polar_baseline():
     assert container.baseline.get_path()._interpolation_steps > 100
 
 
+@pytest.mark.parametrize('orientation', ['vertical', 'horizontal'])
+def test_stem_empty(orientation):
+    fig, ax = plt.subplots()
+    container = ax.stem([], [], orientation=orientation)
+    assert len(container.markerline.get_xdata()) == 0
+    assert len(container.stemlines.get_segments()) == 0
+    assert len(container.baseline.get_xdata()) == 0
+
+
 @image_comparison(['hist_stacked_stepfilled_alpha.png'], style='mpl20')
 def test_hist_stacked_stepfilled_alpha():
     # make some data
