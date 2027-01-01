@@ -3009,6 +3009,9 @@ class _AxesBase(martist.Artist):
             scalex = True
             scaley = True
         else:
+            if not enable:
+                # Apply any pending autoscaling before turning it off.
+                self._unstale_viewLim()
             if axis in ['x', 'both']:
                 self.set_autoscalex_on(bool(enable))
                 scalex = self.get_autoscalex_on()
