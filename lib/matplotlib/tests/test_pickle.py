@@ -300,6 +300,16 @@ def test_vertexselector():
     pickle.loads(pickle.dumps(VertexSelector(line)))
 
 
+@pytest.mark.parametrize("label_type", ["edge", "center"])
+def test_bar_label(label_type):
+    fig, ax = plt.subplots()
+    label, = ax.bar_label(ax.bar(1, 4), label_type=label_type)
+    ax.set_ylim(0, 2)  # A center label is centered on the visible part of the bar.
+    loaded_label, = pickle.loads(pickle.dumps(fig)).axes[0].texts
+    np.testing.assert_allclose(loaded_label.get_window_extent().extents,
+                               label.get_window_extent().extents)
+
+
 def test_cycler():
     ax = plt.figure().add_subplot()
     ax.set_prop_cycle(c=["c", "m", "y", "k"])
