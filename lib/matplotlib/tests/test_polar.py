@@ -372,6 +372,13 @@ def test_polar_interpolation_steps_constant_r(fig_test, fig_ref):
           .bar([0], [1], -2*np.pi, edgecolor="none", antialiased=False))
 
 
+def test_polar_bar_nan_height():
+    # A NaN bar height used to raise a ValueError during draw() (gh-32884).
+    fig, ax = plt.subplots(subplot_kw={"projection": "polar"})
+    ax.bar([0.5, 1.5, 2.5, 4.0], [2.0, np.nan, 3.0, 5.0], width=0.4)
+    fig.canvas.draw()
+
+
 @check_figures_equal()
 def test_polar_interpolation_steps_variable_r(fig_test, fig_ref):
     l, = fig_test.add_subplot(projection="polar").plot([0, np.pi/2], [1, 2])
