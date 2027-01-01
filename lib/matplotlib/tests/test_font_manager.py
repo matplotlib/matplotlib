@@ -143,6 +143,13 @@ def test_find_ttc():
         subfont = get_font(subfontpath)
         assert subfont.fname == subfontpath.path
         assert subfont.face_index == subfontpath.face_index
+
+        # test that we can find it via FontPath directly as well
+        fp = FontProperties(fname=subfontpath)
+        assert fp.get_file() == subfontpath
+        subfontpath2 = findfont(fp)
+        assert subfontpath == subfontpath2
+
     fig, ax = plt.subplots()
     ax.text(.5, .5, "\N{KANGXI RADICAL DRAGON}", fontproperties=fp)
     for fmt in ["raw", "svg", "pdf", "ps"]:
@@ -653,3 +660,18 @@ def test_fontproperty_default_cache_invalidation():
     assert findfont("DejaVu Sans").endswith("DejaVuSans.ttf")
     mpl.rcParams["font.weight"] = "bold"
     assert findfont("DejaVu Sans").endswith("DejaVuSans-Bold.ttf")
+
+
+@pytest.mark.parametrize(
+    "src,target",
+    (("aardvark", "aardvark"),
+     (b"aardvark", b"aardvark"),
+     (Path("aardvark"), "aardvark"),
+     (FontPath("aardvark", 1), FontPath("aardvark", 1)),
+     ))
+def test_fontproperties_fname(src, target):
+    fp = FontProperties(fname=src)
+    assert fp.get_file() == target
+    fp = FontProperties()
+    fp.set_file(src)
+    assert fp.get_file() == target

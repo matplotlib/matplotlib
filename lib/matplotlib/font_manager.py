@@ -1004,7 +1004,15 @@ class FontProperties:
         Set the filename of the fontfile to use.  In this case, all
         other properties will be ignored.
         """
-        self._file = os.fspath(file) if file is not None else None
+        match file:
+            case None:
+                self._file = None
+            case FontPath():
+                self._file = file
+            case str() | bytes() | os.PathLike():
+                self._file = os.fspath(file)
+            case _:
+                raise ValueError(f"Expected None, path-like or FontPath, got {file!r}")
 
     def set_fontconfig_pattern(self, pattern):
         """
@@ -1582,7 +1590,13 @@ class FontManager:
 
         fname = prop.get_file()
         if fname is not None:
-            return fname
+            match fname:
+                case FontPath(path, index):
+                    return FontPath(_cached_realpath(path), index)
+                case str() | bytes() | os.PathLike() as path:
+                    return FontPath(_cached_realpath(path), 0)
+                case _:
+                    raise ValueError(r"Expected path-like or FontPath, got {fname!r}.")
 
         if fontext == 'afm':
             fontlist = self.afmlist
