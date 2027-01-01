@@ -1,3 +1,5 @@
+from unittest.mock import Mock
+
 import numpy as np
 
 import matplotlib as mpl
@@ -117,3 +119,49 @@ def test_axisartist_tightbbox():
     tight_points = ax.axis['lon'].get_tightbbox(renderer).get_points()
     for point in tight_points:
         assert ax.bbox.contains(*point)
+
+
+def test_floating_axis_label_outside_view(monkeypatch):
+    fig = plt.figure()
+    ax = fig.add_subplot(axes_class=HostAxes)
+
+    axis = ax.new_floating_axis(0, 0)
+    ax.axis["y=0"] = axis
+    axis.label.set_text("time [s]")
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+
+    assert axis._update_label(renderer) is True
+
+    ax.set_ylim(0.2, 1.0)
+    fig.canvas.draw()
+
+    draw_mock = Mock()
+    monkeypatch.setattr(axis.label, "draw", draw_mock)
+
+    axis._draw_label(renderer)
+    draw_mock.assert_not_called()
+
+    extent_mock = Mock(wraps=axis.label.get_window_extent)
+    monkeypatch.setattr(axis.label, "get_window_extent", extent_mock)
+
+    axis.get_tightbbox(renderer)
+    extent_mock.assert_not_called()
+
+
+def test_floating_axis_label_outside_view_before_first_draw(monkeypatch):
+    fig = plt.figure()
+    ax = fig.add_subplot(axes_class=HostAxes)
+    ax.set_ylim(0.2, 1.0)
+
+    axis = ax.new_floating_axis(0, 0)
+    ax.axis["y=0"] = axis
+    axis.label.set_text("time [s]")
+
+    draw_mock = Mock()
+    monkeypatch.setattr(axis.label, "draw", draw_mock)
+
+    fig.canvas.draw()
+
+    draw_mock.assert_not_called()
