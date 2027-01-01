@@ -1468,6 +1468,18 @@ def test_handlerline2d():
     assert handles[0].get_marker() == leg.legend_handles[0].get_marker()
 
 
+def test_HandlerFancyArrowPatch():
+    # Test legend handle consistency with FancyArrowPatch (gh-32708)
+    fig, ax = plt.subplots()
+    arrow = mpatches.FancyArrowPatch((0, 0), (1, 1), label="foo")
+    ax.add_patch(arrow)
+    leg = ax.legend()
+    assert len(leg.legend_handles) == 1
+    leg_patch = leg.legend_handles[0]
+    assert isinstance(leg_patch, mpatches.FancyArrowPatch)
+    assert leg_patch.get_arrowstyle() == arrow.get_arrowstyle()
+
+
 def test_subfigure_legend():
     # Test that legend can be added to subfigure (#20723)
     subfig = plt.figure().subfigures()
