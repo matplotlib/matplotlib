@@ -1047,7 +1047,7 @@ class Path3DCollection(PathCollection):
     def set_sizes(self, sizes, dpi=72.0):
         super().set_sizes(sizes, dpi)
         if not self._in_draw:
-            self._sizes3d = sizes
+            self._sizes3d = self._sizes
 
     def set_linewidth(self, lw):
         super().set_linewidth(lw)

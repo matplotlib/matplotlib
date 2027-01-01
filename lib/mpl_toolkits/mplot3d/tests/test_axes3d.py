@@ -531,6 +531,18 @@ def test_scatter3d_linewidth_modification(fig_ref, fig_test):
 
 
 @check_figures_equal()
+def test_scatter3d_sizes_modification(fig_ref, fig_test):
+    # Changing Path3DCollection sizes with a list post-creation should work
+    # correctly.
+    ax_test = fig_test.add_subplot(projection='3d')
+    c = ax_test.scatter(np.arange(10), np.arange(10), np.arange(10))
+    c.set_sizes([10, 100] * 5)
+
+    ax_ref = fig_ref.add_subplot(projection='3d')
+    ax_ref.scatter(np.arange(10), np.arange(10), np.arange(10), s=[10, 100] * 5)
+
+
+@check_figures_equal()
 def test_scatter3d_modification(fig_ref, fig_test):
     # Changing Path3DCollection properties post-creation should work correctly.
     ax_test = fig_test.add_subplot(projection='3d')
