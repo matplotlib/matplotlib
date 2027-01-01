@@ -89,6 +89,7 @@ _colors_full_map = _ColorMapping(_colors_full_map)
 
 _REPR_PNG_SIZE = (512, 64)
 _BIVAR_REPR_PNG_SIZE = 256
+_LUT_CHUNK_SIZE = 2**20
 
 
 def get_named_colors_mapping():
@@ -816,7 +817,68 @@ class Colormap:
         """
         self._ensure_inited()
 
-        xa = np.array(X, copy=True)
+        lut = self._lut
+        if bytes:
+            lut = (lut * 255).astype(np.uint8)
+
+        data = np.asarray(X)
+        mask_bad = X.mask if np.ma.is_masked(X) else np.isnan(data)
+        rgba = self._rgba_lookup(data, lut, mask_bad)
+
+        if alpha is not None:
+            alpha = np.clip(alpha, 0, 1)
+            if bytes:
+                alpha *= 255  # Will be cast to uint8 upon assignment.
+            if alpha.shape not in [(), data.shape]:
+                raise ValueError(
+                    f"alpha is array-like but its shape {alpha.shape} does "
+                    f"not match that of X {data.shape}")
+            rgba[..., -1] = alpha
+            # If the "bad" color is all zeros, then ignore alpha input.
+            if (lut[-1] == 0).all():
+                rgba[mask_bad] = (0, 0, 0, 0)
+
+        return rgba, mask_bad
+
+    def _rgba_lookup(self, data, lut, mask_bad):
+        """
+        Look up the values of *data* in *lut*. *mask_bad* marks the bad values.
+
+        Returns the RGBA array.
+        """
+        if data.size > _LUT_CHUNK_SIZE and data.dtype.kind in "biuf":
+            # So that errors only raise once, on a raise we discard the chunked
+            # lookup and redo it in the unchunked lookup below.
+            try:
+                with np.errstate(all="raise"):
+                    return self._rgba_lookup_chunked(data, lut, mask_bad)
+            except FloatingPointError:
+                pass
+        xa = self._lut_indices(np.array(data, copy=True), mask_bad)
+        rgba = lut.take(xa, axis=0, mode='clip')
+        return rgba
+
+    def _rgba_lookup_chunked(self, data, lut, mask_bad):
+        """
+        Look up the numeric *data* in *lut* in chunks, which reduces peak memory
+        usage from the temporary data. *mask_bad* marks the bad values.
+
+        Returns the RGBA array.
+        """
+        rgba = np.empty((*data.shape, 4), lut.dtype)
+        flat_data, flat_bad = data.reshape(-1), mask_bad.reshape(-1)
+        flat_rgba = rgba.reshape(-1, 4)  # A view, so we write into the shaped rgba
+        for start in range(0, data.size, _LUT_CHUNK_SIZE):
+            chunk = slice(start, start + _LUT_CHUNK_SIZE)
+            xa = self._lut_indices(flat_data[chunk].copy(), flat_bad[chunk])
+            lut.take(xa, axis=0, mode='clip', out=flat_rgba[chunk])
+        return rgba
+
+    def _lut_indices(self, xa, mask_bad):
+        """
+        Convert *xa* to indices into the lookup table, with *mask_bad* marking
+        the bad values.
+        """
         if not xa.dtype.isnative:
             # Native byteorder is faster.
             xa = xa.byteswap().view(xa.dtype.newbyteorder())
@@ -828,35 +890,13 @@ class Colormap:
         # negative values to zero or wrap large floats to negative ints).
         mask_under = xa < 0
         mask_over = xa >= self.N
-        # If input was masked, get the bad mask from it; else mask out nans.
-        mask_bad = X.mask if np.ma.is_masked(X) else np.isnan(xa)
         with np.errstate(invalid="ignore"):
             # We need this cast for unsigned ints as well as floats
             xa = xa.astype(int)
         xa[mask_under] = self._i_under
         xa[mask_over] = self._i_over
         xa[mask_bad] = self._i_bad
-
-        lut = self._lut
-        if bytes:
-            lut = (lut * 255).astype(np.uint8)
-
-        rgba = lut.take(xa, axis=0, mode='clip')
-
-        if alpha is not None:
-            alpha = np.clip(alpha, 0, 1)
-            if bytes:
-                alpha *= 255  # Will be cast to uint8 upon assignment.
-            if alpha.shape not in [(), xa.shape]:
-                raise ValueError(
-                    f"alpha is array-like but its shape {alpha.shape} does "
-                    f"not match that of X {xa.shape}")
-            rgba[..., -1] = alpha
-            # If the "bad" color is all zeros, then ignore alpha input.
-            if (lut[-1] == 0).all():
-                rgba[mask_bad] = (0, 0, 0, 0)
-
-        return rgba, mask_bad
+        return xa
 
     def __copy__(self):
         cls = self.__class__
