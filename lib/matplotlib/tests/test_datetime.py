@@ -631,11 +631,70 @@ class TestDatetimePlotting:
         fig, ax = plt.subplots()
         ax.pcolor(...)
 
-    @pytest.mark.xfail(reason="Test for pcolorfast not written yet")
+    @pytest.mark.parametrize(
+        "x, y, cls",
+        [
+            # 2-tuple bounds (start_x_date, end_x_date) and (start_y_date, end_y_date)
+            # - expected artist type: AxesImage
+            (
+                (datetime.datetime(2023, 12, 6, 1, 30, 30),
+                 datetime.datetime(2023, 12, 10, 1, 30, 30)),
+                (datetime.datetime(2024, 5, 5, 12, 15, 45),
+                 datetime.datetime(2024, 5, 8, 12, 15, 45)),
+                mpl.image.AxesImage,
+            ),
+            # uniform 1D arrays - expected artist type: AxesImage
+            (
+                [datetime.datetime(2023, 12, 6, 1, 30, 30) +
+                 datetime.timedelta(days=i, hours=6 * i) for i in range(10)],
+                [datetime.datetime(2024, 5, 5, 12, 15, 45) +
+                 datetime.timedelta(days=i, hours=8 * i) for i in range(9)],
+                mpl.image.AxesImage,
+            ),
+            # non-uniform 1D arrays - expected artist type: PcolorImage
+            (
+                [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i**2)
+                 for i in range(10)],
+                [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i**2)
+                 for i in range(9)],
+                mpl.image.PcolorImage,
+            ),
+            # 2D arrays - expected artist type: QuadMesh
+            (
+                *np.meshgrid(
+                    [datetime.datetime(2023, 12, 6) + datetime.timedelta(days=i)
+                     for i in range(10)],
+                    [datetime.datetime(2024, 5, 5) + datetime.timedelta(days=i)
+                     for i in range(9)],
+                ),
+                mpl.collections.QuadMesh,
+            ),
+            # 1D arrays with type np.datetime64 - expected artist type: AxesImage
+            (
+                np.arange("2023-12-01", "2023-12-11", dtype="datetime64[D]"),
+                np.arange("2024-05-01", "2024-05-10", dtype="datetime64[D]"),
+                mpl.image.AxesImage,
+            )
+        ],
+        ids=["bounds", "regular_1d", "irregular_1d", "2d", "datetime64_1d"],
+    )
     @mpl.style.context("default")
-    def test_pcolorfast(self):
+    def test_pcolorfast(self, x, y, cls):
+        mpl.rcParams["date.converter"], C = "concise", np.arange(72).reshape((8, 9))
         fig, ax = plt.subplots()
-        ax.pcolorfast(...)
+        artist = ax.pcolorfast(x, y, C)
+        fig.canvas.draw()
+        assert type(artist) is cls
+        assert ax.xaxis.have_units()
+        assert ax.yaxis.have_units()
+        assert isinstance(ax.xaxis.get_major_locator(), mpl.dates.AutoDateLocator)
+        assert isinstance(ax.yaxis.get_major_locator(), mpl.dates.AutoDateLocator)
+        np.testing.assert_allclose(
+            ax.get_xlim(), mpl.dates.date2num([np.min(x), np.max(x)])
+        )
+        np.testing.assert_allclose(
+            ax.get_ylim(), mpl.dates.date2num([np.min(y), np.max(y)])
+        )
 
     @pytest.mark.xfail(reason="Test for pcolormesh not written yet")
     @mpl.style.context("default")
