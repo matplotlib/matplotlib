@@ -592,6 +592,15 @@ def test_nonfinite_pos():
     fig.canvas.draw()
 
 
+def test_nonfinite_pos_svg():
+    # Text skipped for a non-finite position must close its svg group.
+    fig, ax = plt.subplots()
+    ax.text(0, np.nan, 'nan')
+    ax.text(np.inf, 0, 'inf')
+    ax.text(np.ma.masked, 0, 'masked')
+    fig.savefig(io.BytesIO(), format='svg')
+
+
 @needs_usetex
 def test_usetex_is_copied():
     # Indirectly tests that update_from (which is used to copy tick label
