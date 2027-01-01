@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 import matplotlib.pyplot as plt
 from matplotlib.axis import XTick
@@ -83,6 +84,13 @@ def test_get_tick_position_tick_params():
                    right=True, labelright=True, left=False, labelleft=False)
     assert ax.xaxis.get_ticks_position() == "top"
     assert ax.yaxis.get_ticks_position() == "right"
+
+
+def test_grid_invalid_b_keyword():
+    _, ax = plt.subplots()
+    ax.minorticks_on()
+    with pytest.raises(ValueError, match="keyword b is not recognized"):
+        ax.grid(b=True, which="major", color="darkgray", linestyle="-")
 
 
 def test_grid_rcparams():

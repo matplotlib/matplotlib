@@ -3439,10 +3439,18 @@ class _AxesBase(martist.Artist):
         `~.Artist.set_zorder` method of each axis.
         """
         _api.check_in_list(['x', 'y', 'both'], axis=axis)
-        if axis in ['x', 'both']:
-            self.xaxis.grid(visible, which=which, **kwargs)
-        if axis in ['y', 'both']:
-            self.yaxis.grid(visible, which=which, **kwargs)
+        try:
+            if axis in ['x', 'both']:
+                self.xaxis.grid(visible, which=which, **kwargs)
+            if axis in ['y', 'both']:
+                self.yaxis.grid(visible, which=which, **kwargs)
+        except ValueError as err:
+            message = str(err).replace(
+                'keyword grid_b is not recognized',
+                'keyword b is not recognized')
+            if message != str(err):
+                raise ValueError(message) from err
+            raise
 
     def ticklabel_format(self, *, axis='both', style=None, scilimits=None,
                          useOffset=None, useLocale=None, useMathText=None):
