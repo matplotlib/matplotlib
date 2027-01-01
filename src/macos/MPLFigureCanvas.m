@@ -234,6 +234,16 @@
 }
 
 
+- (BOOL) _isFullKeyboardAccessEvent:(NSEvent *)event
+{
+    NSString *characters = [event characters];
+    unichar character = [characters length] > 0 ? [characters characterAtIndex:0] : 0;
+
+    return (character == NSTabCharacter || character == NSBackTabCharacter) &&
+        [[NSApplication sharedApplication] isFullKeyboardAccessEnabled];
+}
+
+
 - (NSString *) _keyStringWithString: (nullable NSString *) characters
                       modifierFlags: (NSEventModifierFlags) flags
                       controlString: (NSString *) controlString
@@ -292,13 +302,21 @@
 
 - (void) keyDown:(NSEvent *)event
 {
-    [self _handleKeyDownOrUp:event isPress:YES];
+    if ([self _isFullKeyboardAccessEvent:event]) {
+        [super keyDown:event];
+    } else {
+        [self _handleKeyDownOrUp:event isPress:YES];
+    }
 }
 
 
 - (void) keyUp:(NSEvent *)event
 {
-    [self _handleKeyDownOrUp:event isPress:NO];
+    if ([self _isFullKeyboardAccessEvent:event]) {
+        [super keyUp:event];
+    } else {
+        [self _handleKeyDownOrUp:event isPress:NO];
+    }
 }
 
 

@@ -72,6 +72,8 @@ class FigureCanvasMac(_macos.FigureCanvas, FigureCanvasBase):
 
     def _handle_resize(self, width, height):
         # Size from macOS is physical pixels
+        if width <= 0 or height <= 0:
+            return
         scale = self.figure.dpi
         width /= scale
         height /= scale
