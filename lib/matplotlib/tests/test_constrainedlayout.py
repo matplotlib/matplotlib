@@ -640,9 +640,9 @@ def test_compressed1():
     fig.draw_without_rendering()
 
     pos = axs[0, 0].get_position()
-    np.testing.assert_allclose(pos.x0, 0.2381, atol=1e-2)
+    np.testing.assert_allclose(pos.x0, 0.2231, atol=1e-2)
     pos = axs[0, 1].get_position()
-    np.testing.assert_allclose(pos.x1, 0.7024, atol=1e-3)
+    np.testing.assert_allclose(pos.x1, 0.6882, atol=1e-3)
 
     # wider than tall
     fig, axs = plt.subplots(2, 3, layout='compressed',
@@ -655,10 +655,10 @@ def test_compressed1():
 
     pos = axs[0, 0].get_position()
     np.testing.assert_allclose(pos.x0, 0.05653, atol=1e-3)
-    np.testing.assert_allclose(pos.y1, 0.8603, atol=1e-2)
+    np.testing.assert_allclose(pos.y1, 0.8397, atol=1e-2)
     pos = axs[1, 2].get_position()
     np.testing.assert_allclose(pos.x1, 0.8728, atol=1e-3)
-    np.testing.assert_allclose(pos.y0, 0.1808, atol=1e-2)
+    np.testing.assert_allclose(pos.y0, 0.1603, atol=1e-2)
 
 
 def test_compressed_suptitle():
@@ -674,7 +674,7 @@ def test_compressed_suptitle():
 
     title = fig.suptitle("Title")
     fig.draw_without_rendering()
-    assert title.get_position()[1] == pytest.approx(0.7491, abs=1e-3)
+    assert title.get_position()[1] == pytest.approx(0.7420, abs=1e-3)
 
     title = fig.suptitle("Title", y=0.98)
     fig.draw_without_rendering()
@@ -683,6 +683,46 @@ def test_compressed_suptitle():
     title = fig.suptitle("Title", in_layout=False)
     fig.draw_without_rendering()
     assert title.get_position()[1] == 0.98
+
+
+def test_compressed_supylabel():
+    fig, ax_arr = plt.subplots(nrows=2, figsize=(4, 4), layout="compressed")
+
+    for ax in ax_arr:
+        ax.axis("equal")
+        ax.set_box_aspect(1)
+
+    label = fig.supylabel("Title")
+    fig.draw_without_rendering()
+    assert label.get_position()[0] == pytest.approx(0.1449, abs=1e-3)
+
+    label = fig.supylabel("Title", x=0.02)
+    fig.draw_without_rendering()
+    assert label.get_position()[0] == 0.02
+
+    label = fig.supylabel("Title", in_layout=False)
+    fig.draw_without_rendering()
+    assert label.get_position()[0] == 0.02
+
+
+def test_compressed_supxlabel():
+    fig, ax_arr = plt.subplots(ncols=2, figsize=(4, 4), layout="compressed")
+
+    for ax in ax_arr:
+        ax.axis("equal")
+        ax.set_box_aspect(1)
+
+    label = fig.supxlabel("Title")
+    fig.draw_without_rendering()
+    assert label.get_position()[1] == pytest.approx(0.2763, abs=1e-3)
+
+    label = fig.supxlabel("Title", y=0.02)
+    fig.draw_without_rendering()
+    assert label.get_position()[1] == 0.02
+
+    label = fig.supxlabel("Title", in_layout=False)
+    fig.draw_without_rendering()
+    assert label.get_position()[1] == 0.01
 
 
 @image_comparison(['test_compressed_suptitle_colorbar.png'], style='mpl20')
