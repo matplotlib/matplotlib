@@ -1540,18 +1540,20 @@ class FontManager:
         prop = FontProperties._from_any(prop)
 
         fpaths = []
+        seen = set()
         for family in prop.get_family():
             cprop = prop.copy()
             cprop.set_family(family)  # set current prop's family
 
             try:
-                fpaths.append(
-                    self.findfont(
+                new_font = self.findfont(
                         cprop, fontext, directory,
                         fallback_to_default=False,  # don't fallback to default
                         rebuild_if_missing=rebuild_if_missing,
                     )
-                )
+                if new_font not in seen:
+                    seen.add(new_font)
+                    fpaths.append(new_font)
             except ValueError:
                 if family in font_family_aliases:
                     _log.warning(

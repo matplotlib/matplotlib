@@ -675,3 +675,14 @@ def test_fontproperties_fname(src, target):
     fp = FontProperties()
     fp.set_file(src)
     assert fp.get_file() == target
+
+
+def test_duplicate_fonts():
+    fp = FontProperties()
+    fontpath = findfont(fp)
+    fp.set_file(fontpath)
+    # this will be ignored, but will trigger a loop
+    fp.set_family(['a', 'b', 'c'])
+
+    found_path, = fontManager._find_fonts_by_props(fp)
+    assert fontpath == found_path
