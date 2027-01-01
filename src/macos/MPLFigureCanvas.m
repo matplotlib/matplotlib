@@ -9,6 +9,7 @@
 @implementation MPLFigureCanvas {
     BOOL _isLeftMouseDown;
     BOOL _isHandCursorActive;
+    NSInteger _emulatedLeftMouseDownButton;
     NSEventModifierFlags _previousModifierFlags;
     CALayer *_canvasLayer;
     CALayer *_rubberbandLayer;
@@ -336,18 +337,18 @@
         if (modifierFlags & NSEventModifierFlagControl) {
              // emulate a right-button click
              buttonNumber = 1;
-
-        } else if (modifierFlags & NSEventModifierFlagOption) {
-             // emulate a middle-button click
-             buttonNumber = 2;
         }
 
         _isLeftMouseDown = YES;
+        _emulatedLeftMouseDownButton = buttonNumber;
 
         [self _updateHandCursor];
 
     } else if ([event type] == NSEventTypeLeftMouseUp) {
-        _isLeftMouseDown = NO;
+        if (_isLeftMouseDown) {
+            buttonNumber = _emulatedLeftMouseDownButton;
+            _isLeftMouseDown = NO;
+        }
 
         [self _updateHandCursor];
     }
@@ -388,8 +389,17 @@
     int x, y;
     [self _getDevicePointWithEvent:event x:&x y:&y];
 
+    NSUInteger pressedMouseButtons = [NSEvent pressedMouseButtons];
+    NSUInteger leftMouseButtonMask = 1;
+
+    // Replace the left mouse button bit with one corresponding to _emulatedLeftMouseDownButton
+    if (_isLeftMouseDown && (pressedMouseButtons & leftMouseButtonMask) > 0) {
+        pressedMouseButtons &= ~leftMouseButtonMask;
+        pressedMouseButtons |= (1 << _emulatedLeftMouseDownButton);
+    }
+
     MPLCallMethod(_pyObject, "_handle_mouse_moved",
-        "iikk", x, y, [NSEvent pressedMouseButtons], [event modifierFlags]
+        "iikk", x, y, pressedMouseButtons, [event modifierFlags]
     );
 }
 
