@@ -1245,6 +1245,11 @@ class PathCollection(_CollectionWithSizes):
             raise ValueError("Valid values for `prop` are 'colors' or "
                              f"'sizes'. You supplied '{prop}' instead.")
 
+        u = np.ma.compressed(u)
+        u = u[np.isfinite(u)]
+        if len(u) == 0:
+            return handles, labels
+
         fu = func(u)
         fmt.axis.set_view_interval(fu.min(), fu.max())
         fmt.axis.set_data_interval(fu.min(), fu.max())
