@@ -1512,8 +1512,8 @@ class MonthLocator(RRuleLocator):
         bymonth : int or list of int, default: all months
             Ticks will be placed on every month in *bymonth*. Default is
             ``range(1, 13)``, i.e. every month.
-        bymonthday : int, default: 1
-            The day on which to place the ticks.
+        bymonthday : int or list of int, default: 1
+            The day(s) of the month on which to place the ticks.
         interval : int, default: 1
             The interval between each iteration. For example, if
             ``interval=2``, mark every second occurrence.
