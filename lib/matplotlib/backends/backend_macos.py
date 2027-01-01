@@ -12,11 +12,6 @@ from matplotlib.backend_bases import (
     MouseButton, TimerBase, _allow_interrupt, _Mode)
 
 
-class TimerMac(_macos.Timer, TimerBase):
-    """Subclass of `.TimerBase` using CFRunLoop timer events."""
-    # completely implemented at the C-level (in _macos.Timer)
-
-
 def _allow_interrupt_macos():
     """A context manager that allows terminating a plot by sending a SIGINT."""
     return _allow_interrupt(
@@ -28,6 +23,20 @@ def _init_macos():
     data_path = cbook._get_data_path("images")
     images = {path.stem: str(path) for path in data_path.glob("macos_*.png")}
     _macos._init(images)
+
+
+class TimerMac(_macos.Timer, TimerBase):
+    """Subclass of `.TimerBase` using libdispatch timer sources."""
+
+    def __init__(self, *args, **kwargs):
+        _macos.Timer.__init__(self)
+        TimerBase.__init__(self, *args, **kwargs)
+
+    def _timer_set_interval(self):
+        self._update_interval(self._interval)
+
+    def _timer_set_single_shot(self):
+        self._update_single_shot(self._single)
 
 
 class FigureCanvasMac(_macos.FigureCanvas, FigureCanvasBase):
