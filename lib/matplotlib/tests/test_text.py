@@ -715,6 +715,18 @@ def test_wrap(x, rotation, halign):
                                         'times.')
 
 
+@pytest.mark.parametrize('x, y', [('south', 0.5), (0.5, datetime(2026, 1, 1))])
+def test_wrap_with_units(x, y):
+    fig, ax = plt.subplots(figsize=(3, 3))
+    ax.plot(x, y, 'o')
+    label = 'Text that should wrap over several lines at this position'
+    text = ax.text(x, y, label, wrap=True)
+    reference = ax.text(*text.get_unitless_position(), label, wrap=True)
+    fig.canvas.draw()
+    assert '\n' in reference._get_wrapped_text()
+    assert text._get_wrapped_text() == reference._get_wrapped_text()
+
+
 def test_mathwrap():
     fig = plt.figure(figsize=(5, 4))
     s = r'This is a very $\overline{\mathrm{long}}$ line of Mathtext.'

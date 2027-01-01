@@ -750,7 +750,7 @@ class Text(Artist):
         Return the maximum line width for wrapping text based on the current
         orientation.
         """
-        x0, y0 = self.get_transform().transform(self.get_position())
+        x0, y0 = self.get_transform().transform(self.get_unitless_position())
         figure_box = self.get_figure().get_window_extent()
 
         # Calculate available width based on text alignment
