@@ -1125,7 +1125,7 @@ class Colorbar:
             # (clamped to the scale's valid domain when applicable).
             self.norm.vmin, self.norm.vmax = (
                 self.norm._scale.limit_range_for_scale(0, 1, 0.1)
-                if getattr(self.norm, "_scale", None) is not None else (0, 1))
+                if self.norm._scale is not None else (0, 1))
         self.norm.vmin, self.norm.vmax = mtransforms._nonsingular(
             self.norm.vmin, self.norm.vmax, expander=0.1)
         if (not isinstance(self.norm, colors.BoundaryNorm) and
