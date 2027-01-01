@@ -236,6 +236,9 @@ setup.
       test-core
           Test only the core Matplotlib library (skipping the toolkits)
 
+      stubtest
+         Check the :ref:`type stubs <type-hints>` against the runtime.
+
       In addition to the default environment, we include a number of environments for
       specialized use cases or pinned to older versions of Python.  Use
       ``pixi workspace environment list`` to see the full list.   For older Pythons
@@ -252,6 +255,9 @@ setup.
 
       doc
          The documentation dependencies (but no test dependencies)
+
+      typing
+         Dependencies for checking type hints (only for the default Python version).
 
 
       For example to run the tests with extra dependencies with Python 3.14 use::
