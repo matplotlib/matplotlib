@@ -11,6 +11,7 @@
 #include "mplutils.h"
 
 #include <cmath>
+#include <memory>
 #include <set>
 #include <sstream>
 #include <unordered_map>
@@ -415,7 +416,9 @@ PyFT2Font_init(FT_Library ft2Library, py::object filename,
                   std::back_inserter(fallback_fonts));
     }
 
-    auto self = new PyFT2Font(fallback_fonts, warn_if_used);
+    // Own the object locally so it is released if any step below throws (e.g. a
+    // corrupt font makes self->open() fail); pybind11 adopts it only on success.
+    auto self = std::make_unique<PyFT2Font>(fallback_fonts, warn_if_used);
     self->set_kerning_factor(*kerning_factor);
 
     if (fallback_list) {
@@ -433,7 +436,7 @@ PyFT2Font_init(FT_Library ft2Library, py::object filename,
     // file we opened, and nullptr for a caller-owned one.
     auto stream_font_via_python = [&](FT_Stream_CloseFunc close) {
         self->stream.size = 0x7fffffff;  // Unknown size.
-        self->stream.descriptor.pointer = self;
+        self->stream.descriptor.pointer = self.get();
         self->stream.read = &read_from_file_callback;
         self->stream.close = close;
         open_args.flags = FT_OPEN_STREAM;
@@ -497,7 +500,7 @@ PyFT2Font_init(FT_Library ft2Library, py::object filename,
 
     self->open(ft2Library, open_args, face_index);
 
-    return self;
+    return self.release();
 }
 
 static py::object
