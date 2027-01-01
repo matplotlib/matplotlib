@@ -861,30 +861,48 @@ Example:
 
 .. _writing-examples-and-tutorials:
 
-Examples and tutorials
-======================
+User documentation
+==================
 
-Examples and tutorials are Python scripts that are run by `Sphinx Gallery`_.
-Sphinx Gallery finds ``*.py`` files in source directories and runs the files to
-create images and narrative that are embedded in ``*.rst`` files in a build
-location of the :file:`doc/` directory.  Files in the build location should not
-be directly edited as they will be overwritten by Sphinx gallery. Currently
-Matplotlib has four galleries as follows:
+Matplotlib's user documentation consists of the user guide, an overview of plot
+types, examples, and tutorials. Each of these is a gallery built by
+`Sphinx Gallery`_, and most of the pages are written as Python scripts. Sphinx
+Gallery finds ``*.py`` files in source directories and runs the files to create
+images and narrative that are embedded in ``*.rst`` files in a build location of
+the :file:`doc/` directory.  Files in the build location should not be directly
+edited as they will be overwritten by Sphinx Gallery. The four galleries are:
 
-===============================  ==========================
-Source location                  Build location
-===============================  ==========================
-:file:`galleries/plot_types`     :file:`doc/plot_types`
-:file:`galleries/examples`       :file:`doc/gallery`
-:file:`galleries/tutorials`      :file:`doc/tutorials`
-:file:`galleries/users_explain`  :file:`doc/users/explain`
-===============================  ==========================
+.. list-table::
+   :widths: 20 28 22 30
+   :header-rows: 1
 
-The first three are traditional galleries.  The last,
-:file:`galleries/users_explain`, is a mixed gallery where some of the files are
-raw ``*.rst`` files and some are ``*.py`` files; Sphinx Gallery just copies
-these ``*.rst`` files from the source location to the build location (see
-:ref:`raw_restructured_gallery`, below).
+   * - Gallery
+     - Source location
+     - Build location
+     - Purpose
+   * - :ref:`User guide <users-guide-index>`
+     - :file:`galleries/users_explain`
+     - :file:`doc/users/explain`
+     - Narrative explanations of Matplotlib concepts, features, and usage.
+   * - :ref:`Plot types <plot_types>`
+     - :file:`galleries/plot_types`
+     - :file:`doc/plot_types`
+     - A curated overview of Matplotlib's plotting methods.
+   * - :ref:`Examples <examples-index>`
+     - :file:`galleries/examples`
+     - :file:`doc/gallery`
+     - Demonstrations of features and usage patterns.
+   * - :ref:`Tutorials <tutorials>`
+     - :file:`galleries/tutorials`
+     - :file:`doc/tutorials`
+     - Step-by-step guides for learning broader workflows.
+
+See :ref:`organization-of-examples-and-tutorials` for more guidance about what
+gallery to use for what purpose.
+
+The individual pages in the galleries are created from ``*.py`` files or
+from ``*.rst`` files (currently only used in :file:`galleries/users_explain`;
+see :ref:`raw_restructured_gallery`, below).
 
 In the Python files, to exclude an example from having a plot generated, insert
 "sgskip" somewhere in the filename.
@@ -1039,8 +1057,45 @@ subdirectory, but  :file:`galleries/users_explain/artists` has a mix of
 any ``*.rst`` files to a ``:toctree:``, either in the ``README.txt`` or in a
 manual ``index.rst``.
 
-Examples guidelines
--------------------
+.. _organization-of-examples-and-tutorials:
+
+Content guidelines
+------------------
+
+Matplotlib's documentation has a summary of :ref:`plot_types`, a
+:ref:`users-guide-index`, a large gallery of :ref:`examples-index`, and a small set of
+:ref:`tutorials`.  While this material overlaps in some ways, each section has
+a different overall purpose and audience.  The following guidelines are meant
+to help authors decide where to place new material.
+
+User's guide guidelines
+^^^^^^^^^^^^^^^^^^^^^^^
+
+The user's guide is a collection of pages that explain how to use Matplotlib to
+create visualizations. It should help readers understand the main concepts,
+basic workflow, and decisions involved in making plots with Matplotlib.
+
+The user's guide is organized by topic, and is meant to work like a textbook
+that readers can either follow in order or dip into. Topics are ordered so that
+later material can build on earlier material, and pages can assume the reader
+knows the fundamental concepts covered earlier in the guide. Link to those
+concepts rather than repeat them. Readers with a general background in
+Matplotlib should be able to start at any topic.
+
+A topic is a single concept or feature area, e.g. "Text in Matplotlib" or "Using
+stylesheets". Introduce the basics first, then build up to the details, using
+separate pages if the topic is a large one. Organize pages around the concepts a
+reader needs to understand, not the steps of a particular task. Material that
+combines several topics to complete a larger task belongs in a tutorial.
+
+Pages should combine explanation with worked examples. Keep code examples
+minimal and focused on the concept being explained. Do not try to cover every
+method or parameter; describe the ones most readers need, and link to the API
+reference for the rest. Cross-link related documentation (e.g. tutorials,
+gallery examples, and API entries) and tag the page with related concepts.
+
+Examples gallery guidelines
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The gallery of examples contains visual demonstrations of matplotlib features. Gallery
 examples exist so that users can scan through visual examples. Unlike tutorials or user
@@ -1054,7 +1109,7 @@ documentation (e.g. tutorials, user guides and API entries) and tag the example 
 related concepts.
 
 Format
-^^^^^^
+~~~~~~
 
 All :ref:`examples-index` should aim to follow these guidelines:
 
@@ -1095,15 +1150,34 @@ makes it easier for the reader to map which parts of code correspond to which pa
 the plot.
 
 Figure size
-^^^^^^^^^^^
+~~~~~~~~~~~
 When customizing figure sizes, we aim to avoid downscaling in rendered HTML docs.
 The current width limit (induced by *pydata-sphinx-theme*) is 720px, i.e.
 ``figsize=(7.2, ...)``, or 896px if the page does not have subsections and
 thus does not have the "On this page" navigation on the right-hand side.
 
+Tutorials guidelines
+^^^^^^^^^^^^^^^^^^^^
 
-Plot types guidelines
----------------------
+Tutorials are step-by-step guides for learning broader workflows, usually
+combining several features. For example, a tutorial on making a
+publication-quality astronomical image could cover colormaps, annotation, and
+colorbars.
+
+Tutorials should be organized as a coherent narrative, with sections that build
+on one another and contribute to a clear end result. Break the material into
+stages with clear subsections, and make it easy for readers to see what each
+section adds and when to refer to other documentation for details on a specific
+feature. A table of contents may be helpful for longer tutorials. Tutorials need
+not be limited to assuming basic Matplotlib knowledge, but should clearly state
+the assumed level of knowledge and learning goals in the introduction.
+
+Cross-link related documentation (e.g. user guides, gallery examples, and API
+entries) and tag the page with related concepts.
+
+
+Plot types gallery guidelines
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The :ref:`plot_types` gallery provides an overview of the types of visualizations that
 Matplotlib provides out of the box, meaning that there is a high-level API for
@@ -1112,7 +1186,8 @@ because this gallery is heavily curated and tightly scoped to methods on
 `matplotlib.axes.Axes`.
 
 Format
-^^^^^^
+~~~~~~
+
 :title: Method signature with required arguments, e.g. ``plot(x, y)``
 :description: In one sentence, describe the visualization that the method produces and
               link to the API documentation, e.g. *Draws a bar chart. See ~Axes.bar*.
