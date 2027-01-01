@@ -203,6 +203,7 @@ class SecondaryAxis(_AxesBase):
                              'must be a two-tuple of callable functions '
                              'with the first function being the transform '
                              'and the second being the inverse')
+        self._parentscale = None
         self._set_scale()
 
     def draw(self, renderer):
@@ -225,20 +226,27 @@ class SecondaryAxis(_AxesBase):
         """
 
         if self._orientation == 'x':
-            pscale = self._parent.xaxis.get_scale()
+            paxis = self._parent.xaxis
             set_scale = self.set_xscale
         else:  # 'y'
-            pscale = self._parent.yaxis.get_scale()
+            paxis = self._parent.yaxis
             set_scale = self.set_yscale
-        if pscale == self._parentscale:
+        pscale = paxis.get_scale()
+        ptrans = paxis.get_transform()
+        state = (pscale, ptrans)
+        if state == self._parentscale:
             return
 
         if self._ticks_set:
             ticks = self._axis.get_ticklocs()
 
-        # need to invert the roles here for the ticks to line up.
+        forward, inverse = self._functions
+        # Place a secondary value where the parent draws the matching value:
+        # map it back to parent units, then apply the parent's scale.
         set_scale('functionlog' if pscale == 'log' else 'function',
-                  functions=self._functions[::-1])
+                  functions=(inverse, forward) if pscale in ('linear', 'log') else
+                  (lambda x: ptrans.transform(inverse(x)),
+                   lambda y: forward(ptrans.inverted().transform(y))))
 
         # OK, set_scale sets the locators, but if we've called
         # axsecond.set_ticks, we want to keep those.
@@ -246,7 +254,7 @@ class SecondaryAxis(_AxesBase):
             self._axis.set_major_locator(mticker.FixedLocator(ticks))
 
         # If the parent scale doesn't change, we can skip this next time.
-        self._parentscale = pscale
+        self._parentscale = state
 
     def _set_lims(self):
         """

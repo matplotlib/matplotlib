@@ -10935,3 +10935,19 @@ def test_bivariate_cmap_shapes():
     axes[3].imshow((x_0, x_1), cmap=cmap, vmin=(0.5, 0.5), vmax=(8.5, 8.5),
                    interpolation='nearest')
     remove_ticks_and_titles(fig)
+
+
+@pytest.mark.parametrize("scale, lims", [
+    ("symlog", (-100, 100)), ("asinh", (-100, 100)), ("logit", (0.01, 0.99)),
+    ("log", (0.01, 100))])
+def test_secondary_nonlinear_parent_alignment(scale, lims):
+    fig, ax = plt.subplots()
+    ax.set_xscale(scale)
+    ax.set_xlim(lims)
+    secax = ax.secondary_xaxis("top", functions=(lambda x: 2 * x, lambda x: x / 2))
+    fig.canvas.draw()
+
+    x = np.linspace(*lims, 5)
+    points = np.column_stack([x, np.zeros_like(x)])
+    np.testing.assert_allclose(secax.transData.transform(points * [2, 1])[:, 0],
+                               ax.transData.transform(points)[:, 0])
