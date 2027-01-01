@@ -853,3 +853,44 @@ def test_submerged_with_colorbar():
 
     cf = ax_dict['A'].contourf([[0, 1], [2, 3]])
     fig.colorbar(cf)
+
+
+@pytest.mark.parametrize("ratios", ["height_ratios", "width_ratios"])
+@pytest.mark.parametrize("values", [[0, 1], [1, 0]])
+def test_zero_ratio(ratios, values):
+    # Constrained layout cannot handle a zero-sized row or column.
+    shape = (2, 1) if ratios == "height_ratios" else (1, 2)
+    fig, axs = plt.subplots(*shape, layout="constrained", **{ratios: values})
+    with pytest.warns(UserWarning, match="width or height ratio is zero"):
+        fig.draw_without_rendering()
+
+
+def test_zero_ratio_subfigures():
+    fig = plt.figure(layout="constrained")
+    for sfig in fig.subfigures(1, 2, width_ratios=[0, 1]):
+        sfig.subplots()
+    with pytest.warns(UserWarning, match="width or height ratio is zero"):
+        fig.draw_without_rendering()
+
+
+def test_zero_ratio_nested_gridspec():
+    fig = plt.figure(layout="constrained")
+    gs = fig.add_gridspec(1, 2, width_ratios=[0, 1])
+    fig.add_subplot(gs[1].subgridspec(1, 1)[0])
+    with pytest.warns(UserWarning, match="width or height ratio is zero"):
+        fig.draw_without_rendering()
+
+
+def test_zero_ratio_gridspec_without_figure():
+    fig, _ = plt.subplots(layout="constrained")
+    fig.add_subplot(gridspec.GridSpec(1, 2, width_ratios=[0, 1])[1])
+    fig.draw_without_rendering()
+
+
+def test_zero_ratio_colorbar():
+    fig, ax = plt.subplots()
+    image = ax.imshow([[0, 1], [2, 3]])
+    fig.colorbar(image)
+    fig.set_layout_engine("constrained")
+    with pytest.warns(UserWarning, match="width or height ratio is zero"):
+        fig.draw_without_rendering()
