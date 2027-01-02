@@ -3514,11 +3514,17 @@ or pandas.DataFrame
         if orientation == 'horizontal':
             marker_x = heads
             marker_y = locs
-            baseline_x = [bottom, bottom]
-            baseline_y = [np.min(locs), np.max(locs)]
         else:
             marker_x = locs
             marker_y = heads
+
+        if len(locs) == 0:
+            baseline_x = []
+            baseline_y = []
+        elif orientation == 'horizontal':
+            baseline_x = [bottom, bottom]
+            baseline_y = [np.min(locs), np.max(locs)]
+        else:
             baseline_x = [np.min(locs), np.max(locs)]
             baseline_y = [bottom, bottom]
 

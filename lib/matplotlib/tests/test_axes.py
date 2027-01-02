@@ -5140,6 +5140,20 @@ def test_stem_args():
         ax.stem([[x]], y)
 
 
+def test_stem_empty():
+    fig, ax = plt.subplots()
+
+    for orientation in ('vertical', 'horizontal'):
+        for args in (([],), ([], [])):
+            stem = ax.stem(*args, orientation=orientation)
+
+            assert len(stem.markerline.get_data()[0]) == 0
+            assert len(stem.markerline.get_data()[1]) == 0
+            assert len(stem.stemlines.get_segments()) == 0
+            assert len(stem.baseline.get_data()[0]) == 0
+            assert len(stem.baseline.get_data()[1]) == 0
+
+
 def test_stem_markerfmt():
     """Test that stem(..., markerfmt=...) produces the intended markers."""
     def _assert_equal(stem_container, linecolor=None, markercolor=None,
