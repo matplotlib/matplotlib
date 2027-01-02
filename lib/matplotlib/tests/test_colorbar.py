@@ -1269,3 +1269,15 @@ def test_cbar_wrong_figures():
     im1 = ax1.imshow([[0, 1], [2, 3]])
     with pytest.raises(ValueError, match="not all parents share"):
         fig0.colorbar(im0, ax=[im0, im1])
+
+
+def test_colorbar_unscaled_scale_norm():
+    fig, ax = plt.subplots()
+    cb1 = fig.colorbar(cm.ScalarMappable(norm=LogNorm()), ax=ax)
+    assert (cb1.norm.vmin, cb1.norm.vmax) == (0.1, 1.0)
+
+    logit_norm = mcolors.make_norm_from_scale(mpl.scale.LogitScale)(Normalize)()
+    cb2 = fig.colorbar(cm.ScalarMappable(norm=logit_norm), ax=ax)
+    assert (cb2.norm.vmin, cb2.norm.vmax) == (0.1, 0.9)
+
+    fig.draw_without_rendering()

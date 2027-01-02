@@ -1122,8 +1122,10 @@ class Colorbar:
             self.mappable.autoscale_None()
         if not self.norm.scaled():
             # If we still aren't scaled after autoscaling, use 0, 1 as default
-            self.norm.vmin = 0
-            self.norm.vmax = 1
+            # (clamped to the scale's valid domain when applicable).
+            self.norm.vmin, self.norm.vmax = (
+                self.norm._scale.limit_range_for_scale(0, 1, 0.1)
+                if self.norm._scale is not None else (0, 1))
         self.norm.vmin, self.norm.vmax = mtransforms._nonsingular(
             self.norm.vmin, self.norm.vmax, expander=0.1)
         if (not isinstance(self.norm, colors.BoundaryNorm) and
