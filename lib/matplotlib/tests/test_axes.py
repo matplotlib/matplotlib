@@ -5032,6 +5032,8 @@ def test_stem_args():
         ax.stem([[y]])
     with pytest.raises(ValueError):
         ax.stem([[x]], y)
+
+
 def test_stem_empty():
     fig, ax = plt.subplots()
 
@@ -5044,6 +5046,7 @@ def test_stem_empty():
             assert len(stem.stemlines.get_segments()) == 0
             assert len(stem.baseline.get_data()[0]) == 0
             assert len(stem.baseline.get_data()[1]) == 0
+
 
 def test_stem_markerfmt():
     """Test that stem(..., markerfmt=...) produces the intended markers."""

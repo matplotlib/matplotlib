@@ -3523,8 +3523,6 @@ or pandas.DataFrame
             baseline_x = [np.min(locs), np.max(locs)]
             baseline_y = [bottom, bottom]
 
-
-
         markerline, = self.plot(marker_x, marker_y,
                                 color=markercolor, linestyle=markerstyle,
                                 marker=markermarker, label="_nolegend_")
