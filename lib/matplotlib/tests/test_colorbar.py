@@ -1274,10 +1274,10 @@ def test_cbar_wrong_figures():
 def test_colorbar_unscaled_scale_norm():
     fig, ax = plt.subplots()
     cb1 = fig.colorbar(cm.ScalarMappable(norm=LogNorm()), ax=ax)
-    assert 0 < cb1.norm.vmin < cb1.norm.vmax
+    assert (cb1.norm.vmin, cb1.norm.vmax) == (0.1, 1.0)
 
     logit_norm = mcolors.make_norm_from_scale(mpl.scale.LogitScale)(Normalize)()
     cb2 = fig.colorbar(cm.ScalarMappable(norm=logit_norm), ax=ax)
-    assert 0 < cb2.norm.vmin < cb2.norm.vmax < 1
+    assert (cb2.norm.vmin, cb2.norm.vmax) == (0.1, 0.9)
 
     fig.draw_without_rendering()
