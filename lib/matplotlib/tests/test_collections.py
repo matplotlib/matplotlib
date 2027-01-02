@@ -841,6 +841,31 @@ def test_pathcollection_legend_elements():
     fig.canvas.draw()
 
 
+def test_pathcollection_legend_elements_nan_and_masked():
+    fig, ax = plt.subplots()
+
+    sc_c = ax.scatter([1, 2, 3], [1, 2, 3], c=[1, np.nan, 3])
+    h_c, l_c = sc_c.legend_elements()
+    assert len(h_c) == 2
+    assert l_c == ["$\\mathdefault{1}$", "$\\mathdefault{3}$"]
+
+    sc_s = ax.scatter([1, 2, 3], [1, 2, 3], s=[10, np.nan, 30])
+    h_s, l_s = sc_s.legend_elements(prop="sizes")
+    assert len(h_s) == 2
+    assert l_s == ["$\\mathdefault{10}$", "$\\mathdefault{30}$"]
+
+    sc_m = ax.scatter([1, 2, 3], [1, 2, 3],
+                      c=np.ma.array([1, 2, 3], mask=[False, True, False]))
+    h_m, l_m = sc_m.legend_elements(fmt="{x:g}")
+    assert len(h_m) == 2
+    assert l_m == ["1", "3"]
+
+    sc_all_nan = ax.scatter([1, 2], [1, 2], c=[np.nan, np.nan])
+    h_all, l_all = sc_all_nan.legend_elements()
+    assert h_all == []
+    assert l_all == []
+
+
 def test_EventCollection_nosort():
     # Check that EventCollection doesn't modify input in place
     arr = np.array([3, 2, 1, 10])
